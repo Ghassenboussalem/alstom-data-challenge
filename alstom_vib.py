@@ -774,8 +774,11 @@ def robust_sigma(x) -> float:
 
 
 def label_trips(W: pd.DataFrame, gap_s: float = 20.0) -> pd.Series:
-    """Numero de passage du train : les fenetres des differents capteurs d'une meme rame,
-    dans le meme sens et au meme moment, appartiennent au meme passage."""
+    """Numero de TRAJET du train (entre deux arrets) : les fenetres des differents capteurs d'une
+    meme rame, dans le meme sens et au meme moment, appartiennent au meme trajet. Un arret de
+    plus de `gap_s` secondes (station) ou un changement de sens commence un nouveau trajet.
+    Sur un troncon donne, chaque trajet qui le traverse est un « passage » sur ce troncon.
+    Pour compter les allers et retours, voir `complete_passes`."""
     order = np.argsort(W["t_start"].to_numpy(), kind="stable")
     t = W["t_start"].to_numpy()[order]
     d = W["direction"].to_numpy()[order]
@@ -784,6 +787,20 @@ def label_trips(W: pd.DataFrame, gap_s: float = 20.0) -> pd.Series:
     trip = np.empty(len(W), int)
     trip[order] = np.cumsum(new) - 1
     return pd.Series(trip, index=W.index)
+
+
+def complete_passes(W: pd.DataFrame, min_windows: int = 5) -> pd.Series:
+    """Numero de passage complet (un aller ou un retour) : les trajets successifs de meme sens,
+    separes seulement par des arrets en station, forment un meme passage ; le numero change quand
+    la rame repart dans l'autre sens. Un « trajet » de moins de `min_windows` fenetres ne peut pas
+    inverser le sens : c'est un artefact (ex. une fenetre isolee dont le sens est mal estime au
+    depart d'une station), rattache au passage en cours. Sert au test « passages jamais vus » et
+    au test de fidelite (passages pairs / impairs)."""
+    tr = W.groupby("trip").agg(t=("t_start", "min"), d=("direction", "first"),
+                               n=("t_start", "size")).sort_values("t")
+    d = tr["d"].where(tr["n"] >= min_windows).ffill().bfill()
+    tr["pass_id"] = (d != d.shift()).cumsum() - 1
+    return W["trip"].map(tr["pass_id"]).astype(int)
 
 
 def shock_thresholds(W: pd.DataFrame, k: float = 4.0, crest_thr: float = 4.0) -> dict:
@@ -803,10 +820,12 @@ def shock_thresholds(W: pd.DataFrame, k: float = 4.0, crest_thr: float = 4.0) ->
 
 
 def add_window_flags(W: pd.DataFrame, thr: dict, rare_frac: float = 0.01, seed: int = 0) -> pd.DataFrame:
-    """Ajoute aux fenetres : passage du train, chocs, impulsivite, comportements rares."""
+    """Ajoute aux fenetres : trajet et passage complet du train, chocs, impulsivite,
+    comportements rares."""
     from sklearn.ensemble import IsolationForest
     W = W.copy()
     W["trip"] = label_trips(W)
+    W["pass_id"] = complete_passes(W)
     W["impulsive"] = W["crest"] >= thr["crest_thr"]
     W["shock"] = (W["apeak"] >= thr["apeak_thr"]) & W["impulsive"]
     f = np.c_[np.log(W["vrms"]), np.log(W["crest"]), W[[c for c in W.columns if c.startswith("frac_")]].fillna(0),
@@ -909,6 +928,8 @@ def shock_zones(W: pd.DataFrame, max_gap_seg: int = 2) -> pd.DataFrame:
     """Regroupe les troncons ou au moins un choc a ete detecte en zones (ecart <= 2 troncons)
     et mesure la recurrence : part des passages du train traversant la zone qui y subissent
     un choc. >= 50 % (et >= 2 passages) -> choc habituel ; sinon -> choc ponctuel.
+    Les passages sont des passages complets (`pass_id`) quand ils sont connus : une rame qui
+    s'arrete dans la zone puis repart dans le meme sens ne compte qu'une fois.
     Un choc vu par >= 2 capteurs lors du meme passage est 'confirme' (les deux bogies
     frappent le meme defaut : origine voie quasi certaine)."""
     segs = np.sort(W.loc[W["shock"], "seg"].unique())
@@ -922,9 +943,10 @@ def shock_zones(W: pd.DataFrame, max_gap_seg: int = 2) -> pd.DataFrame:
     for z in np.unique(zid):
         s0, s1 = segs[zid == z].min(), segs[zid == z].max()
         wz = W[W["seg"].between(s0, s1)]
-        trips = wz["trip"].nunique()
+        key = "pass_id" if "pass_id" in wz else "trip"
+        trips = wz[key].nunique()
         sh = wz[wz["shock"]]
-        per_trip = sh.groupby("trip")["position"].nunique()
+        per_trip = sh.groupby(key)["position"].nunique()
         rec = per_trip.size / trips if trips else np.nan
         rows.append(dict(zone=int(z), seg_min=int(s0), seg_max=int(s1), pk_min=s0 * L, pk_max=(s1 + 1) * L,
                          n_trips=int(trips), n_trips_shock=int(per_trip.size), recurrence=rec,
@@ -1020,16 +1042,21 @@ def detect_stops(blocks_list: list[pd.DataFrame], min_s: float = 15.0, look_s: f
 # ----------------------------------------------------------------------------------------
 # 9. Jumeau numerique : Vrms nominal attendu selon les conditions de circulation
 # ----------------------------------------------------------------------------------------
-def make_features(W: pd.DataFrame, cat_levels: dict | None = None):
-    """Variables explicatives = conditions de circulation + position du capteur + geometrie.
+def make_features(W: pd.DataFrame, cat_levels: dict | None = None, with_curvature: bool = False):
+    """Variables explicatives = conditions de circulation + position du capteur.
     Volontairement, AUCUN identifiant de troncon ni coordonnee : le modele doit decrire le
     fonctionnement normal du metro, pas memoriser les defauts de la voie (sinon l'ecart
-    mesure / predit ne revelerait plus les anomalies d'infrastructure)."""
+    mesure / predit ne revelerait plus les anomalies d'infrastructure).
+    La courbure estimee par GPS est exclue par defaut : sur cette ligne presque droite (rayon
+    median de plusieurs km) elle mesure surtout le bruit GPS, propre a chaque endroit, et sert
+    d'empreinte de position (fuite verifiee dans le notebook). `with_curvature=True` la remet
+    pour cette verification."""
     X = pd.DataFrame(index=W.index)
     X["vitesse_kmh"] = W["speed_kmh"].astype(float)
     X["acceleration_ms2"] = W["accel_ms2"].astype(float)
     X["abs_acceleration"] = W["accel_ms2"].abs().astype(float)
-    X["courbure_1_km"] = (W["abs_curv"] * 1000).astype(float)
+    if with_curvature:
+        X["courbure_1_km"] = (W["abs_curv"] * 1000).astype(float)
     X["sens_est"] = (W["direction"] > 0).astype(int)
     if cat_levels is None:
         cat_levels = {c: sorted(W[c].dropna().astype(str).unique()) for c in ("train", "car", "bogie", "motor")}
@@ -1063,6 +1090,12 @@ def model_zoo(seed: int = 0) -> dict:
         "Gradient Boosting (HGB)": HistGradientBoostingRegressor(
             max_iter=500, learning_rate=0.04, max_leaf_nodes=15, min_samples_leaf=40,
             l2_regularization=1.0, random_state=seed),
+        # perte absolue sur log(Vrms) : predit la MEDIANE du niveau nominal. Les chocs et les
+        # defauts presents dans les donnees d'apprentissage tirent beaucoup moins la prediction
+        # qu'avec les moindres carres, et la mediane est le predicteur qui minimise la MAE.
+        "Gradient Boosting robuste (mediane)": HistGradientBoostingRegressor(
+            loss="absolute_error", max_iter=400, learning_rate=0.04, max_leaf_nodes=8,
+            min_samples_leaf=60, random_state=seed),
     }
 
 
@@ -1077,17 +1110,22 @@ def metrics(y_true, y_pred) -> dict:
 
 
 class LogTargetModel:
-    """Apprend log(Vrms) puis repasse en g avec la correction de biais de Duan (smearing)."""
+    """Apprend log(Vrms) puis repasse en g.
+    - modeles des moindres carres (moyenne du log) : correction de biais de Duan (smearing),
+      pour predire la moyenne de Vrms ;
+    - modele robuste (perte absolue, mediane du log) : pas de correction, car exp(mediane du log)
+      est deja la mediane de Vrms (le passage au log conserve les quantiles)."""
 
-    def __init__(self, est):
+    def __init__(self, est, smear: bool | None = None):
         from sklearn.base import clone
         self.est = clone(est)
+        self.smear_on = (getattr(est, "loss", None) != "absolute_error") if smear is None else bool(smear)
 
     def fit(self, X, y):
         ly = np.log(np.asarray(y, float))
         self.est.fit(np.asarray(X, float), ly)
         res = ly - self.est.predict(np.asarray(X, float))
-        self.smear = float(np.mean(np.exp(res)))
+        self.smear = float(np.mean(np.exp(res))) if self.smear_on else 1.0
         return self
 
     def predict_log(self, X):
@@ -1121,7 +1159,7 @@ def cross_validate(est, X, y, groups) -> tuple[pd.DataFrame, np.ndarray]:
 def anomaly_scores(W: pd.DataFrame, pred: np.ndarray) -> pd.DataFrame:
     """Ecart mesure / attendu : r = log(Vrms mesure / Vrms attendu), standardise de facon
     robuste (z). z = 3 signifie un niveau vibratoire anormalement eleve compte tenu de la
-    vitesse, de l'acceleration, du sens, du capteur et de la courbure."""
+    vitesse, de l'acceleration, du sens et du capteur."""
     W = W.copy()
     W["vrms_pred"] = pred
     W["resid_log"] = np.log(W["vrms"] / W["vrms_pred"])
@@ -1144,6 +1182,50 @@ def segment_anomalies(W: pd.DataFrame) -> pd.DataFrame:
     a["classe_ia"] = np.select([a["z_med"] >= 3, a["z_med"] >= 2, a["z_med"] >= 1, a["z_med"] <= -2],
                                ["Anomalie forte", "Anomalie", "A surveiller", "Sous le nominal"], "Nominal")
     return a
+
+
+def test_retest(W: pd.DataFrame, indicators: dict, k: int = 20) -> pd.DataFrame:
+    """Fidelite test-retest des indicateurs par troncon : la nuit est coupee en deux moities
+    (passages complets de rang pair / impair, dans chaque sens), chaque moitie donne son propre
+    classement des troncons x sens (mediane de l'indicateur), et on regarde si les deux moities
+    racontent la meme chose. rho = correlation de rang de Spearman entre les deux classements ;
+    topk_commun = nombre de troncons presents dans les k plus critiques des deux moities.
+    Seuls les troncons vus dans les deux moities sont compares."""
+    from scipy.stats import spearmanr
+    pdir = W.groupby("pass_id")["direction"].agg(lambda s: s.mode().iloc[0]).sort_index()
+    half = pdir.groupby(pdir).cumcount() % 2          # rang du passage dans son sens : pair / impair
+    W = W[W["direction"].to_numpy() == W["pass_id"].map(pdir).to_numpy()].copy()   # ecarte les artefacts de sens
+    W["moitie"] = W["pass_id"].map(half)
+    rows = []
+    for name, col in indicators.items():
+        m = W.groupby(["seg", "direction", "moitie"])[col].median().unstack("moitie").dropna()
+        rows.append({"indicateur": name, "troncons_x_sens": len(m),
+                     "rho_test_retest": float(spearmanr(m[0], m[1]).statistic),
+                     f"top{k}_commun": len(set(m[0].nlargest(k).index) & set(m[1].nlargest(k).index))})
+    out = pd.DataFrame(rows).set_index("indicateur")
+    v = W.groupby(["seg", "direction", "moitie"])["speed_kmh"].median().unstack("moitie").dropna()
+    out.attrs["ecart_vitesse_med_kmh"] = float((v[0] - v[1]).abs().median())   # meme endroit, deux moities
+    return out
+
+
+def alarm_rates(z: np.ndarray, normal: np.ndarray, shock: np.ndarray, groups: pd.Series | None = None,
+                thresholds=(2.0, 2.5, 3.0)) -> pd.DataFrame:
+    """Calibration du score z : part des fenetres NORMALES (hors zones de choc et hors chocs)
+    qui depassent chaque seuil = taux de fausse alerte par fenetre ; part des fenetres de choc
+    qui le depassent = taux de detection des chocs. `groups` (ex. classes de vitesse) detaille
+    le taux de fausse alerte par groupe."""
+    z = np.asarray(z, float)
+    rows = []
+    for t in thresholds:
+        r = {"seuil": f"z >= {t:g}", "fausses alertes (fenêtres normales)": float((z[normal] >= t).mean()),
+             "chocs détectés": float((z[shock] >= t).mean()) if shock.any() else np.nan}
+        if groups is not None:
+            g = np.asarray(groups)
+            for gv in pd.unique(g[normal]):
+                m = normal & (g == gv)
+                r[f"fausses alertes {gv}"] = float((z[m] >= t).mean())
+        rows.append(r)
+    return pd.DataFrame(rows).set_index("seuil")
 
 
 def compare_methods(st: pd.DataFrame, stat_q: float = 0.85, z_hi: float = 2.0, z_lo: float = 1.0) -> pd.DataFrame:
@@ -1628,19 +1710,22 @@ def _event_class(alerting: set, present: set) -> str:
 
 
 def _zone_verdict(z: dict, n_pass: int, recur: float) -> str:
+    """Verdict d'une zone. Les comptes se font en passages complets distincts : deux alertes du
+    meme passage (rame arretee dans la zone puis repartie) ne font pas une recurrence."""
     evs = z["events"]
-    n_conf = sum(e["classe"] == "2 bogies (voie)" for e in evs)
-    rec = len(evs) / max(n_pass, 1)
+    n_conf = len({e["pass_id"] for e in evs if e["classe"] == "2 bogies (voie)"})
+    n_al = len({e["pass_id"] for e in evs})
+    rec = n_al / max(n_pass, 1)
     sensors = set().union(*[set(e["alerting"]) for e in evs])
     if n_conf >= 2 and rec >= recur:
         return "Défaut de voie habituel"
     if n_conf >= 1:
         return "Défaut de voie ponctuel"
-    if len(evs) >= 2 and len(sensors) == 1:
+    if n_al >= 2 and len(sensors) == 1:
         return "Récurrent, un seul capteur"
-    if len(evs) >= 2 and any(e["classe"] == "2 moteurs du même bogie" for e in evs):
+    if n_al >= 2 and any(e["classe"] == "2 moteurs du même bogie" for e in evs):
         return "Récurrent, vu par un seul bogie"
-    if len(evs) >= 2:
+    if n_al >= 2:
         return "Alertes répétées, jamais simultanées"
     return "Isolé, non confirmé"
 
@@ -1666,6 +1751,8 @@ def coordinator_agent(W: pd.DataFrame, alerts: pd.DataFrame, recur: float = 0.5,
     d["sensor"] = d["bogie"].astype(str) + "-" + d["motor"].astype(str)
     trips = d.groupby("trip")["t_start"].min().sort_values().index.tolist()
     cover = {t: set(d.loc[d["trip"] == t, "seg"].astype(int)) for t in trips}
+    pass_of = (d.groupby("trip")["pass_id"].first().astype(int).to_dict() if "pass_id" in d
+               else {t: int(t) for t in trips})
     zones, events, log, quarantine = [], [], [], []
     suspect_prev = set()
     for k, trip in enumerate(trips):
@@ -1723,7 +1810,7 @@ def coordinator_agent(W: pd.DataFrame, alerts: pd.DataFrame, recur: float = 0.5,
                                + (f"(bogie de tête d'abord, {spacing_m:.0f} m plus loin) → même point de la voie"
                                   if lag_ok else "→ ordre incohérent avec le sens de marche"))
             top = ga.sort_values("severity", ascending=False).iloc[0]
-            ev = dict(trip=int(trip), pass_idx=k + 1, t=float(ga["t_start"].min()), seg0=s0, seg1=s1,
+            ev = dict(trip=int(trip), pass_id=pass_of[trip], pass_idx=k + 1, t=float(ga["t_start"].min()), seg0=s0, seg1=s1,
                       pk=float((s0 + s1 + 1) / 2 * CFG["seg_len_m"]), direction=direction, speed=v,
                       alerting=sorted(alerting), present=sorted(present), classe=cls,
                       kinds=sorted(set(ga["kind"])), apeak_max=float(ga["apeak"].max()),
@@ -1744,7 +1831,7 @@ def coordinator_agent(W: pd.DataFrame, alerts: pd.DataFrame, recur: float = 0.5,
         t_end = float(dt_["t_start"].max())
         for zid, z in enumerate(zones):
             zr = set(range(z["seg0"], z["seg1"] + 1))
-            n_pass = sum(bool(cover[t] & zr) for t in trips[:k + 1])
+            n_pass = len({pass_of[t] for t in trips[:k + 1] if cover[t] & zr})
             new = _zone_verdict(z, n_pass, recur)
             if new != z["verdict"]:
                 z["history"].append(dict(pass_idx=k + 1, trip=int(trip), t=t_end, verdict=new,
@@ -1752,7 +1839,8 @@ def coordinator_agent(W: pd.DataFrame, alerts: pd.DataFrame, recur: float = 0.5,
                 if z["verdict"] is not None or AGENT_VERDICTS[new][0] <= 2:
                     log.append(dict(t=t_end, trip=int(trip), zone=zid, level=AGENT_VERDICTS[new][0],
                                     msg=f"Zone PK {z['seg0'] * 20:.0f}–{(z['seg1'] + 1) * 20:.0f} : "
-                                        f"{new} ({len(z['events'])} alerte(s) sur {n_pass} passage(s))"))
+                                        f"{new} (alerte sur {len({e['pass_id'] for e in z['events']})} "
+                                        f"passage(s) sur {n_pass})"))
                 z["verdict"] = new
             z["n_pass"] = n_pass
     for ev in events:   # message d'evenement pour le journal
@@ -1765,7 +1853,8 @@ def coordinator_agent(W: pd.DataFrame, alerts: pd.DataFrame, recur: float = 0.5,
                            verdict=z["verdict"], priorite=AGENT_VERDICTS[z["verdict"]][0],
                            destinataire=AGENT_VERDICTS[z["verdict"]][2],
                            n_passages=z["n_pass"], n_alertes=len(z["events"]),
-                           n_2bogies=sum(e["classe"] == "2 bogies (voie)" for e in z["events"]),
+                           n_passages_alerte=len({e["pass_id"] for e in z["events"]}),
+                           n_2bogies=len({e["pass_id"] for e in z["events"] if e["classe"] == "2 bogies (voie)"}),
                            chrono_ok=sum(bool(e["lag_ok"]) for e in z["events"]),
                            capteurs=" ".join(sorted(set().union(*[set(e["alerting"]) for e in z["events"]]))),
                            types="/".join(sorted(set().union(*[set(e["kinds"]) for e in z["events"]]))),
@@ -1790,9 +1879,9 @@ def coordinator_agent(W: pd.DataFrame, alerts: pd.DataFrame, recur: float = 0.5,
     others = lambda s: H["taux_pour_1000"].drop(s).mean()
     H["rapport_aux_autres"] = [H.loc[s, "taux_pour_1000"] / max(others(s), 1e-9) for s in H.index]
     Q = pd.DataFrame(quarantine, columns=["trip", "sensor", "ecart"])
-    H["passages_en_quarantaine"] = Q.groupby("sensor").size().reindex(H.index).fillna(0).astype(int)
+    H["trajets_en_quarantaine"] = Q.groupby("sensor").size().reindex(H.index).fillna(0).astype(int)
     H["quarantaine_depuis"] = Q.groupby("sensor")["trip"].min().reindex(H.index)
-    H["etat"] = np.where((H["passages_en_quarantaine"] >= 2) | (H["rapport_aux_autres"] >= 2.5),
+    H["etat"] = np.where((H["trajets_en_quarantaine"] >= 2) | (H["rapport_aux_autres"] >= 2.5),
                          "Suspect : vérifier le capteur", "OK")
     return {"events": E, "zones": Z, "log": L, "health": H, "quarantine": Q}
 
@@ -1806,7 +1895,7 @@ def evaluate_agents(Z: pd.DataFrame, stat_zones: pd.DataFrame) -> pd.DataFrame:
         rows.append(dict(zone_stat=f"PK {r.pk_min:.0f}–{r.pk_max:.0f}", type_stat=r.type,
                          verdict_agents=best["verdict"] if best is not None else "non détectée",
                          priorite_agents=best["priorite"] if best is not None else np.nan,
-                         alertes=f"{best['n_alertes']} / {best['n_passages']} passages" if best is not None else "",
+                         alertes=f"{best['n_passages_alerte']} / {best['n_passages']} passages" if best is not None else "",
                          confirme_2_bogies=int(best["n_2bogies"]) if best is not None else 0,
                          decide_au_passage=best["decide_au_passage"] if best is not None else np.nan))
     return pd.DataFrame(rows)
@@ -1814,7 +1903,7 @@ def evaluate_agents(Z: pd.DataFrame, stat_zones: pd.DataFrame) -> pd.DataFrame:
 
 def inject_sensor_fault(W: pd.DataFrame, thr: dict, sensor: str, gain: float, from_trip: int,
                         z_per_log: float) -> pd.DataFrame:
-    """Test : simule la derive d'un capteur (gain x `gain` a partir d'un passage donne) en
+    """Test : simule la derive d'un capteur (gain x `gain` a partir d'un trajet donne) en
     modifiant Vrms, a_peak et z. Sert a verifier que le coordinateur accuse le capteur et
     n'envoie pas la maintenance voie."""
     F = W.copy()
@@ -1831,7 +1920,8 @@ def replay_frames(W: pd.DataFrame, every_s: float = 4.0) -> pd.DataFrame:
     b = W[W["bogie"] == "B1"].sort_values("t_start")
     b = b[b["lat"].notna()]
     keep = (b["t_start"] // every_s).duplicated() == False  # noqa: E712
-    return b.loc[keep, ["t_start", "lat", "lon", "speed_kmh", "trip", "direction", "s_min"]].reset_index(drop=True)
+    cols = ["t_start", "lat", "lon", "speed_kmh", "trip", "direction", "s_min"] + (["pass_id"] if "pass_id" in b else [])
+    return b.loc[keep, cols].reset_index(drop=True)
 
 
 def _add_agent_layers(m, agents: dict, frames: pd.DataFrame):
@@ -1845,11 +1935,11 @@ def _add_agent_layers(m, agents: dict, frames: pd.DataFrame):
     for r in Z.itertuples():
         col = AGENT_VERDICTS[r.verdict][1]
         lines = L[(L["zone"] == r.zone)].sort_values("t")
-        jl = "".join(f"<div style='margin-left:6px'>{h} · passage {t} · {msg}</div>"
+        jl = "".join(f"<div style='margin-left:6px'>{h} · trajet {t} · {msg}</div>"
                      for h, t, msg in zip(lines["heure"], lines["trip"], lines["msg"]))
         html = (f"<div style='max-width:460px;font-size:12px'><b style='color:{col}'>{r.verdict}</b> "
                 f"(priorité {r.priorite} → {r.destinataire})<br>PK {r.pk_min:.0f} – {r.pk_max:.0f} m · "
-                f"{r.n_alertes} alerte(s) sur {r.n_passages} passage(s) · vues par les 2 bogies : {r.n_2bogies} "
+                f"alertes sur {r.n_passages_alerte} passage(s) sur {r.n_passages} · vues par les 2 bogies : {r.n_2bogies} passage(s) "
                 f"(bogie de tête en premier : {r.chrono_ok})<br>Capteurs : {r.capteurs} · types : {r.types} · "
                 f"≈ {r.vitesse:.0f} km/h<br>Verdict atteint au passage n° {r.decide_au_passage:.0f} de la zone "
                 f"({r.decide_a})<hr style='margin:3px 0'><b>Journal du coordinateur</b>"
@@ -1865,7 +1955,7 @@ def _add_agent_layers(m, agents: dict, frames: pd.DataFrame):
         col = EVENT_CLASSES[e.classe]
         folium.CircleMarker([e.lat, e.lon], radius=4, color=col, weight=1, fill=True, fill_color=col,
                             fill_opacity=0.8,
-                            tooltip=(f"{_hhmm(e.t)} · passage {e.trip} · PK {e.pk:.0f} · {e.speed:.0f} km/h<br>"
+                            tooltip=(f"{_hhmm(e.t)} · trajet {e.trip} · PK {e.pk:.0f} · {e.speed:.0f} km/h<br>"
                                      f"{' + '.join(e.alerting)} ({'/'.join(e.kinds)}) → <b>{e.classe}</b>"
                                      + (f"<br>{e.lag_txt}" if e.lag_txt else ""))).add_to(fe)
     fe.add_to(m)
@@ -2034,6 +2124,19 @@ def build_presentation_map(st: pd.DataFrame, line: pd.DataFrame, zones: pd.DataF
                         n=_jv(s["n_stops"]), dwell=_jv(s["dwell_med_s"], 0)))
 
     E, Z, LG, H = agents["events"], agents["zones"], agents["log"], agents["health"]
+    # numero de passage complet (aller ou retour, 1..N) de chaque trajet, pour l'affichage
+    if "pass_id" in frames.columns and len(frames):
+        tp = frames.groupby("trip")["pass_id"].first()
+        trips = pd.concat([pd.Series(tp.index), E["trip"], LG["trip"]]).dropna().astype(int)
+        tp = tp.reindex(range(int(trips.min()), int(trips.max()) + 1)).ffill().bfill()
+
+        def _pass_of(tr):
+            return None if tr is None or pd.isna(tr) else int(tp.get(int(tr), np.nan) + 1)
+        n_pass = int(frames["pass_id"].nunique())
+    else:
+        def _pass_of(tr):
+            return None if tr is None or pd.isna(tr) else int(tr) + 1
+        n_pass = int(frames["trip"].nunique()) if len(frames) else 0
 
     def _verdict_of(msg):
         return next((k for k in _PRES_VERDICT if k in msg), None)
@@ -2049,23 +2152,24 @@ def build_presentation_map(st: pd.DataFrame, line: pd.DataFrame, zones: pd.DataF
                 states.append([_jv(t, 1), v])
         azones.append(dict(zone=_jv(r["zone"]), pk0=_jv(r["pk_min"]), pk1=_jv(r["pk_max"]), verdict=r["verdict"],
                            prio=_jv(r["priorite"]), dest=r["destinataire"], n_pass=_jv(r["n_passages"]),
-                           n_al=_jv(r["n_alertes"]), n_2b=_jv(r["n_2bogies"]), chrono=str(r["chrono_ok"]),
+                           n_al=_jv(r["n_passages_alerte"]), n_2b=_jv(r["n_2bogies"]), chrono=str(r["chrono_ok"]),
                            sensors=str(r["capteurs"]), types=str(r["types"]), speed=_jv(r["vitesse"], 0),
                            dec_pass=_jv(r["decide_au_passage"]), dec_at=str(r["decide_a"]),
                            lat=_jv(r["lat"], 6), lon=_jv(r["lon"], 6), states=states,
-                           journal=[[h, _jv(t), m] for h, t, m in zip(zl["heure"], zl["trip"], zl["msg"])]))
+                           journal=[[h, _pass_of(t), m] for h, t, m in zip(zl["heure"], zl["trip"], zl["msg"])]))
 
     events = [dict(t=_jv(e["t"], 1), lat=_jv(e["lat"], 6), lon=_jv(e["lon"], 6), cls=e["classe"],
                    kinds=list(e["kinds"]), pk=_jv(e["pk"], 0), v=_jv(e["speed"], 0), sensors=list(e["alerting"]),
-                   lag=e["lag_txt"] or "", lag_ok=_jv(e["lag_ok"]), trip=_jv(e["trip"]), dir=_jv(e["direction"]),
+                   lag=e["lag_txt"] or "", lag_ok=_jv(e["lag_ok"]), trip=_jv(e["trip"]), ps=_pass_of(e["trip"]),
+                   dir=_jv(e["direction"]),
                    zone=_jv(e["zone"]), heure=_hhmm(e["t"]))
               for e in E.to_dict("records")]
     decisions = [dict(t=_jv(t, 1), level=_jv(lv), heure=h, msg=m, zone=_jv(z), verdict=_verdict_of(m))
                  for t, lv, h, m, z in zip(LG["t"], LG["level"], LG["heure"], LG["msg"], LG["zone"]) if lv < 9]
     fr = [[round(float(r.t_start), 1), round(float(r.s_min), 1), round(float(r.speed_kmh)), int(r.trip),
-           int(r.direction)] for r in frames.itertuples()]
+           int(r.direction), _pass_of(r.trip)] for r in frames.itertuples()]
     health = [dict(sensor=str(s), etat=str(h["etat"]), ratio=_jv(h["rapport_aux_autres"], 2),
-                   isolated=_jv(h["alertes_isolees"]), q=_jv(h["passages_en_quarantaine"]))
+                   isolated=_jv(h["alertes_isolees"]), q=_jv(h["trajets_en_quarantaine"]))
               for s, h in H.iterrows()]
 
     data = dict(
@@ -2074,6 +2178,7 @@ def build_presentation_map(st: pd.DataFrame, line: pd.DataFrame, zones: pd.DataF
         verdicts={k: list(v) for k, v in _PRES_VERDICT.items()},
         event_classes={k: list(v) for k, v in _PRES_EVENT.items()},
         kpi=dict(length_km=round(float(line["s"].max()) / 1000, 1), n_trips=int(frames["trip"].nunique()),
+                 n_pass=n_pass,
                  n_alerts=_jv(n_alerts), n_events=len(E), n_p1=int((Z["priorite"] == 1).sum()),
                  n_p2=int((Z["priorite"] == 2).sum()), n_mat=int((Z["verdict"] == "Récurrent, un seul capteur").sum()),
                  n_crit=int((st.groupby("seg")["criticite"].apply(lambda s: (s == "Critique").any())).sum()),

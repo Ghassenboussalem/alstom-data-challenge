@@ -223,7 +223,7 @@ body.light .station{border-color:#18212f}
         <div class="flow"><div class="col" id="sensors"></div><div class="arrow">→</div>
           <div class="coord">Coordinateur<small>2 bogies au même endroit → voie<br>toujours le même capteur → matériel</small></div></div>
         <button class="bigbtn" id="bigplay"><span data-ic="play"></span><span id="bigplaytxt">Rejouer la nuit</span></button>
-        <div class="live"><div><b id="c-ev">0</b><span>évènements</span></div><div><b id="c-p1" style="color:var(--red)">0</b><span>zones priorité 1</span></div><div><b id="c-trip">–</b><span>passage n°</span></div></div>
+        <div class="live"><div><b id="c-ev">0</b><span>évènements</span></div><div><b id="c-p1" style="color:var(--red)">0</b><span>zones priorité 1</span></div><div><b id="c-trip">–</b><span>passage (aller / retour)</span></div></div>
         <h3>Fil des alertes</h3>
         <div id="feed"><div class="empty">Lancez le rejeu : les alertes apparaîtront ici au passage de la rame.</div></div>
       </section>
@@ -380,7 +380,7 @@ $('subttl').textContent = (D.frames.length ? 'Nuit du ' + dateFR(D.frames[0][0])
 const K = D.kpi;
 $('kpis').innerHTML = [
   [fmtN(K.length_km,1)+' km', 'de ligne, en '+K.n_seg+' tronçons de 20 m'],
-  [K.n_trips, 'passages du train dans la nuit'],
+  [K.n_pass, 'passages de la rame (allers ou retours)'],
   [K.n_alerts !== null ? K.n_alerts+' → '+K.n_events : K.n_events, K.n_alerts !== null ? 'alertes capteurs → évènements' : 'évènements'],
   [K.n_p1, 'zones de priorité 1 (voie)', 'hot'],
 ].map(([b,s,c]) => `<div class="kpi ${c||''}"><b>${b}</b><span>${s}</span></div>`).join('');
@@ -431,7 +431,7 @@ function showZone(z){
     <div><b>${z.dec_pass ? z.dec_pass+'ᵉ passage' : '–'}</b><span>verdict atteint (${esc(z.dec_at)})</span></div><div><b>${esc(z.types)}</b><span>type d'alerte</span></div></div>
     <div class="sub">Capteurs : ${esc(z.sensors)}</div>`;
   if (st) h += `<div class="explain" style="border-color:${st.type==='Choc habituel'?'#ff4d4f':'#ff9f43'}"><b>Étude statistique :</b> ${esc(st.type.toLowerCase())}, choc sur ${Math.round(st.rec*100)} % des passages, a_peak max ${fmtN(st.apeak,2)} g, facteur de crête ${fmtN(st.crest,1)}.</div>`;
-  h += `<h3>Journal du coordinateur</h3><div class="journal">${z.journal.map(([hh,t,m]) => `<div><b>${hh}</b> · passage ${t} · ${esc(m)}</div>`).join('')}</div>`;
+  h += `<h3>Journal du coordinateur</h3><div class="journal">${z.journal.map(([hh,t,m]) => `<div><b>${hh}</b> · passage ${t} / ${K.n_pass} · ${esc(m)}</div>`).join('')}</div>`;
   openDetail(h);
 }
 function showShock(z){
@@ -446,7 +446,7 @@ function showShock(z){
 function showEvent(e){
   const c = EVC[e.cls][0], ch = e.kinds.includes('choc');
   openDetail(`<div style="display:flex;gap:12px;align-items:center;margin-bottom:8px"><div class="badge" style="background:${c};width:42px;height:42px;border-radius:11px">${ch?IC.choc:IC.anom}</div>
-   <div><h2>${esc(EVC[e.cls][1])}</h2><div class="sub" style="margin:0">${e.heure} · passage ${e.trip} · PK ${fmtN(e.pk)} m · ${fmtN(e.v)} km/h ${e.dir>0?'→ est':'← ouest'}</div></div></div>
+   <div><h2>${esc(EVC[e.cls][1])}</h2><div class="sub" style="margin:0">${e.heure} · passage ${e.ps} / ${K.n_pass} · PK ${fmtN(e.pk)} m · ${fmtN(e.v)} km/h ${e.dir>0?'→ est':'← ouest'}</div></div></div>
    <div class="grid"><div><b>${e.sensors.join(' + ')}</b><span>capteurs en alerte</span></div><div><b>${e.kinds.join(' + ')}</b><span>${ch?'choc (statistique)':'anomalie (jumeau IA)'}</span></div></div>
    ${e.lag ? `<div class="explain">${e.lag_ok ? '✓' : '⚠'} ${esc(e.lag)}</div>` : ''}`);
 }
@@ -526,8 +526,8 @@ $('ticks').innerHTML = ITEMS.map(it => { const x = 100*(it.t-t0)/(t1-t0);
 function posAt(s){ const f = Math.max(0, Math.min(s / D.line_step, D.line.length-1.001)), i = Math.floor(f), u = f-i, a = D.line[i], b = D.line[i+1];
   return [a[0]+(b[0]-a[0])*u, a[1]+(b[1]-a[1])*u]; }
 function trainAt(tt){ let i = Math.max(0, bsearch(FR, tt, f => f[0])); const a = FR[i], b = FR[i+1];
-  if (b && b[3] === a[3] && b[0]-a[0] < 15){ const u = Math.max(0, Math.min(1, (tt-a[0])/(b[0]-a[0]))); return {s:a[1]+(b[1]-a[1])*u, v:a[2]+(b[2]-a[2])*u, trip:a[3], dir:a[4]}; }
-  return {s:a[1], v: tt-a[0] < 5 ? a[2] : 0, trip:a[3], dir:a[4]}; }
+  if (b && b[3] === a[3] && b[0]-a[0] < 15){ const u = Math.max(0, Math.min(1, (tt-a[0])/(b[0]-a[0]))); return {s:a[1]+(b[1]-a[1])*u, v:a[2]+(b[2]-a[2])*u, trip:a[3], dir:a[4], ps:a[5]}; }
+  return {s:a[1], v: tt-a[0] < 5 ? a[2] : 0, trip:a[3], dir:a[4], ps:a[5]}; }
 function feedCard(it, isNew){
   if (it.type === 'ev'){ const e = it.e, c = EVC[e.cls][0], ch = e.kinds.includes('choc');
     return `<div class="card ${isNew?'new':''}" data-ev="${EV.indexOf(e)}"><div class="badge" style="background:${c}">${ch?IC.choc:IC.anom}</div><div><div class="t">${esc(EVC[e.cls][1])} · ${ch?'choc':'anomalie IA'}</div>
@@ -550,12 +550,12 @@ function draw(force){
   const a = map.latLngToContainerPoint(posAt(p.s - 8)), b = map.latLngToContainerPoint(posAt(p.s + 8));
   let ang = Math.atan2(b.y-a.y, b.x-a.x) * 180/Math.PI; if (p.dir < 0) ang += 180;
   const tb = $('tbody'); if (tb) tb.style.transform = `rotate(${ang}deg)`;
-  const tl = $('tlbl'); if (tl) tl.innerHTML = `Passage ${p.trip} · <span>${Math.round(p.v)} km/h</span> ${p.dir>0?'→':'←'}`;
+  const tl = $('tlbl'); if (tl) tl.innerHTML = `Passage ${p.ps}/${K.n_pass} · <span>${Math.round(p.v)} km/h</span> ${p.dir>0?'→':'←'}`;
   // trainee : 40 s simulees derriere la rame
   const tr = []; for (let k = 40; k >= 0; k -= 2){ const q = trainAt(t-k); if (q.trip === p.trip) tr.push(posAt(q.s)); } trailLine.setLatLngs(tr);
   $('clock').innerHTML = hhmm(t) + '<small>heure de la nuit</small>';
   const frac = (t-t0)/(t1-t0); $('slider').value = Math.round(1000*frac); $('bar').firstChild.style.width = (100*frac)+'%';
-  $('c-trip').textContent = p.trip;
+  $('c-trip').textContent = p.ps + ' / ' + K.n_pass;
   if ($('follow').checked) map.panTo(ll, {animate:false});
   const n = bsearch(ITEMS, t, it => it.t);
   if (n !== lastN || force){

@@ -51,5 +51,5 @@
     2400,
     3600
   ],
-  "modele": "Random Forest"
+  "modele": "Gradient Boosting robuste (mediane)"
 }

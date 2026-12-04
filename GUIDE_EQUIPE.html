@@ -91,6 +91,14 @@
   <span class="tag">À lire en premier</span>
   <h1>Sujet Alstom : où, sur la ligne, les moteurs du métro souffrent-ils ?</h1>
   <p class="lead">Cette page explique ce que demande le challenge, ce que contiennent les données, ce que fait notre pipeline, ce qu'il a trouvé et ce qu'il reste à faire. Tous les chiffres viennent du <b>dataset du vendredi</b> uniquement ; ils seront recalculés à l'arrivée du second dataset.</p>
+  <div class="box key"><p><b>Mise à jour du 4 décembre 2026 (audit du notebook).</b> Quatre corrections, qui changent certains chiffres de cette page :</p>
+    <ul>
+      <li><b>8 passages, pas 21</b> : les 21 « passages » étaient des <i>trajets</i> entre arrêts. La rame fait 8 passages (4 allers-retours) ; les récurrences s'expriment désormais « sur 8 ».</li>
+      <li><b>Double comptage corrigé</b> : un arrêt dans une zone comptait deux fois le même passage (6/9 devient 6/8).</li>
+      <li><b>Fuite détectée</b> : la courbure GPS servait au modèle d'empreinte de position ; elle est retirée.</li>
+      <li><b>Nouveau modèle et nouvelles preuves</b> : Gradient Boosting robuste (médiane), test « passage jamais vu », calibration des fausses alertes, fidélité test-retest. Une 3ᵉ zone de priorité 1 apparaît : PK 1 800–1 840.</li>
+    </ul>
+    <p>La <b>note de synthèse</b> (<code>NOTE_DE_SYNTHESE.html</code>, régénérée par le notebook) fait foi pour tous les chiffres.</p></div>
 
   <div class="flow">
     <div class="step"><b>Entrée</b>3 fichiers CSV, 2,1 M d'échantillons de vibration, GPS + accéléromètre</div>
@@ -105,14 +113,14 @@
   </div>
 
   <div class="grid">
-    <div class="kpi"><div class="v">2</div><div class="l">zones de <b>chocs habituels</b> (vrais défauts de voie) : PK 5 360–5 420 et 5 560–5 620</div></div>
+    <div class="kpi"><div class="v">3</div><div class="l">zones de voie de <b>priorité 1</b> : les 2 zones de chocs habituels (PK 5 340–5 440 et 5 560–5 620) et PK 1 800–1 840, révélée par le jumeau</div></div>
     <div class="kpi"><div class="v">R² 0,50</div><div class="l">IA sur des portions de ligne jamais vues (contre 0,02 pour « vitesse seule »)</div></div>
-    <div class="kpi"><div class="v">63</div><div class="l">tronçons jugés « critiques » par la statistique, mais seulement parcourus vite selon l'IA</div></div>
-    <div class="kpi"><div class="v">18 / 19</div><div class="l">réglages de paramètres qui retrouvent les 2 mêmes zones de choc (résultats robustes)</div></div>
+    <div class="kpi"><div class="v">65</div><div class="l">tronçons × sens du haut du classement statistique (15 % les plus sollicités), mais seulement parcourus vite selon l'IA</div></div>
+    <div class="kpi"><div class="v">19 / 19</div><div class="l">réglages de paramètres qui retrouvent les 2 mêmes zones de chocs habituels (résultats robustes)</div></div>
   </div>
 
   <a class="btn" href="outputs/carte_vibrations_metro_pau.html" target="_blank">Ouvrir la carte interactive</a> <a class="btn alt" href="outputs/carte_technique.html" target="_blank">Carte technique (toutes les couches)</a>
-  <a class="btn alt" href="NOTE_DE_SYNTHESE.md" target="_blank">Note de synthèse</a>
+  <a class="btn alt" href="NOTE_DE_SYNTHESE.html" target="_blank">Note de synthèse</a>
   <a class="btn alt" href="DataChallenge_Alstom_Vibrations.ipynb" target="_blank">Notebook</a>
 </section>
 
@@ -154,7 +162,7 @@
     <tr><td><code>Metro de Pau 2026-08-25 2 M1-B2-TM1</code></td><td>bogie arrière B2, moteur 1</td><td class="num">39 min</td><td class="num">0,47 M</td></tr>
     <tr><td><code>Metro de Pau 2026-08-25 2 M1-B2-TM2</code></td><td>bogie arrière B2, moteur 2</td><td class="num">40 min</td><td class="num">0,47 M</td></tr>
   </table>
-  <p><b>Ce qu'a fait le train :</b> sortie du dépôt, <b>4 allers-retours</b> sur une ligne d'environ 7 km (arrêts vers les PK 0, 2 843 et 5 454, plus le dépôt), puis retour au dépôt → <b>21 passages</b> ; chaque endroit est vu 3 à 4 fois par sens. C'est cette répétition qui permet de distinguer un vrai défaut d'un hasard.</p>
+  <p><b>Ce qu'a fait le train :</b> sortie du dépôt, <b>4 allers-retours</b> sur une ligne d'environ 7 km (arrêts vers les PK 0, 2 843 et 5 454, plus le dépôt), puis retour au dépôt → <b>21 trajets</b> entre arrêts, soit <b>8 passages</b> (allers ou retours) : jusqu'au PK 5 454, chaque endroit est vu 4 fois par sens ; au-delà, une seule fois. C'est cette répétition qui permet de distinguer un vrai défaut d'un hasard.</p>
   <p><b>Colonnes utilisées :</b> <code>time, latitude, longitude, speed, accx1, accy1, accz1</code> (+ <code>sync_point</code> pour l'horloge). Non utilisées : tension batterie, second accéléromètre, code erreur (« Non »), gyromètres et thermocouples (« Oui* »), altitude (peu fiable).</p>
 
   <figure><img src="outputs/figures/01_deroule_essai.png" alt="Position et vitesse au cours du temps"><figcaption>La nuit d'essais : position sur la ligne (en haut) et vitesse (en bas) pour les 3 capteurs.</figcaption></figure>
@@ -226,11 +234,11 @@
 
   <table>
     <tr><th>Élément</th><th>Choix</th><th>Pourquoi</th></tr>
-    <tr><td>Cible</td><td>log(Vrms) par fenêtre, ramené en g avec une correction de biais</td><td>Le Vrms est asymétrique ; le log rend les erreurs relatives</td></tr>
-    <tr><td>Entrées</td><td>vitesse, accélération longitudinale (et sa valeur absolue), sens de marche, position du capteur (bogie, moteur, rame), courbure de la voie</td><td>Conditions de circulation + emplacement du capteur (le sujet rappelle que les capteurs ne sont pas tous placés au même endroit)</td></tr>
-    <tr><td><b>Non</b> utilisé</td><td><b>Aucune position</b> (ni PK, ni coordonnées, ni numéro de tronçon) ; rien de calculé à partir de la vibration ; aucune variable « Oui* »</td><td>Si le modèle connaissait l'endroit, il apprendrait les défauts comme « normaux » et ne les détecterait plus. Aucune fuite de données.</td></tr>
-    <tr><td>Modèles comparés</td><td>loi puissance de la vitesse seule (référence), régression à splines, <b>Random Forest</b>, Gradient Boosting</td><td>Le Random Forest a la meilleure MAE de validation → retenu</td></tr>
-    <tr><td>Score d'anomalie</td><td>z = log(mesuré / prédit) standardisé de façon robuste, par tronçon, hors échantillon</td><td>z ≥ 2 = anomalie, z ≥ 3 = anomalie forte</td></tr>
+    <tr><td>Cible</td><td>log(Vrms) par fenêtre ; le modèle retenu prédit la médiane, sans correction de biais</td><td>Le Vrms est asymétrique ; le log rend les erreurs relatives</td></tr>
+    <tr><td>Entrées</td><td>vitesse, accélération longitudinale (et sa valeur absolue), sens de marche, position du capteur (bogie, moteur)</td><td>Conditions de circulation + emplacement du capteur (le sujet rappelle que les capteurs ne sont pas tous placés au même endroit)</td></tr>
+    <tr><td><b>Non</b> utilisé</td><td><b>Aucune position</b> (ni PK, ni coordonnées, ni numéro de tronçon) ; <b>ni la courbure GPS</b> (fuite détectée : elle permettait de reconnaître les endroits) ; rien de calculé à partir de la vibration ; aucune variable « Oui* »</td><td>Si le modèle connaissait l'endroit, il apprendrait les défauts comme « normaux » et ne les détecterait plus. Aucune fuite de données.</td></tr>
+    <tr><td>Modèles comparés</td><td>loi puissance de la vitesse seule (référence), régression à splines, Random Forest, Gradient Boosting, <b>Gradient Boosting robuste (médiane)</b></td><td>Le Gradient Boosting robuste a la meilleure MAE de validation → retenu ; il est moins tiré par les chocs présents à l'apprentissage</td></tr>
+    <tr><td>Score d'anomalie</td><td>z = log(mesuré / prédit) standardisé de façon robuste, par tronçon, hors échantillon</td><td>z ≥ 2 = anomalie, z ≥ 3 = anomalie forte ; les agents alertent à z ≥ 2,5 (≈ 1 % de fausses alertes)</td></tr>
   </table>
 
   <h3>Pourquoi une séparation aléatoire est interdite</h3>
@@ -240,10 +248,11 @@
   <h3>Ce que nous avons fait</h3>
   <table>
     <tr><th>Test</th><th>Ce qui est caché au modèle</th><th class="num">R²</th><th class="num">MAE</th><th>Référence vitesse seule</th></tr>
-    <tr><td>Validation (choix du modèle)</td><td>5 blocs de ligne contigus, hors portion d'exemple</td><td class="num">0,46</td><td class="num">0,030 g</td><td>R² ≈ 0</td></tr>
-    <tr><td><b>Test spatial principal</b></td><td>La ligne est coupée en <b>6 portions de 1,2 km</b> ; chacune est cachée à tour de rôle, le modèle est entraîné sur les 5 autres</td><td class="num"><b>0,50</b><br><span class="muted">pire 0,09</span></td><td class="num"><b>0,029 g</b></td><td>R² 0,02, MAE 0,042 g — le modèle gagne sur <b>6 / 6</b></td></tr>
-    <tr><td>Exemple détaillé</td><td>La portion PK 2 400–3 600</td><td class="num">0,67</td><td class="num">0,026 g</td><td>R² 0,37</td></tr>
-    <tr><td>Test temporel</td><td>Le dernier quart de la nuit (passages jamais vus)</td><td class="num">0,66</td><td class="num">0,025 g</td><td>R² 0,31</td></tr>
+    <tr><td>Validation (choix du modèle)</td><td>5 blocs de ligne contigus, hors portion d'exemple</td><td class="num">0,48</td><td class="num">0,028 g</td><td>R² −0,07</td></tr>
+    <tr><td><b>Test spatial principal</b></td><td>La ligne est coupée en <b>6 portions de 1,2 km</b> ; chacune est cachée à tour de rôle, le modèle est entraîné sur les 5 autres</td><td class="num"><b>0,50</b><br><span class="muted">pire 0,08</span></td><td class="num"><b>0,028 g</b></td><td>R² 0,02, MAE 0,042 g — le modèle gagne sur <b>6 / 6</b></td></tr>
+    <tr><td>Exemple détaillé</td><td>La portion PK 2 400–3 600</td><td class="num">0,68</td><td class="num">0,026 g</td><td>R² 0,35</td></tr>
+    <tr><td>Test temporel</td><td>Le dernier quart de la nuit</td><td class="num">0,60</td><td class="num">0,026 g</td><td>R² 0,32</td></tr>
+    <tr><td>Passages jamais vus</td><td>Chacun des 8 passages (allers ou retours) caché à tour de rôle</td><td class="num">0,56</td><td class="num">0,026 g</td><td>R² 0,27</td></tr>
     <tr><td>Test par journée</td><td>Toute la 2ᵉ journée (entraînement vendredi, test samedi)</td><td class="num" colspan="2">automatique avec le 2ᵉ dataset</td><td>—</td></tr>
   </table>
   <div class="box warn"><p><b>Transparence :</b> la portion PK 2 400–3 600 a été retenue après avoir regardé les résultats par portion ; ce n'est qu'un <i>exemple</i>. Le résultat qui fait foi est la <b>moyenne sur les 6 portions</b>. La pire portion (PK 4 800–6 000) est celle qui contient les chocs : c'est attendu, car le modèle décrit le fonctionnement <b>normal</b> et les défauts ne doivent <i>pas</i> être prévisibles. Ils ressortent comme des écarts, et c'est précisément ce qui permet de les détecter.</p></div>
@@ -258,9 +267,9 @@
   <h3>Zones de choc</h3>
   <table>
     <tr><th>Zone (PK, m)</th><th>Type</th><th class="num">Passages avec choc</th><th class="num">a_peak max</th><th class="num">Crête max</th><th class="num">Vitesse</th><th>Vu par</th></tr>
-    <tr><td><b>5 360 – 5 420</b></td><td class="pill-red">Habituel</td><td class="num">6 / 9 (5 confirmés)</td><td class="num">2,9 g</td><td class="num">7,5</td><td class="num">48 km/h</td><td>3 capteurs, les deux sens — juste avant la station est (PK 5 454)</td></tr>
+    <tr><td><b>5 360 – 5 420</b></td><td class="pill-red">Habituel</td><td class="num">6 / 8 (5 confirmés)</td><td class="num">2,9 g</td><td class="num">7,5</td><td class="num">48 km/h</td><td>3 capteurs, les deux sens — juste avant la station est (PK 5 454)</td></tr>
     <tr><td><b>5 560 – 5 620</b></td><td class="pill-red">Habituel</td><td class="num">2 / 2</td><td class="num">2,4 g</td><td class="num">7,9</td><td class="num">37 km/h</td><td>3 capteurs, les deux sens — liaison vers le dépôt</td></tr>
-    <tr><td>1 800 – 1 820</td><td class="pill-amber">Ponctuel</td><td class="num">2 / 8</td><td class="num">1,3 g</td><td class="num">4,8</td><td class="num">83 km/h</td><td>2 capteurs (bogie arrière)</td></tr>
+    <tr><td>1 800 – 1 820</td><td class="pill-amber">Ponctuel</td><td class="num">2 / 8</td><td class="num">1,3 g</td><td class="num">4,8</td><td class="num">83 km/h</td><td>2 capteurs (bogie arrière) ; <b>priorité 1 pour les agents</b> (section 7 bis)</td></tr>
     <tr><td>60 – 80</td><td class="pill-amber">Ponctuel</td><td class="num">1 / 8</td><td class="num">1,1 g</td><td class="num">4,5</td><td class="num">49 km/h</td><td>1 capteur</td></tr>
     <tr><td>3 980 – 4 000</td><td class="pill-amber">Ponctuel</td><td class="num">1 / 8</td><td class="num">1,0 g</td><td class="num">4,1</td><td class="num">85 km/h</td><td>1 capteur</td></tr>
     <tr><td>4 180 – 4 200</td><td class="pill-amber">Ponctuel</td><td class="num">1 / 8</td><td class="num">1,0 g</td><td class="num">4,6</td><td class="num">79 km/h</td><td>1 capteur</td></tr>
@@ -271,11 +280,11 @@
   <table>
     <tr><th>Catégorie</th><th class="num">Tronçons</th><th>Signification</th></tr>
     <tr><td><b>Point chaud confirmé</b> (stat + IA)</td><td class="num">9</td><td>Vibre beaucoup <i>et</i> anormal pour les conditions → les zones de choc</td></tr>
-    <tr><td><b>Expliqué par l'exploitation</b> (stat seule)</td><td class="num">63</td><td>Vibration forte mais normale à 78–85 km/h → pas besoin de maintenance voie <span class="muted">(réserve en section 7)</span></td></tr>
-    <tr><td><b>Anomalie masquée</b> (IA seule)</td><td class="num">7</td><td>Niveau absolu modéré mais trop élevé pour la vitesse, ex. PK 6 960 à 16 km/h, PK 1 060 et 1 820 sens ouest</td></tr>
-    <tr><td>Accord : normal</td><td class="num">608</td><td>—</td></tr>
+    <tr><td><b>Expliqué par l'exploitation</b> (stat seule)</td><td class="num">65</td><td>Vibration forte mais normale vers 79 km/h → pas besoin de maintenance voie <span class="muted">(réserve en section 7)</span></td></tr>
+    <tr><td><b>Anomalie masquée</b> (IA seule)</td><td class="num">14</td><td>Niveau absolu modéré mais trop élevé pour la vitesse, ex. PK 6 960 à 16 km/h, PK 1 060 et 1 820 sens ouest</td></tr>
+    <tr><td>Accord : normal</td><td class="num">599</td><td>—</td></tr>
   </table>
-  <p>Corrélation de rang entre les deux méthodes : <b>ρ = 0,59</b> — liées, mais clairement pas la même information.</p>
+  <p>Corrélation de rang entre les deux méthodes : <b>ρ = 0,51</b> — liées, mais clairement pas la même information.</p>
   <figure><img src="outputs/figures/10_comparaison_stat_ia.png" alt="Stat vs IA"><figcaption>À gauche : score statistique vs anomalie IA (z). À droite : les tronçons « expliqués par l'exploitation » sont les tronçons rapides ; les « anomalies masquées » vibrent trop pour leur vitesse.</figcaption></figure>
 </section>
 
@@ -285,8 +294,9 @@
   <div class="grid">
     <div class="box ok" style="margin:0"><p><b>L'IA (jumeau numérique) apporte :</b></p>
       <ul>
-        <li><b>La normalisation par la vitesse</b> : on n'envoie plus la maintenance sur des tronçons simplement parcourus vite (63 tronçons).</li>
-        <li><b>Les anomalies à basse vitesse</b>, que la statistique sous-classe (7 tronçons).</li>
+        <li><b>La normalisation par la vitesse</b> : on n'envoie plus la maintenance sur des tronçons simplement parcourus vite (65 tronçons × sens).</li>
+        <li><b>Les anomalies que le niveau absolu masque</b> (14 tronçons × sens), dont PK 1 820 vers l'ouest : près de 2 fois le niveau attendu à chaque passage.</li>
+        <li><b>Une liste d'intervention reproductible</b> : sur deux moitiés indépendantes de la nuit, 15 des 20 premiers tronçons sont les mêmes (7/20 pour le Vrms brut), avec ≈ 1 % de fausses alertes.</li>
         <li><b>Un jugement dès le premier passage</b> — compatible avec un usage embarqué en temps réel.</li>
         <li><b>Des capteurs différents sur une même échelle</b> (installations qui diffèrent jusqu'à 11 %).</li>
       </ul></div>
@@ -294,7 +304,7 @@
       <ul>
         <li><b>Les chocs</b> : un modèle de vibration moyenne lisse les impacts brefs ; a_peak + crête + récurrence les détectent directement.</li>
         <li><b>La fatigue des moteurs</b> : le moteur subit le niveau absolu, « normal » ou non.</li>
-        <li><b>Beaucoup de passages comparables</b> : les médianes sont robustes et vérifiables.</li>
+        <li><b>Le classement de toute la ligne</b> : il se reproduit mieux d'une moitié de la nuit à l'autre (ρ = 0,89 pour le Vrms, 0,73 pour le jumeau).</li>
         <li><b>Hors du domaine d'apprentissage</b> (nouvelle rame, vitesses jamais vues).</li>
       </ul></div>
   </div>
@@ -307,7 +317,7 @@
   <h3>Les résultats dépendent-ils de nos réglages ?</h3>
   <p>On a changé un réglage à la fois : coupure du filtre 1 / 2 / 3 / 5 Hz, seuil d'amplitude 3σ → 5σ, seuil de crête 3 → 5, récurrence 30 % → 70 %.</p>
   <ul>
-    <li>Les <b>2 zones habituelles sont retrouvées dans 18 réglages sur 19</b>. Seule une récurrence stricte de 70 % fait sortir PK 5 360 (6/9 = 67 %).</li>
+    <li>Les <b>2 zones habituelles sont retrouvées dans les 19 réglages</b> (PK 5 360 : choc sur 6 passages sur 8, soit 75 %, au-dessus même de la récurrence stricte de 70 %).</li>
     <li>Le <b>top 20 des tronçons</b> reste le même (19–20 / 20) quelle que soit la coupure du filtre.</li>
     <li>Drel avec ou sans la pondération R : <b>18 / 20</b> tronçons en commun.</li>
   </ul>
@@ -316,7 +326,7 @@
   <h3>L'effet de la vitesse est-il réel ? — réponse honnête</h3>
   <div class="box warn">
     <p><b>Au même endroit</b>, passer de 64–72 à 76–84 km/h multiplie le Vrms par <b>×1,42</b> (IC 95 % 1,30–1,89) — mais seuls <b>6 tronçons</b> permettent cette comparaison, tous dans le sens est, car le train roule presque toujours à la même vitesse à un endroit donné. Entre 66–70 et 70–74 km/h (66 tronçons), il n'y a <b>aucun saut</b>.</p>
-    <p>« Vitesse » et « lieu » sont donc en partie confondus dans les données du vendredi. La catégorie « 63 expliqués par l'exploitation » reste à confirmer avec plus de passages à des vitesses variées.</p>
+    <p>« Vitesse » et « lieu » sont donc en partie confondus dans les données du vendredi. La catégorie « 65 expliqués par l'exploitation » reste à confirmer avec plus de passages à des vitesses variées.</p>
   </div>
   <h3>Diagramme de Campbell : la physique derrière l'effet de la vitesse</h3>
   <p>Spectre en fonction de la vitesse. Une <b>raie oblique</b> (fréquence proportionnelle à la vitesse) vient d'une <b>pièce en rotation</b> ; une <b>raie horizontale</b> est une <b>résonance</b> fixe. Là où elles se croisent, la vibration est amplifiée.</p>
@@ -349,12 +359,12 @@
   <figure><img src="outputs/figures/12_agents_nuit.png" alt="Rejeu de la nuit par les agents"><figcaption>La nuit vue par les agents : trajet du train (PK en fonction de l'heure) et évènements classés par le coordinateur. Les gros points rouges = vus par les 2 bogies.</figcaption></figure>
   <h3>Résultats (dataset du vendredi)</h3>
   <ul>
-    <li><b>126 alertes</b> locales → <b>78 évènements</b> → seuls <b>13</b> sont vus par les 2 bogies au même passage, dont <b>10</b> sur les 2 zones de choc habituel.</li>
-    <li>Le coordinateur retrouve <b>exactement les 2 zones priorité 1 de la statistique</b> (PK 5 360–5 440 et 5 560–5 620), <b>dès leur 2ᵉ passage</b> (23h05 pour la première, 25 min après le début de la nuit).</li>
-    <li>Le bogie de tête alerte le premier dans <b>11 cas sur 13</b>.</li>
-    <li>Les chocs ponctuels isolés de la statistique sont <b>déclassés</b> : PK 3 980 (un seul capteur, une fois), PK 60 (toujours le même capteur B2-TM1 → matériel roulant), PK 1 800 (vu 5 fois, mais seulement par le bogie B2 → à confirmer).</li>
+    <li><b>148 alertes</b> locales → <b>85 évènements</b> → seuls <b>16</b> sont vus par les 2 bogies au même passage, dont <b>12</b> sur les 3 zones de priorité 1.</li>
+    <li>Le coordinateur retrouve <b>les 2 zones de chocs habituels de la statistique</b> (PK 5 340–5 440 et 5 560–5 620) <b>dès leur 2ᵉ passage</b> (23 h 05 pour la première), et en ajoute une <b>troisième, PK 1 800–1 840</b> : la statistique n'y voit que des chocs ponctuels (2 passages sur 8), mais le jumeau y alerte à chacun des 4 passages vers l'ouest (jusqu'à 2,3 fois le niveau attendu) et les 2 bogies l'ont vue 2 fois. Décision au 7ᵉ passage (23 h 40).</li>
+    <li>Le bogie de tête alerte le premier dans <b>12 cas sur 16</b>.</li>
+    <li>Les chocs ponctuels isolés de la statistique sont <b>déclassés</b> : PK 3 980 (un seul capteur, une fois → surveillance) ; PK 60 reste un défaut de voie ponctuel (priorité 2 : vu une fois par les 2 bogies).</li>
   </ul>
-  <div class="box key"><p><b>Test de panne :</b> on fait « dériver » le capteur B2-TM2 (+60 % sur tout) à partir du 10ᵉ passage. <b>Sans</b> le contrôle de cohérence : <b>3 fausses zones de priorité 1</b> (on enverrait la maintenance voie pour rien). <b>Avec</b> : le capteur est mis en quarantaine dès le passage suivant (écart +2,3 σ), et il y a <b>0 fausse zone</b>.</p></div>
+  <div class="box key"><p><b>Test de panne :</b> on fait « dériver » le capteur B2-TM2 (+60 % sur tout) à partir du 10ᵉ trajet. <b>Sans</b> le contrôle de cohérence : <b>3 fausses zones de priorité 1</b> (on enverrait la maintenance voie pour rien). <b>Avec</b> : le capteur est mis en quarantaine dès le trajet suivant (écart +2,4 σ), et il y a <b>0 fausse zone</b>.</p></div>
   <h3>Dans la carte (onglet « Agents live »)</h3>
   <ul>
     <li>Le bouton <b>« Rejouer la nuit »</b> (ou la barre d'espace) fait circuler <b>la rame</b> sur la ligne, avec sa vitesse et son sens. La frise en bas permet d'aller à une heure précise (vitesse ×20 à ×400, option « suivre la rame »).</li>
@@ -375,7 +385,7 @@
     <tr><td>Code source et dépendances</td><td><code>alstom_vib.py</code>, <code>requirements.txt</code></td><td class="pill-green">Fait</td></tr>
     <tr><td>Modèles entraînés et artefacts</td><td><code>outputs/jumeau_numerique.joblib</code>, <code>outputs/parametres.json</code></td><td class="pill-green">Fait</td></tr>
     <tr><td>Visualisation interactive des zones et des chocs</td><td><code>outputs/carte_vibrations_metro_pau.html</code></td><td class="pill-green">Fait</td></tr>
-    <tr><td>Note de synthèse (cible, variables, résultats, limites, recommandations de maintenance)</td><td><code>NOTE_DE_SYNTHESE.md</code></td><td class="pill-amber">Fait pour vendredi — à réécrire après le dataset 2</td></tr>
+    <tr><td>Note de synthèse (cible, variables, résultats, limites, recommandations de maintenance)</td><td><code>NOTE_DE_SYNTHESE.html</code> (+ version texte <code>.md</code>), générée par <code>build_note.py</code></td><td class="pill-green">Fait — régénérée par le notebook (section 10)</td></tr>
     <tr><td>Résultats sur le dataset <b>complet</b> (les deux envois)</td><td>relancer à l'arrivée du 2ᵉ envoi</td><td class="pill-red">À faire</td></tr>
     <tr><td>Présentation / diapositives</td><td>—</td><td class="pill-red">À faire</td></tr>
   </table>
@@ -389,21 +399,25 @@
     <tr><td><code>troncons_20m.csv</code></td><td>Une ligne par tronçon de 20 m × sens : tous les indicateurs statistiques, score IA, catégories</td></tr>
     <tr><td><code>zones_de_choc.csv</code></td><td>Zones de choc : habituel / ponctuel, récurrence, confirmations, a_peak, vitesse</td></tr>
     <tr><td><code>fenetres_20m.csv.gz</code></td><td>Une ligne par fenêtre (capteur × passage × tronçon) avec indicateurs et résidus du modèle</td></tr>
-    <tr><td><code>jumeau_numerique.joblib</code></td><td>Random Forest entraîné + liste des variables + paramètres des résidus</td></tr>
-    <tr><td><code>metriques_modeles.csv</code></td><td>MAE / RMSE / R² de tous les modèles, en validation et en test</td></tr>
+    <tr><td><code>jumeau_numerique.joblib</code></td><td>Gradient Boosting robuste entraîné + liste des variables + paramètres des résidus</td></tr>
+    <tr><td><code>metriques_modeles.csv</code></td><td>MAE / RMSE / R² : validation, exemple, test temporel, passages jamais vus</td></tr>
+    <tr><td><code>test_portions_1200m.csv</code>, <code>controle_fuite_courbure.csv</code></td><td>Test sur les 6 portions de 1,2 km ; contrôle de fuite (avec ou sans courbure)</td></tr>
+    <tr><td><code>calibration_alertes.csv</code>, <code>fidelite_test_retest.csv</code></td><td>Fausses alertes par seuil et par régime de vitesse ; fidélité test-retest des indicateurs</td></tr>
+    <tr><td><code>passages_de_la_nuit.csv</code>, <code>agents_evenements.csv</code>, <code>resultats_cles.json</code></td><td>Les 8 passages ; les évènements du coordinateur ; tous les chiffres clés (lus par <code>build_note.py</code>)</td></tr>
     <tr><td><code>sensibilite_parametres.csv</code></td><td>Tableau de robustesse (section 7)</td></tr>
     <tr><td><code>rapport_qualite_capteurs.csv</code></td><td>Bilan qualité par capteur (corrections d'horloge, rejets GPS, trous…)</td></tr>
     <tr><td><code>ligne_reference.csv</code>, <code>arrets_detectes.csv</code></td><td>Ligne de référence (PK ↔ lat/lon, courbure) et arrêts détectés</td></tr>
     <tr><td><code>synthese_chiffree.md</code>, <code>parametres.json</code></td><td>Chiffres clés générés automatiquement ; tous les réglages et seuils utilisés</td></tr>
-    <tr><td><code>figures/01 … 12</code></td><td>Toutes les figures du notebook (PNG)</td></tr>
+    <tr><td><code>figures/01 … 13</code></td><td>Toutes les figures du notebook (PNG)</td></tr>
   </table>
 
   <h3>Recommandations de maintenance (tirées de la note)</h3>
   <ol>
-    <li><b>Priorité 1 — PK 5 360–5 420</b> (entrée de la station est) : chocs habituels, deux bogies, stables quels que soient les réglages → inspecter l'éventuel appareil de voie, les joints et le rail, relevé de géométrie.</li>
-    <li><b>Priorité 1 — PK 5 560–5 620</b> (liaison vers le dépôt) : choc à chaque passage → même inspection, à confirmer sur plus de passages.</li>
-    <li><b>Priorité 2</b> — chocs ponctuels PK 1 800–1 820 (2 capteurs, 83 km/h, anomalie IA juste à côté), puis PK 60, 3 980, 4 180 : surveillance renforcée.</li>
-    <li><b>Priorité 3</b> — anomalies IA seules (PK 6 960, 1 060, 680, 140) : contrôle visuel lors de la prochaine tournée.</li>
+    <li><b>Priorité 1 — PK 5 340–5 440</b> (avant l'arrêt du PK 5 454) : chocs habituels (6 passages sur 8), vus par les deux bogies à chaque passage, stables quels que soient les réglages → inspecter l'éventuel appareil de voie, les joints et le rail, relevé de géométrie.</li>
+    <li><b>Priorité 1 — PK 5 560–5 620</b> (liaison vers le dépôt) : choc à chaque passage (2 sur 2) → même inspection, à confirmer sur plus de passages.</li>
+    <li><b>Priorité 1 — PK 1 800–1 840</b> : révélée par le jumeau et les agents (alerte sur 6 passages sur 8, vue 2 fois par les deux bogies) alors que la statistique n'y voit que des chocs ponctuels → même inspection.</li>
+    <li><b>Priorité 2</b> — défauts de voie ponctuels PK 40–100, 120–160, 4 280–4 320, 5 100–5 120, et PK 1 060–1 080 (récurrent mais vu par un seul bogie) : contrôle visuel, vérifier que l'alerte revient.</li>
+    <li><b>Priorité 3</b> — 8 zones où c'est toujours le même capteur seul (matériel roulant : fixation du capteur, moteur) et 3 zones en surveillance renforcée.</li>
     <li><b>Matériel roulant</b> — résonance vers 57 Hz traversée au-delà de ~74 km/h : à vérifier avec les données moteur d'Alstom (fatigue).</li>
     <li><b>Surveillance continue</b> — suivre dans le temps le résidu z de chaque tronçon ; garder des seuils statistiques pour les alertes de choc.</li>
   </ol>
@@ -413,7 +427,7 @@
 <section id="limits">
   <h2>9. Limites et questions ouvertes</h2>
   <ul>
-    <li><b>Une seule nuit, une seule rame</b> (vendredi) : 3 à 4 passages par sens, 1 seul passage vers le dépôt.</li>
+    <li><b>Une seule nuit, une seule rame</b> (vendredi) : 8 passages, soit 4 par sens jusqu'au PK 5 454 et un seul au-delà (vers le dépôt).</li>
     <li><b>Coordonnées GPS déplacées</b> : impossible de vérifier sur une carte si les zones de choc sont des aiguillages — « aiguillage » reste une hypothèse.</li>
     <li><b>Vitesse et lieu</b> en partie confondus (section 7).</li>
     <li>Précision GPS ±5 m (1 à 2 tronçons), améliorée par le consensus entre capteurs ; altitude inutilisable ; orientation des axes inconnue (on n'utilise que des normes vectorielles) ; stations peu couvertes par les capteurs B2 ; repliement spectral au-delà de 60 Hz.</li>
@@ -460,29 +474,31 @@ python -m jupyter notebook DataChallenge_Alstom_Vibrations.ipynb   # puis Run Al
   <h2>11. Questions probables du jury (cliquer pour voir une réponse courte)</h2>
   <details><summary>Pourquoi votre modèle n'utilise-t-il pas la position sur la ligne ?</summary>
     <p>Parce que le modèle doit décrire le fonctionnement <b>normal</b>. S'il connaissait l'endroit, il apprendrait les défauts de voie comme « normaux pour cet endroit », et l'écart mesuré − prédit ne les révélerait plus. La position n'est utilisée qu'<i>après</i> le modèle, pour placer les anomalies sur la carte.</p></details>
+  <details><summary>Vos premiers scores étaient plus hauts. Pourquoi ont-ils baissé ?</summary>
+    <p>Parce qu'on a trouvé une fuite : la courbure estimée par GPS permettait au modèle de reconnaître les endroits. Avec elle, les tests sur des endroits déjà vus montaient (R² 0,60 au lieu de 0,56 sur les passages jamais vus), mais les endroits jamais vus se dégradaient. On l'a retirée : des scores un peu plus bas, mais honnêtes.</p></details>
   <details><summary>Un R² de 0,5, c'est faible. Votre modèle est-il bon ?</summary>
     <p>Il explique la moitié de la variation avec seulement les conditions de circulation ; l'autre moitié est, volontairement, propre à la voie (défauts, joints). Il bat le modèle « vitesse seule » sur les 6 portions cachées (R² 0,50 contre 0,02). Son R² est le plus faible justement sur la portion qui contient les chocs — c'est le but.</p></details>
   <details><summary>Comment avez-vous évité une séparation aléatoire ?</summary>
-    <p>On cache au modèle des portions entières de ligne (6 × 1,2 km, chacune à son tour) et des passages ultérieurs ; avec le dataset 2, on entraîne sur un jour et on teste sur l'autre. Le modèle est choisi sur une validation spatiale, jamais sur le test.</p></details>
+    <p>On cache au modèle des portions entières de ligne (6 × 1,2 km, chacune à son tour), la fin de la nuit, et chacun des 8 passages à tour de rôle ; avec le dataset 2, on entraîne sur un jour et on teste sur l'autre. Le modèle est choisi sur une validation spatiale, jamais sur le test.</p></details>
   <details><summary>Votre « multi-agent », c'est vraiment de l'IA ?</summary>
-    <p>Chaque agent capteur porte un modèle appris (le jumeau numérique). Le coordinateur, lui, applique des règles écrites à la main, fondées sur la physique de la voiture (11 m entre bogies) : c'est un système expert, et on le dit. Sa valeur se mesure : il retrouve les 2 zones priorité 1 dès leur 2ᵉ passage, déclasse les chocs isolés, et évite 3 fausses alertes voie quand un capteur dérive.</p></details>
+    <p>Chaque agent capteur porte un modèle appris (le jumeau numérique). Le coordinateur, lui, applique des règles écrites à la main, fondées sur la physique de la voiture (11 m entre bogies) : c'est un système expert, et on le dit. Sa valeur se mesure : il retrouve les 2 zones de chocs habituels dès leur 2ᵉ passage, en ajoute une troisième (PK 1 800–1 840), déclasse les chocs isolés, et évite 3 fausses zones de priorité 1 quand un capteur dérive.</p></details>
   <details><summary>Pourquoi un filtre à 2 Hz ?</summary>
     <p>Les spectres montrent la traction, le freinage et le balancement de caisse sous ~1 Hz, et les vibrations de bogie et de moteur au-dessus de ~5 Hz. 2 Hz les sépare. On a aussi testé 1, 3 et 5 Hz : mêmes conclusions.</p></details>
   <details><summary>Comment avez-vous choisi les seuils de choc ?</summary>
-    <p>Fort = au-dessus de la médiane + 4 écarts-types robustes (moins de 1 % des fenêtres). Impulsif = facteur de crête ≥ 4 (une vibration régulière reste vers 2,5–3). Habituel = présent dans au moins 50 % des passages. Tous ont été variés : les 2 zones résistent dans 18 réglages sur 19.</p></details>
+    <p>Fort = au-dessus de la médiane + 4 écarts-types robustes (moins de 1 % des fenêtres). Impulsif = facteur de crête ≥ 4 (une vibration régulière reste vers 2,5–3). Habituel = présent dans au moins 50 % des passages. Tous ont été variés : les 2 zones résistent dans les 19 réglages.</p></details>
   <details><summary>Comment savez-vous que les vibrations viennent de la voie et non du train ?</summary>
     <p>Le bogie arrière ressent les mêmes bosses 11 m après le bogie avant (la corrélation trouve 11,0 m, comme le GPS), et le signe s'inverse avec le sens de marche.</p></details>
   <details><summary>Les zones de choc sont-elles des aiguillages ?</summary>
     <p>Peut-être, mais on ne peut pas le confirmer : les coordonnées GPS ont été déplacées (la ligne traverse des bâtiments sur OpenStreetMap). On le présente comme une hypothèse et on demande le vrai plan de voie.</p></details>
-  <details><summary>Les « 63 tronçons expliqués par la vitesse », c'est solide ?</summary>
+  <details><summary>Les « 65 tronçons expliqués par la vitesse », c'est solide ?</summary>
     <p>En partie. La physique soutient un fort effet de la vitesse (diagramme de Campbell : résonance traversée vers 74 km/h), mais au même endroit on ne peut comparer les vitesses que sur 6 tronçons dans les données du vendredi. À confirmer avec plus de passages à vitesses variées.</p></details>
   <details><summary>Est-ce que cela pourrait tourner à bord du train ?</summary>
-    <p>Oui en principe : les entrées (vitesse, accélération, sens, capteur) sont disponibles en direct, et un jugement est possible dès le premier passage. Une simple table du Vrms normal par vitesse et par capteur pourrait remplacer le Random Forest sur un calculateur embarqué.</p></details>
+    <p>Oui en principe : les entrées (vitesse, accélération, sens, capteur) sont disponibles en direct, et un jugement est possible dès le premier passage. Une simple table du Vrms normal par vitesse et par capteur pourrait remplacer le modèle sur un calculateur embarqué.</p></details>
   <details><summary>Qu'est-ce que Drel exactement ?</summary>
     <p>Un indice relatif d'exposition : vibration au carré × durée, pondérée par la répétabilité. Il classe les tronçons ; ce n'est <b>pas</b> une durée de vie. Retirer la pondération R change à peine le classement (18/20 en commun).</p></details>
 </section>
 
-<p class="muted" style="text-align:center;margin-top:30px">Data Challenge IA PAU 2026, sujet Alstom · guide interne d'équipe · résultats du dataset du vendredi · données confidentielles</p>
+<p class="muted" style="text-align:center;margin-top:30px">Data Challenge IA PAU 2026, sujet Alstom · guide interne d'équipe · résultats du dataset du vendredi, mis à jour après l'audit du 4 décembre 2026 · données confidentielles</p>
 </main>
 
 <script>

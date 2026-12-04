@@ -1,6 +1,8 @@
 # Data Challenge IA PAU 2026 – ALSTOM : vibrations des moteurs du métro de Pau
 
-**Commencer par `GUIDE_EQUIPE.html`** (en français, à ouvrir dans un navigateur ; version anglaise : `GUIDE_EQUIPE_EN.html`) : explication du sujet, des données, des méthodes, des résultats, des livrables et du plan d'équipe.
+**Livrable principal : `NOTE_DE_SYNTHESE.html`**, la note de synthèse demandée par le sujet (construction de la cible, variables, résultats, limites, recommandations de maintenance). Page autonome, graphiques interactifs, imprimable ; régénérée à la fin du notebook à partir de `outputs/`.
+
+**Pour l'équipe : `GUIDE_EQUIPE.html`** (en français, à ouvrir dans un navigateur ; version anglaise : `GUIDE_EQUIPE_EN.html`) : explication du sujet, des données, des méthodes, des résultats, des livrables et du plan d'équipe.
 
 Pipeline complet et reproductible :
 
@@ -8,9 +10,10 @@ Pipeline complet et reproductible :
 2. découpage de la ligne en tronçons de 20 m ;
 3. étude statistique (Vrms, a_peak, chocs, Drel, régimes de fonctionnement) ;
 4. jumeau numérique (Vrms nominal attendu, écart = anomalie) ;
-5. comparaison des deux approches ;
+5. comparaison des deux approches, avec preuves : calibration des fausses alertes et fidélité test-retest ;
 6. système multi-agent embarqué (un agent par capteur et un coordinateur), avec test de panne de capteur ;
-7. cartes interactives : carte de présentation (une vue à la fois, rejeu animé de la rame) et carte technique (toutes les couches).
+7. cartes interactives : carte de présentation (une vue à la fois, rejeu animé de la rame) et carte technique (toutes les couches) ;
+8. note de synthèse générée automatiquement (`build_note.py`).
 
 ## Contenu
 
@@ -19,7 +22,9 @@ Pipeline complet et reproductible :
 | `DataChallenge_Alstom_Vibrations.ipynb` | Notebook principal, exécutable de bout en bout, commenté en français |
 | `alstom_vib.py` | Module : toutes les fonctions du pipeline (chargement, nettoyage, PK, filtrage, indicateurs, modèles, carte) |
 | `requirements.txt` | Dépendances Python |
-| `NOTE_DE_SYNTHESE.md` | Note de synthèse : cible, variables, résultats, limites, recommandations de maintenance |
+| `NOTE_DE_SYNTHESE.html` | **Note de synthèse** : cible, variables, résultats, limites, recommandations de maintenance. Page autonome (aucune ressource externe), graphiques interactifs, mode sombre, imprimable |
+| `NOTE_DE_SYNTHESE.md` | La même note en texte brut |
+| `build_note.py` | Génère les deux notes à partir de `outputs/` (appelé par la dernière cellule du notebook, ou seul : `python build_note.py`) |
 | `outputs/carte_vibrations_metro_pau.html` | **Carte de présentation** autonome (connexion internet requise pour les fonds de carte). 4 onglets : Synthèse, Statistique, Jumeau IA, Agents live (rejeu animé de la rame, alertes illustrées par type) |
 | `outputs/carte_technique.html` | Carte d'analyse : toutes les couches superposables, chaque sens tracé séparément |
 | `carte_template.html` | Gabarit HTML/CSS/JS de la carte de présentation (rempli par `alstom_vib.build_presentation_map`) |
@@ -27,7 +32,11 @@ Pipeline complet et reproductible :
 | `outputs/zones_de_choc.csv` | Zones de choc habituel ou ponctuel, avec récurrence et confirmation multi-capteurs |
 | `outputs/fenetres_20m.csv.gz` | Une ligne par (capteur × passage × tronçon), avec les résidus du jumeau numérique |
 | `outputs/jumeau_numerique.joblib` | Modèle entraîné, liste des variables, paramètres des résidus |
-| `outputs/metriques_modeles.csv` | Métriques de validation et de test final |
+| `outputs/metriques_modeles.csv` | MAE / RMSE / R² : validation, exemple, test temporel, passages jamais vus |
+| `outputs/test_portions_1200m.csv`, `outputs/controle_fuite_courbure.csv` | Test sur les 6 portions de 1,2 km ; contrôle de fuite (avec ou sans courbure GPS) |
+| `outputs/calibration_alertes.csv`, `outputs/fidelite_test_retest.csv` | Fausses alertes par seuil et régime de vitesse ; fidélité test-retest des indicateurs |
+| `outputs/passages_de_la_nuit.csv` | Les 8 passages (allers ou retours) de la nuit |
+| `outputs/resultats_cles.json`, `outputs/agents_evenements.csv` | Tous les chiffres clés et les évènements du coordinateur (lus par `build_note.py`) |
 | `outputs/rapport_qualite_capteurs.csv` | Bilan qualité par boîtier |
 | `outputs/agents_zones.csv`, `outputs/agents_journal.csv` | Système multi-agent : verdict par zone (priorité, destinataire, passage de décision) et journal du coordinateur |
 | `outputs/figures/` | Figures du notebook (PNG) |
@@ -43,11 +52,11 @@ mkdir -p data
 jupyter notebook DataChallenge_Alstom_Vibrations.ipynb   # puis "Run All"
 ```
 
-* Durée : environ 2 minutes pour le dataset du vendredi (2 M d'échantillons).
+* Durée : environ 3 minutes pour le dataset du vendredi (2 M d'échantillons).
 * Testé avec Python 3.13 (pandas 3.0 / numpy 2.5 / scikit-learn 1.9, et pandas 2.3 / numpy 1.26 / scikit-learn 1.5) et Python 3.10 (pandas 2.3 / numpy 2.2 / scikit-learn 1.7 / folium 0.20).
 * Sous Windows, si `jupyter` n'est pas reconnu : `python -m jupyter notebook`.
 * **Ajout du second dataset** : déposer la nouvelle archive dans `data/` et relancer *Run All*. Tous les CSV présents sont traités ensemble. La ligne de référence, les seuils et les modèles sont recalculés. Avec plusieurs journées, le test temporel devient automatiquement « dernière journée ».
-* Les chiffres du texte généré (sections « Synthèse chiffrée » et commentaires produits par le code) se mettent à jour automatiquement. Les commentaires rédigés à la main, dans les cellules de texte, ont été écrits sur le dataset du vendredi.
+* Les chiffres du texte généré (sections « Synthèse chiffrée », commentaires produits par le code, note de synthèse) se mettent à jour automatiquement. Les commentaires rédigés à la main, dans les cellules de texte, ont été écrits sur le dataset du vendredi.
 
 ## Choix méthodologiques clés
 
@@ -57,16 +66,19 @@ jupyter notebook DataChallenge_Alstom_Vibrations.ipynb   # puis "Run All"
   * l'accéléromètre sert de détecteur d'arrêt (0,004 g à l'arrêt) pour invalider les glitchs GPS (jusqu'à 124 km/h affichés à l'arrêt) ;
   * contrôle d'accélération et de sauts de PK ;
   * correction du biais propre à chaque boîtier.
+* **Trajets et passages** : la rame fait 21 *trajets* entre arrêts, qui forment 8 *passages* (allers ou retours : un aller complet, 3 allers-retours entre le PK 0 et le demi-tour du PK 5 454, un retour complet). Les récurrences (« choc sur 6 passages sur 8 ») se comptent en passages, sans compter deux fois un passage qui s'arrête dans une zone.
 * **Consensus de position entre capteurs** : les 3 boîtiers sont sur la même voiture (écarts mesurés : 0,5 m entre les deux moteurs du bogie B2, 11 m entre bogies). Un boîtier qui contredit les autres est corrigé, et ses trous de GPS sont comblés.
 * **Filtrage** : passe-haut de Butterworth d'ordre 4 à 2 Hz, en phase nulle, justifié par les spectres (mouvements lents < 1 Hz, vibrations moteur et bogie > 5 Hz).
 * **Chocs** : a_peak ≥ médiane + 4σ robustes **et** facteur de crête ≥ 4. Les chocs sont « habituels » s'ils touchent au moins 50 % des passages d'une zone.
 * **Jumeau numérique** :
-  * modèle (Random Forest / Gradient Boosting) du log(Vrms), à partir de la vitesse, de l'accélération, du sens, de la position du capteur et de la courbure ;
-  * **aucune variable de position**, pour ne pas apprendre les défauts de la voie ;
+  * modèle du log(Vrms) à partir de la vitesse, de l'accélération (et de sa valeur absolue), du sens, du bogie et du moteur du capteur ; 5 modèles comparés, le **Gradient Boosting robuste** (perte absolue : il prédit la médiane, moins tirée par les chocs) a la meilleure MAE de validation ;
+  * **aucune variable de position**, pour ne pas apprendre les défauts de la voie ; la **courbure GPS est exclue** : le contrôle de fuite montre qu'elle sert d'empreinte de position (elle améliore les tests sur des endroits déjà vus et dégrade les endroits jamais vus) ;
   * choix du modèle par validation sur 5 blocs spatiaux ;
   * **test spatial de référence : les 6 portions de 1,2 km retirées tour à tour** (moyenne et pire cas). La portion PK 2 400–3 600 n'est qu'un exemple détaillé, retenu après avoir vu les résultats ;
-  * test temporel : la dernière journée quand il y en a plusieurs ;
-  * scores d'anomalie hors échantillon par validation croisée sur 10 blocs spatiaux.
+  * test temporel : la dernière journée quand il y en a plusieurs (sinon le dernier quart de la nuit) ; test « passage jamais vu » : chacun des 8 passages retiré tour à tour ;
+  * scores d'anomalie hors échantillon par validation croisée sur 10 blocs spatiaux ;
+  * **calibration** : taux de fausses alertes au seuil des agents (z ≥ 2,5) sur les fenêtres normales, par régime de vitesse ;
+  * **fidélité test-retest** : chaque indicateur (Vrms, a_peak, écart au jumeau) est recalculé sur deux moitiés indépendantes de la nuit (passages pairs et impairs de chaque sens) ; on compare les classements (ρ de Spearman, top 20 commun).
 * **Robustesse et physique** :
   * sensibilité des zones de choc et du classement à la coupure du filtre et aux seuils (`outputs/sensibilite_parametres.csv`) ;
   * effet de la vitesse mesuré à lieu égal, sans modèle ;

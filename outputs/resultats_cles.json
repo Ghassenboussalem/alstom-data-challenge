@@ -1,0 +1,293 @@
+{
+ "n_fichiers": 3,
+ "n_echantillons": 2062620,
+ "n_fenetres": 6566,
+ "longueur_km": 7.07,
+ "n_trajets": 21,
+ "n_passages": 8,
+ "debut": "2026-08-24 22:46",
+ "fin": "2026-08-24 23:49",
+ "n_gps_contredits": 4933,
+ "n_pk_corriges": 110,
+ "n_pk_combles": 2276,
+ "seuils": {
+  "apeak_thr": 1.0146651099513462,
+  "crest_thr": 4.0,
+  "k": 4.0,
+  "apeak_median": 0.36871836406441116,
+  "apeak_quantile_of_thr": 0.9926896131586963,
+  "crest_median": 2.3801234663718707
+ },
+ "n_fenetres_choc": 30,
+ "drel_par_sens": {
+  "ouest": 24.467133427055643,
+  "est": 30.54244625122391
+ },
+ "modele": "Gradient Boosting robuste (mediane)",
+ "reference": "Reference : loi puissance de la vitesse",
+ "variables": [
+  "vitesse_kmh",
+  "acceleration_ms2",
+  "abs_acceleration",
+  "sens_est",
+  "bogie_B2",
+  "motor_TM2"
+ ],
+ "validation": {
+  "Reference : loi puissance de la vitesse": {
+   "MAE": 0.04473553942711858,
+   "RMSE": 0.058425893044953534,
+   "R2": -0.06507738279156958,
+   "R2_ecart_type": 0.4396160081131154
+  },
+  "Regression lineaire (splines)": {
+   "MAE": 0.03401910275901898,
+   "RMSE": 0.046593056490974505,
+   "R2": 0.3292469245403723,
+   "R2_ecart_type": 0.2974972046286413
+  },
+  "Random Forest": {
+   "MAE": 0.0297763017261136,
+   "RMSE": 0.042028791447575924,
+   "R2": 0.4595901085174585,
+   "R2_ecart_type": 0.24891422404531374
+  },
+  "Gradient Boosting (HGB)": {
+   "MAE": 0.030031970434193606,
+   "RMSE": 0.04254943013999904,
+   "R2": 0.4481386314854025,
+   "R2_ecart_type": 0.24059037763894053
+  },
+  "Gradient Boosting robuste (mediane)": {
+   "MAE": 0.028292314702288657,
+   "RMSE": 0.04079508965234277,
+   "R2": 0.4824617465663138,
+   "R2_ecart_type": 0.2803724269061713
+  }
+ },
+ "exemple": {
+  "Reference : loi puissance de la vitesse": {
+   "MAE": 0.03813147926943097,
+   "RMSE": 0.048387175662976456,
+   "R2": 0.3492406115124408,
+   "n": 1275
+  },
+  "Regression lineaire (splines)": {
+   "MAE": 0.0322922098626301,
+   "RMSE": 0.04178679123564698,
+   "R2": 0.5146691002146686,
+   "n": 1275
+  },
+  "Random Forest": {
+   "MAE": 0.026891261616451057,
+   "RMSE": 0.0351194357585623,
+   "R2": 0.6571888370989154,
+   "n": 1275
+  },
+  "Gradient Boosting (HGB)": {
+   "MAE": 0.028190752129495594,
+   "RMSE": 0.03917609098436369,
+   "R2": 0.573418423318241,
+   "n": 1275
+  },
+  "Gradient Boosting robuste (mediane)": {
+   "MAE": 0.025550514151617118,
+   "RMSE": 0.034139577185131054,
+   "R2": 0.676051351769533,
+   "n": 1275
+  }
+ },
+ "exemple_pk": [
+  2400,
+  3600
+ ],
+ "portions": {
+  "R2_moy": 0.5002011904476871,
+  "R2_min": 0.07719705909155183,
+  "MAE_moy": 0.02806014765787206,
+  "R2_ref": 0.024789704226109766,
+  "MAE_ref": 0.0424508871801641,
+  "n": 6,
+  "n_gagne": 6,
+  "R2_moy_sans_chocs": 0.5848020167189141
+ },
+ "temporel": {
+  "Reference : loi puissance de la vitesse": {
+   "MAE": 0.0390464552231363,
+   "RMSE": 0.051796854855449256,
+   "R2": 0.3154319216752992,
+   "n": 1642
+  },
+  "Gradient Boosting robuste (mediane)": {
+   "MAE": 0.02585297872775816,
+   "RMSE": 0.039541902575693226,
+   "R2": 0.6010440121098952,
+   "n": 1642
+  }
+ },
+ "temporel_libelle": "dernier quart de la campagne, en fin de nuit",
+ "passages_jamais_vus": {
+  "Reference : loi puissance de la vitesse": {
+   "MAE": 0.038672473643857945,
+   "RMSE": 0.053517428411873263,
+   "R2": 0.2727102653227358,
+   "n": 6566,
+   "R2_moyen_par_passage": 0.2436040681199793,
+   "R2_pire_passage": 0.19330834826353027
+  },
+  "Gradient Boosting robuste (mediane)": {
+   "MAE": 0.026210100020933495,
+   "RMSE": 0.04166280632686867,
+   "R2": 0.5592279739613437,
+   "n": 6566,
+   "R2_moyen_par_passage": 0.5183734637776242,
+   "R2_pire_passage": 0.27672889987049276
+  }
+ },
+ "hors_echantillon": {
+  "MAE": 0.026739205562097194,
+  "RMSE": 0.042172027445074374,
+  "R2": 0.5483875093016021,
+  "n": 6566
+ },
+ "sigma_residus": 0.19346264542199507,
+ "mediane_residus": 0.0001703212145883749,
+ "fuite": {
+  "sans courbure (retenu)": {
+   "endroits jamais vus : MAE": 0.026739205562097194,
+   "endroits jamais vus : R²": 0.5483875093016021,
+   "passages jamais vus : MAE": 0.026210100020933495,
+   "passages jamais vus : R²": 0.5592279739613437,
+   "test temporel : MAE": 0.02585297872775816,
+   "test temporel : R²": 0.6010440121098952
+  },
+  "avec courbure GPS": {
+   "endroits jamais vus : MAE": 0.02771358189278966,
+   "endroits jamais vus : R²": 0.526593220787124,
+   "passages jamais vus : MAE": 0.02522038500884801,
+   "passages jamais vus : R²": 0.5998911041680457,
+   "test temporel : MAE": 0.024569134318351032,
+   "test temporel : R²": 0.6465538196807104
+  }
+ },
+ "calibration": {
+  "z >= 2": {
+   "fausses alertes (fenêtres normales)": 0.04139046079223929,
+   "chocs détectés": 0.9333333333333333,
+   "fausses alertes < 40 km/h": 0.08759124087591241,
+   "fausses alertes 40-60 km/h": 0.07991360691144708,
+   "fausses alertes > 60 km/h": 0.03706356311548791
+  },
+  "z >= 2.5": {
+   "fausses alertes (fenêtres normales)": 0.011156022635408245,
+   "chocs détectés": 0.8666666666666667,
+   "fausses alertes < 40 km/h": 0.051094890510948905,
+   "fausses alertes 40-60 km/h": 0.028077753779697623,
+   "fausses alertes > 60 km/h": 0.008773500447627574
+  },
+  "z >= 3": {
+   "fausses alertes (fenêtres normales)": 0.0037186742118027485,
+   "chocs détectés": 0.8666666666666667,
+   "fausses alertes < 40 km/h": 0.0364963503649635,
+   "fausses alertes 40-60 km/h": 0.017278617710583154,
+   "fausses alertes > 60 km/h": 0.0017905102954341987
+  }
+ },
+ "fidelite": {
+  "Vrms brut (statistique)": {
+   "troncons_x_sens": 537,
+   "rho_test_retest": 0.8940097336829381,
+   "top20_commun": 7
+  },
+  "a_peak (statistique)": {
+   "troncons_x_sens": 537,
+   "rho_test_retest": 0.8988868816599025,
+   "top20_commun": 14
+  },
+  "écart au jumeau z (IA)": {
+   "troncons_x_sens": 537,
+   "rho_test_retest": 0.7262465217473514,
+   "top20_commun": 15
+  }
+ },
+ "fidelite_ecart_vitesse": 0.23498448169429764,
+ "rho_stat_ia": 0.5144626769627185,
+ "top20_stat_ia": 6,
+ "comparaison": {
+  "Accord : normal": 599,
+  "Explique par l'exploitation (stat seule)": 65,
+  "Anomalie masquee (IA seule)": 14,
+  "Point chaud confirme (stat + IA)": 9
+ },
+ "classes_ia": {
+  "Nominal": 605,
+  "A surveiller": 53,
+  "Anomalie": 12,
+  "Anomalie forte": 11,
+  "Sous le nominal": 6
+ },
+ "classes_stat": {
+  "Normal": 610,
+  "Vibration forte": 35,
+  "Vibration forte recurrente": 26,
+  "Choc habituel": 12,
+  "Choc ponctuel": 4
+ },
+ "vitesse_lieu_egal": {
+  "rapport": 1.415082626497509,
+  "lo": 1.295339807947035,
+  "hi": 1.8859480073788628,
+  "n": 6,
+  "est": 1.0,
+  "n_flat": 66,
+  "r_flat": 0.9776748556836795
+ },
+ "raie": {
+  "hz_per_kmh": 0.772254232896923,
+  "spatial_period_m": 0.3596973198007117,
+  "frac_within_2hz": 0.7534202990773147,
+  "n_frames": 3143,
+  "saut": 24.688358823094802,
+  "v_saut": 74.0,
+  "f_saut": 57.1468132343723
+ },
+ "sensibilite": {
+  "identiques": 19,
+  "total": 19
+ },
+ "agents": {
+  "n_alertes": 148,
+  "alertes_par_type": {
+   "anomalie": 118,
+   "choc": 30
+  },
+  "n_evenements": 85,
+  "evenements_par_classe": {
+   "Capteur isolé": 65,
+   "2 bogies (voie)": 16,
+   "2 moteurs du même bogie": 3,
+   "Non vérifiable": 1
+  },
+  "tete_en_premier": 12
+ },
+ "panne": {
+  "Capteurs sains": {
+   "alertes émises": 148,
+   "zones priorité 1 (voie)": 3,
+   "dont fausses (absentes avec capteurs sains)": 0,
+   "B2-TM2 déclaré suspect": "OK"
+  },
+  "Panne, sans quarantaine": {
+   "alertes émises": 594,
+   "zones priorité 1 (voie)": 6,
+   "dont fausses (absentes avec capteurs sains)": 3,
+   "B2-TM2 déclaré suspect": "Suspect : vérifier le capteur"
+  },
+  "Panne, avec quarantaine": {
+   "alertes émises": 594,
+   "zones priorité 1 (voie)": 3,
+   "dont fausses (absentes avec capteurs sains)": 0,
+   "B2-TM2 déclaré suspect": "Suspect : vérifier le capteur"
+  }
+ }
+}

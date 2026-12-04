@@ -1,9 +1,13 @@
-- **Données** : 3 fichiers, 2.1 M échantillons, 21 passages du train, 6,566 fenêtres de 20 m valides, ligne de référence de 7.07 km.
+- **Données** : 3 fichiers, 2.1 M échantillons, 21 trajets entre arrêts = 8 passages (allers ou retours), 6,566 fenêtres de 20 m valides, ligne de référence de 7.07 km.
 - **Qualité** : 4,933 points GPS contredits par l'accéléromètre, 110 PK corrigés et 2,276 PK comblés par consensus entre capteurs.
-- **Chocs** : seuil a_peak ≥ 1.01 g et crête ≥ 4 ; 2 zone(s) de choc habituel : PK 5360–5420 (6/9 passages, 2.9 g, 48 km/h); PK 5560–5620 (2/2 passages, 2.4 g, 37 km/h).
-- **Jumeau numérique (Random Forest)** : validation R² = 0.46 / MAE = 0.030 g ; exemple PK 2400–3600 : R² = 0.67 / MAE = 0.026 g (référence vitesse seule : MAE = 0.036 g).
-- **Test spatial de référence (6 portions de 1,2 km retirées tour à tour)** : R² moyen = 0.50 (pire portion 0.09), MAE = 0.029 g ; référence vitesse seule R² = 0.02 ; le modèle gagne sur 6/6 portions.
-- **Sensibilité** : les 2 zones de choc habituel sont retrouvées dans 18/19 configurations de paramètres.
+- **Chocs** : seuil a_peak ≥ 1.01 g et crête ≥ 4 ; 2 zone(s) de choc habituel : PK 5360–5420 (6/8 passages, 2.9 g, 48 km/h); PK 5560–5620 (2/2 passages, 2.4 g, 37 km/h).
+- **Jumeau numérique** – Gradient Boosting robuste (mediane) : validation R² = 0.48 / MAE = 0.028 g ; exemple PK 2400–3600 : R² = 0.68 / MAE = 0.026 g (référence vitesse seule : MAE = 0.038 g).
+- **Test spatial de référence (6 portions de 1,2 km retirées tour à tour)** : R² moyen = 0.50 (pire portion 0.08), MAE = 0.028 g ; référence vitesse seule R² = 0.02 ; le modèle gagne sur 6/6 portions.
+- **Test temporel** (dernier quart de la campagne, en fin de nuit) : R² = 0.60 / MAE = 0.026 g ; **passages jamais vus** (8 plis) : R² = 0.56 / MAE = 0.026 g.
+- **Fuite évitée** : avec la courbure GPS, R² sur passages jamais vus 0.60 (contre 0.56) mais MAE sur endroits jamais vus 0.0277 g (contre 0.0267) : empreinte de position, variable retirée.
+- **Calibration (z ≥ 2,5)** : 1.1% de fausses alertes par fenêtre normale (< 40 km/h : 5.1%, 40-60 km/h : 2.8%, > 60 km/h : 0.9%) ; 87% des fenêtres de choc détectées.
+- **Fidélité test-retest** (passages pairs / impairs, 537 tronçons × sens) : Vrms brut ρ = 0.89, top 20 commun 7/20 ; a_peak ρ = 0.90, 14/20 ; jumeau z ρ = 0.73, 15/20.
+- **Sensibilité** : les 2 zones de choc habituel sont retrouvées dans 19/19 configurations de paramètres.
 - **Vitesse** : raie de rotation à 0.772 Hz par km/h (période 0.36 m) ; à lieu égal, 64-72 → 76-84 km/h : ×1.42 (IC 95 % 1.30–1.89) mais sur 6 tronçons seulement.
-- **Multi-agent** : 126 alertes locales → 78 évènements → zones priorité 1 : PK 5360–5440 (8 passages vus par les 2 bogies, décidé au passage n° 2); PK 5560–5620 (2 passages vus par les 2 bogies, décidé au passage n° 2) ; panne simulée de B2-TM2 : zones P1 fausses = 3 sans quarantaine, 0 avec.
-- **Comparaison** : ρ(stat, IA) = 0.59 ; Accord : normal : 608, Explique par l'exploitation (stat seule) : 63, Point chaud confirme (stat + IA) : 9, Anomalie masquee (IA seule) : 7.
+- **Multi-agent** : 148 alertes locales → 85 évènements → zones priorité 1 : PK 1800–1840 (2 passages vus par les 2 bogies, décidé au passage n° 7); PK 5340–5440 (8 passages vus par les 2 bogies, décidé au passage n° 2); PK 5560–5620 (2 passages vus par les 2 bogies, décidé au passage n° 2) ; panne simulée de B2-TM2 : zones P1 fausses = 3 sans quarantaine, 0 avec.
+- **Comparaison** : ρ(stat, IA) = 0.51 ; Accord : normal : 599, Explique par l'exploitation (stat seule) : 65, Anomalie masquee (IA seule) : 14, Point chaud confirme (stat + IA) : 9.
