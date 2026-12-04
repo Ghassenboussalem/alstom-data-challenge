@@ -10,7 +10,7 @@ Pipeline complet et reproductible :
 4. jumeau numérique (Vrms nominal attendu, écart = anomalie) ;
 5. comparaison des deux approches ;
 6. système multi-agent embarqué (un agent par capteur et un coordinateur), avec test de panne de capteur ;
-7. carte interactive, avec rejeu animé de la nuit par les agents.
+7. cartes interactives : carte de présentation (une vue à la fois, rejeu animé de la rame) et carte technique (toutes les couches).
 
 ## Contenu
 
@@ -20,7 +20,9 @@ Pipeline complet et reproductible :
 | `alstom_vib.py` | Module : toutes les fonctions du pipeline (chargement, nettoyage, PK, filtrage, indicateurs, modèles, carte) |
 | `requirements.txt` | Dépendances Python |
 | `NOTE_DE_SYNTHESE.md` | Note de synthèse : cible, variables, résultats, limites, recommandations de maintenance |
-| `outputs/carte_vibrations_metro_pau.html` | Carte interactive autonome (à ouvrir dans un navigateur, connexion internet requise pour les fonds de carte) |
+| `outputs/carte_vibrations_metro_pau.html` | **Carte de présentation** autonome (connexion internet requise pour les fonds de carte). 4 onglets : Synthèse, Statistique, Jumeau IA, Agents live (rejeu animé de la rame, alertes illustrées par type) |
+| `outputs/carte_technique.html` | Carte d'analyse : toutes les couches superposables, chaque sens tracé séparément |
+| `carte_template.html` | Gabarit HTML/CSS/JS de la carte de présentation (rempli par `alstom_vib.build_presentation_map`) |
 | `outputs/troncons_20m.csv` | Indicateurs par tronçon de 20 m et par sens (statistique et IA) |
 | `outputs/zones_de_choc.csv` | Zones de choc habituel ou ponctuel, avec récurrence et confirmation multi-capteurs |
 | `outputs/fenetres_20m.csv.gz` | Une ligne par (capteur × passage × tronçon), avec les résidus du jumeau numérique |

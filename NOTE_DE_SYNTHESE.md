@@ -88,7 +88,7 @@ Il y a aussi 4 chocs ponctuels isolés (PK 60, 1 800, 3 980 et 4 180).
 | Expliqués par l'exploitation | 63 | vibrations fortes, mais normales pour une circulation à 78-85 km/h (à confirmer avec plus de passages à vitesses variées) |
 | Anomalies masquées | 7 | niveau absolu modéré mais anormal pour la vitesse ; ex. PK 6 960 à 16 km/h, PK 1 060 et 1 820 sens ouest |
 
-**Système multi-agent embarqué** (prototype, visible dans la carte : couches ⑦ et ⑧, et bouton « Rejouer la nuit »).
+**Système multi-agent embarqué** (prototype, visible dans la carte de présentation, onglet « Agents live » : rejeu animé de la rame et alertes illustrées par type).
 * **Principe** :
   * un **agent par capteur** lève des alertes locales : choc, ou z ≥ 2,5 σ par rapport à son jumeau numérique ;
   * un **agent coordinateur** rejoue la nuit dans l'ordre chronologique et recoupe ces alertes avec la géométrie connue de la voiture :

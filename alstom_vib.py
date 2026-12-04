@@ -1951,3 +1951,139 @@ def _add_agent_layers(m, agents: dict, frames: pd.DataFrame):
     legend = "".join(f"<div><span style='color:{v[1]}'>●</span> P{v[0]} {k} → {v[2]}</div>"
                      for k, v in AGENT_VERDICTS.items())
     return legend
+
+
+# ----------------------------------------------------------------------------------------
+# 13. Carte de presentation (une vue a la fois, rame animee, alertes illustrees)
+# ----------------------------------------------------------------------------------------
+_PRES_VERDICT = {   # verdict -> (priorite, couleur pour fond sombre, destinataire, icone)
+    "Défaut de voie habituel": (1, "#ff4d4f", "Maintenance voie", "voie"),
+    "Défaut de voie ponctuel": (2, "#ff8c42", "Maintenance voie", "voie"),
+    "Récurrent, vu par un seul bogie": (2, "#ffc145", "Maintenance voie (à confirmer)", "voie"),
+    "Récurrent, un seul capteur": (3, "#b388ff", "Matériel roulant (capteur / moteur)", "materiel"),
+    "Alertes répétées, jamais simultanées": (3, "#a1887f", "Surveillance renforcée", "surv"),
+    "Isolé, non confirmé": (4, "#8a94a6", "Surveillance", "surv"),
+}
+_PRES_EVENT = {   # classe d'evenement -> (couleur, titre court)
+    "2 bogies (voie)": ("#ff4d4f", "Vu par les 2 bogies"),
+    "2 moteurs du même bogie": ("#ff8c42", "Vu par 2 moteurs du même bogie"),
+    "Capteur isolé": ("#8a94a6", "Un seul capteur"),
+    "Non vérifiable": ("#5c6773", "Non vérifiable"),
+}
+
+
+def _jv(v, nd=None):
+    """Valeur JSON propre : NaN -> None, types numpy -> types Python, arrondi optionnel."""
+    if v is None:
+        return None
+    if isinstance(v, (np.bool_, bool)):
+        return bool(v)
+    if isinstance(v, (np.integer, int)):
+        return int(v)
+    if isinstance(v, (np.floating, float)):
+        if not np.isfinite(v):
+            return None
+        return round(float(v), nd) if nd is not None else float(v)
+    if isinstance(v, (list, tuple, np.ndarray)):
+        return [_jv(x, nd) for x in v]
+    return v if not (isinstance(v, float) and np.isnan(v)) else None
+
+
+def build_presentation_map(st: pd.DataFrame, line: pd.DataFrame, zones: pd.DataFrame, stops: pd.DataFrame,
+                           agents: dict, frames: pd.DataFrame, out_html: str, n_alerts: int | None = None,
+                           title: str = "Métro de Pau · Surveillance vibratoire des moteurs",
+                           template: str | None = None):
+    """Carte de presentation, autonome (Leaflet) : 4 vues (synthese, statistique, jumeau
+    numerique, agents en direct), une seule a la fois, avec sa propre legende ; fiche detaillee
+    au clic ; rejeu de la nuit avec la rame animee et les alertes illustrees par type."""
+    import json
+
+    template = template or os.path.join(os.path.dirname(os.path.abspath(__file__)), "carte_template.html")
+    L = CFG["seg_len_m"]
+    lat, lon = line["lat"].to_numpy(), line["lon"].to_numpy()
+    n = len(line)
+
+    step = 5
+    line_pts = [[round(float(lat[i]), 6), round(float(lon[i]), 6)] for i in range(0, n, step)]
+
+    keys = ["n_trips", "speed_med", "vrms_med", "vrms_pred_med", "z_med", "apeak_max", "crest_max",
+            "drel_pass", "R", "classe", "criticite", "classe_ia", "comparaison", "shock_trip_rate"]
+    segs = []
+    for seg, g in st.groupby("seg"):
+        i0, i1 = int(seg * L), min(int((seg + 1) * L), n - 1)
+        if i0 >= n - 1:
+            continue
+        idx = np.r_[np.arange(i0, i1, 4), i1]
+        d = {}
+        for r in g.to_dict("records"):
+            d[str(int(r["direction"]))] = {k: (_fr(r[k]) if isinstance(r.get(k), str) else _jv(r.get(k), 4))
+                                           for k in keys}
+        segs.append(dict(seg=int(seg), pk0=float(seg * L), pk1=float((seg + 1) * L),
+                         pts=[[round(float(lat[i]), 6), round(float(lon[i]), 6)] for i in idx], d=d))
+
+    shock = [dict(pk0=_jv(z["pk_min"]), pk1=_jv(z["pk_max"]), type=z["type"], rec=_jv(z["recurrence"], 3),
+                  n_shock=_jv(z["n_trips_shock"]), n_trips=_jv(z["n_trips"]), n_conf=_jv(z["n_trips_confirmed"]),
+                  apeak=_jv(z["apeak_max"], 2), crest=_jv(z["crest_max"], 1), speed=_jv(z["speed_med"], 0),
+                  sensors=str(z["sensors"]), lat=_jv(z["lat"], 6), lon=_jv(z["lon"], 6))
+             for z in zones.to_dict("records")]
+
+    stp = []
+    for s in stops.to_dict("records"):
+        j = int(np.clip(round(s["pk"]), 0, n - 1))
+        stp.append(dict(pk=_jv(s["pk"], 0), lat=round(float(lat[j]), 6), lon=round(float(lon[j]), 6),
+                        n=_jv(s["n_stops"]), dwell=_jv(s["dwell_med_s"], 0)))
+
+    E, Z, LG, H = agents["events"], agents["zones"], agents["log"], agents["health"]
+
+    def _verdict_of(msg):
+        return next((k for k in _PRES_VERDICT if k in msg), None)
+
+    first_t = E.groupby("zone")["t"].min().to_dict()
+    azones = []
+    for r in Z.to_dict("records"):
+        zl = LG[LG["zone"] == r["zone"]].sort_values("t")
+        states = [[_jv(first_t.get(r["zone"]), 1), "Isolé, non confirmé"]]
+        for t, lv, msg in zip(zl["t"], zl["level"], zl["msg"]):
+            v = _verdict_of(msg) if lv < 9 else None
+            if v:
+                states.append([_jv(t, 1), v])
+        azones.append(dict(zone=_jv(r["zone"]), pk0=_jv(r["pk_min"]), pk1=_jv(r["pk_max"]), verdict=r["verdict"],
+                           prio=_jv(r["priorite"]), dest=r["destinataire"], n_pass=_jv(r["n_passages"]),
+                           n_al=_jv(r["n_alertes"]), n_2b=_jv(r["n_2bogies"]), chrono=str(r["chrono_ok"]),
+                           sensors=str(r["capteurs"]), types=str(r["types"]), speed=_jv(r["vitesse"], 0),
+                           dec_pass=_jv(r["decide_au_passage"]), dec_at=str(r["decide_a"]),
+                           lat=_jv(r["lat"], 6), lon=_jv(r["lon"], 6), states=states,
+                           journal=[[h, _jv(t), m] for h, t, m in zip(zl["heure"], zl["trip"], zl["msg"])]))
+
+    events = [dict(t=_jv(e["t"], 1), lat=_jv(e["lat"], 6), lon=_jv(e["lon"], 6), cls=e["classe"],
+                   kinds=list(e["kinds"]), pk=_jv(e["pk"], 0), v=_jv(e["speed"], 0), sensors=list(e["alerting"]),
+                   lag=e["lag_txt"] or "", lag_ok=_jv(e["lag_ok"]), trip=_jv(e["trip"]), dir=_jv(e["direction"]),
+                   zone=_jv(e["zone"]), heure=_hhmm(e["t"]))
+              for e in E.to_dict("records")]
+    decisions = [dict(t=_jv(t, 1), level=_jv(lv), heure=h, msg=m, zone=_jv(z), verdict=_verdict_of(m))
+                 for t, lv, h, m, z in zip(LG["t"], LG["level"], LG["heure"], LG["msg"], LG["zone"]) if lv < 9]
+    fr = [[round(float(r.t_start), 1), round(float(r.s_min), 1), round(float(r.speed_kmh)), int(r.trip),
+           int(r.direction)] for r in frames.itertuples()]
+    health = [dict(sensor=str(s), etat=str(h["etat"]), ratio=_jv(h["rapport_aux_autres"], 2),
+                   isolated=_jv(h["alertes_isolees"]), q=_jv(h["passages_en_quarantaine"]))
+              for s, h in H.iterrows()]
+
+    data = dict(
+        title=title, line=line_pts, line_step=step, segs=segs, shock=shock, stops=stp, zones=azones,
+        events=events, decisions=decisions, frames=fr, health=health,
+        verdicts={k: list(v) for k, v in _PRES_VERDICT.items()},
+        event_classes={k: list(v) for k, v in _PRES_EVENT.items()},
+        kpi=dict(length_km=round(float(line["s"].max()) / 1000, 1), n_trips=int(frames["trip"].nunique()),
+                 n_alerts=_jv(n_alerts), n_events=len(E), n_p1=int((Z["priorite"] == 1).sum()),
+                 n_p2=int((Z["priorite"] == 2).sum()), n_mat=int((Z["verdict"] == "Récurrent, un seul capteur").sum()),
+                 n_crit=int((st.groupby("seg")["criticite"].apply(lambda s: (s == "Critique").any())).sum()),
+                 n_seg=int(st["seg"].nunique())),
+        bounds=[[float(line["lat"].min()), float(line["lon"].min())],
+                [float(line["lat"].max()), float(line["lon"].max())]],
+    )
+    html = open(template, encoding="utf-8").read()
+    html = html.replace("__TITLE__", title).replace("/*__DATA__*/null",
+                                                     json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+    with open(out_html, "w", encoding="utf-8") as f:
+        f.write(html)
+    return out_html

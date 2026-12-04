@@ -112,7 +112,7 @@
     <div class="kpi"><div class="v">18 / 19</div><div class="l">parameter settings that find the same 2 shock zones (results are robust)</div></div>
   </div>
 
-  <a class="btn" href="outputs/carte_vibrations_metro_pau.html" target="_blank">Open the interactive map</a>
+  <a class="btn" href="outputs/carte_vibrations_metro_pau.html" target="_blank">Open the interactive map</a> <a class="btn alt" href="outputs/carte_technique.html" target="_blank">Technical map (all layers)</a>
   <a class="btn alt" href="NOTE_DE_SYNTHESE.md" target="_blank">Summary note (FR)</a>
   <a class="btn alt" href="DataChallenge_Alstom_Vibrations.ipynb" target="_blank">Notebook</a>
 </section>
@@ -352,11 +352,12 @@
     <li>The isolated one-off shocks of the statistics are <b>downgraded</b>: PK 3,980 (one sensor, once), PK 60 (always the same sensor B2-TM1 → rolling stock), PK 1,800 (seen 5 times, but only by bogie B2 → to be confirmed).</li>
   </ul>
   <div class="box key"><p><b>Fault test:</b> we make sensor B2-TM2 "drift" (+60 % on everything) from the 10th pass. <b>Without</b> the consistency check: <b>3 false priority-1 zones</b> (track maintenance sent for nothing). <b>With</b> it: the sensor is quarantined from the next pass (+2.3 σ offset) and there are <b>0 false zones</b>.</p></div>
-  <h3>In the map</h3>
+  <h3>In the map ("Agents live" tab)</h3>
   <ul>
-    <li>Layer <b>⑦ Agents: zone diagnosis</b>: click a circle → verdict, priority, recipient (track or rolling stock) and the <b>coordinator's log</b> for that zone.</li>
-    <li>Layer <b>⑧ Agents: alerts per pass</b>: every event, with the sensors that alerted.</li>
-    <li>Button <b>"▶ Rejouer la nuit (agents)"</b>: the train (yellow dot) runs along the line, alerts appear over time and the coordinator's log scrolls (speed ×30 to ×300, slider to jump to a given time).</li>
+    <li>The <b>"Rejouer la nuit"</b> button (or the space bar) runs <b>the train</b> along the line, with its speed and direction. The timeline at the bottom jumps to any time (speed ×20 to ×400, "follow the train" option).</li>
+    <li>Each alert appears as the train passes. Its <b>icon</b> gives the type: ⚡ shock (statistical threshold) or ∿ anomaly (AI twin). Its <b>colour</b> says who saw it: red for both bogies, orange for 2 motors of the same bogie, grey for a single sensor.</li>
+    <li>Zones take the <b>icon of their verdict</b> during the night: rails = track, wrench = rolling stock, eye = monitoring. Priority 1 and 2 decisions appear in a banner at the top of the map and in the alert feed.</li>
+    <li>Clicking a zone or an alert opens its card: verdict, recipient, passes, bogie order, statistical confirmation and the <b>coordinator's log</b>.</li>
   </ul>
   <div class="box warn"><p><b>Say it honestly:</b> the rules are hand-written. It is a multi-agent expert system, not a learning network. Tested on one night and 3 sensors only, and the fault is simulated. The 20 m windows (~0.5 s) let us check the <b>order</b> of the bogies, not the 11 m to a tenth of a second (that is proven by signal correlation, section 2). Everything runs locally: no data leaves the machine.</p></div>
 </section>
@@ -379,7 +380,8 @@
   <h3>All output files</h3>
   <table>
     <tr><th>File (in <code>outputs/</code>)</th><th>Content</th></tr>
-    <tr><td><code>carte_vibrations_metro_pau.html</code></td><td>Interactive map: 8 switchable layers (Vrms, AI anomaly z, criticality, Drel, stats vs AI, shock zones, agent diagnosis, agent alerts), stops, PK markers, tooltips, animated night replay</td></tr>
+    <tr><td><code>carte_vibrations_metro_pau.html</code></td><td><b>Presentation map</b>. It has 4 tabs, one view at a time: Overview (zones to fix), Statistics, AI twin, Agents live (animated train replay, alerts with an icon per type). A click opens a detailed card. Dark, light or satellite basemap.</td></tr>
+    <tr><td><code>carte_technique.html</code></td><td><b>Analysis map</b>: 8 switchable, stackable layers (Vrms, z, criticality, Drel, stats vs AI, shock zones, agents). Each direction is drawn separately, with detailed tooltips.</td></tr>
     <tr><td><code>agents_zones.csv</code>, <code>agents_journal.csv</code></td><td>Multi-agent verdict per zone (priority, recipient, decision pass) and the coordinator's timestamped log</td></tr>
     <tr><td><code>troncons_20m.csv</code></td><td>One row per 20 m section × direction: all statistical indicators, AI score, categories</td></tr>
     <tr><td><code>zones_de_choc.csv</code></td><td>Shock zones: habitual / one-off, recurrence, confirmations, a_peak, speed</td></tr>

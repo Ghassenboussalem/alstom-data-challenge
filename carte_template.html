@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<!-- Gabarit de la carte de presentation : rempli par alstom_vib.build_presentation_map -->
+<style>
+:root{--bg:#0d1420;--panel:#131c2b;--panel2:#1a2537;--panel3:#223049;--line:#26334a;--text:#e8edf5;--muted:#8a97ad;
+  --accent:#4f8cff;--accent2:#7b5cff;--red:#ff4d4f;--ok:#2bd17e;--casing:#05080d;--shadow:0 8px 28px rgba(0,0,0,.45)}
+body.light{--bg:#eef2f7;--panel:#ffffff;--panel2:#f2f5fa;--panel3:#e6ebf3;--line:#dde3ec;--text:#18212f;--muted:#5f6b80;
+  --casing:#ffffff;--shadow:0 8px 24px rgba(20,30,50,.15)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text)}
+button{font:inherit;color:inherit}
+#app{display:flex;height:100vh;overflow:hidden}
+
+/* ---------- barre laterale ---------- */
+#side{width:380px;min-width:380px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;z-index:1000;box-shadow:var(--shadow)}
+#brand{padding:16px 18px 14px;display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--line)}
+.logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;flex:none;box-shadow:0 4px 14px rgba(79,140,255,.4)}
+.logo svg{width:24px;height:24px;fill:#fff}
+#brand h1{font-size:15.5px;margin:0;font-weight:650;line-height:1.25}
+#brand p{margin:3px 0 0;font-size:12px;color:var(--muted)}
+#tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.tab{background:none;border:0;color:var(--muted);padding:8px 2px 7px;border-radius:10px;cursor:pointer;font-size:11.5px;display:flex;flex-direction:column;align-items:center;gap:5px;transition:.15s}
+.tab:hover{background:var(--panel2);color:var(--text)}
+.tab svg{width:21px;height:21px}
+.tab.on{background:var(--panel3);color:var(--text)}
+.tab.on svg{color:var(--accent)}
+#content{flex:1;overflow-y:auto;padding:16px 18px 20px}
+#content::-webkit-scrollbar,#detail::-webkit-scrollbar,#feed::-webkit-scrollbar{width:8px}
+#content::-webkit-scrollbar-thumb,#detail::-webkit-scrollbar-thumb,#feed::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+.view{display:none}.view.on{display:block;animation:fade .25s}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.lead{font-size:13px;line-height:1.55;color:var(--muted);margin:0 0 14px}
+.lead b{color:var(--text);font-weight:600}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+.kpi{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+.kpi b{display:block;font-size:23px;font-weight:700;letter-spacing:-.02em}
+.kpi span{font-size:11.5px;color:var(--muted)}
+.kpi.hot{border-color:rgba(255,77,79,.45);background:linear-gradient(135deg,rgba(255,77,79,.16),transparent)}
+.kpi.hot b{color:var(--red)}
+h3{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:18px 0 8px;font-weight:600}
+.item{display:flex;gap:11px;align-items:center;padding:9px 10px;border-radius:12px;cursor:pointer;border:1px solid transparent;transition:.15s}
+.item:hover{background:var(--panel2);border-color:var(--line)}
+.item .t{font-size:13px;font-weight:600}
+.item .s{font-size:11.5px;color:var(--muted);margin-top:1px}
+.item .r{margin-left:auto;font-size:11px;color:var(--muted);text-align:right;white-space:nowrap}
+.badge{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;flex:none;color:#fff;position:relative}
+.badge svg{width:18px;height:18px}
+.prio{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;color:#fff;margin-right:4px;vertical-align:1px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:7px 12px;font-size:12.5px;cursor:pointer;transition:.15s}
+.chip:hover{border-color:var(--accent)}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.explain{background:var(--panel2);border-left:3px solid var(--accent);border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.5;color:var(--muted)}
+.explain b{color:var(--text)}
+details.more{margin-top:6px}
+details.more summary{cursor:pointer;font-size:12.5px;color:var(--accent);padding:6px 10px;list-style:none}
+details.more summary::-webkit-details-marker{display:none}
+.flow{display:flex;align-items:center;gap:8px;margin:4px 0 12px}
+.flow .col{display:flex;flex-direction:column;gap:5px}
+.sens{display:flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:11.5px;font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+.dot.bad{background:var(--red)}
+.arrow{color:var(--muted);font-size:18px}
+.coord{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-radius:10px;padding:10px 12px;font-size:12px;font-weight:600;text-align:center;flex:1}
+.coord small{display:block;font-weight:400;opacity:.85;font-size:10.5px;margin-top:2px}
+.bigbtn{width:100%;border:0;border-radius:12px;padding:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-weight:650;font-size:14px;cursor:pointer;display:flex;gap:8px;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(79,140,255,.35)}
+.bigbtn svg{width:18px;height:18px;fill:#fff}
+.live{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0 4px}
+.live div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
+.live b{display:block;font-size:19px}
+.live span{font-size:10.5px;color:var(--muted)}
+#feed .card{display:flex;gap:10px;padding:9px 10px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);margin-bottom:6px;cursor:pointer}
+#feed .card.new{animation:slidein .45s ease-out}
+#feed .card.dec{border-color:var(--c);background:linear-gradient(135deg,color-mix(in srgb,var(--c) 18%,transparent),var(--panel2))}
+#feed .card .t{font-size:12.5px;font-weight:650}
+#feed .card .s{font-size:11px;color:var(--muted);margin-top:2px;line-height:1.4}
+#feed .empty{font-size:12.5px;color:var(--muted);padding:10px;text-align:center;border:1px dashed var(--line);border-radius:12px}
+@keyframes slidein{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:none}}
+
+/* ---------- fiche detaillee ---------- */
+#detail{border-top:1px solid var(--line);background:var(--panel2);max-height:52vh;overflow-y:auto;display:none;padding:14px 18px 16px;position:relative}
+#detail.on{display:block;animation:fade .2s}
+#detail .x{position:absolute;right:12px;top:10px;background:var(--panel3);border:0;border-radius:8px;width:28px;height:28px;cursor:pointer;color:var(--muted)}
+#detail h2{font-size:15px;margin:0 0 3px;padding-right:34px}
+#detail .sub{font-size:12px;color:var(--muted);margin-bottom:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+.grid div{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:7px 9px}
+.grid b{display:block;font-size:14px}
+.grid span{font-size:10.5px;color:var(--muted)}
+table.dir{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
+table.dir th{font-size:10.5px;color:var(--muted);font-weight:600;text-align:right;padding:4px 6px;border-bottom:1px solid var(--line)}
+table.dir th:first-child,table.dir td:first-child{text-align:left;color:var(--muted)}
+table.dir td{padding:5px 6px;text-align:right;border-bottom:1px solid var(--line)}
+.pill{display:inline-block;white-space:nowrap;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;color:#fff}
+.journal{font-size:11.5px;line-height:1.5;color:var(--muted);margin-top:6px}
+.journal div{padding:4px 0;border-bottom:1px dashed var(--line)}
+.journal div b{color:var(--text);font-weight:600}
+
+/* ---------- carte ---------- */
+#mapwrap{flex:1;position:relative}
+#map{position:absolute;inset:0}
+.leaflet-container{background:var(--bg);font-family:inherit}
+.leaflet-control-zoom a{background:var(--panel)!important;color:var(--text)!important;border-color:var(--line)!important}
+.leaflet-bar{border:1px solid var(--line)!important;box-shadow:var(--shadow)!important;border-radius:10px!important;overflow:hidden}
+.leaflet-control-attribution{background:rgba(0,0,0,.35)!important;color:#aab!important;font-size:10px}
+.leaflet-control-attribution a{color:#ccd!important}
+body.light .leaflet-control-attribution{background:rgba(255,255,255,.7)!important;color:#555!important}
+body.light .leaflet-control-attribution a{color:#345!important}
+.leaflet-tooltip.tt{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);font-size:12px;padding:5px 9px}
+.leaflet-tooltip.tt:before{display:none}
+.floating{position:absolute;z-index:800;background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+#basemaps{top:14px;right:14px;display:flex;padding:4px;gap:2px}
+#basemaps button{border:0;background:none;padding:6px 10px;border-radius:9px;font-size:12px;cursor:pointer;color:var(--muted)}
+#basemaps button.on{background:var(--panel3);color:var(--text)}
+#legend{left:14px;bottom:14px;padding:11px 13px;min-width:230px;max-width:300px}
+#legend.up{bottom:auto;top:14px}
+#legend h4{margin:0 0 7px;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.lg-row{display:flex;align-items:center;gap:8px;font-size:12px;margin:4px 0}
+.lg-sw{width:22px;height:6px;border-radius:3px;flex:none}
+.lg-ic{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;color:#fff;flex:none}
+.lg-ic svg{width:12px;height:12px}
+.lg-grad{height:8px;border-radius:4px;margin:6px 0 3px}
+.lg-scale{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+.lg-sep{height:1px;background:var(--line);margin:8px 0}
+
+/* rejeu */
+#timeline{left:14px;right:14px;bottom:14px;padding:12px 16px;display:none;align-items:center;gap:14px}
+#timeline.on{display:flex;animation:fade .25s}
+#play{width:46px;height:46px;border-radius:50%;border:0;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;cursor:pointer;flex:none;box-shadow:0 4px 14px rgba(79,140,255,.45)}
+#play svg{width:20px;height:20px;fill:#fff}
+#clock{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;min-width:96px}
+#clock small{display:block;font-size:11px;font-weight:400;color:var(--muted)}
+#track{flex:1;position:relative;height:40px}
+#ticks{position:absolute;left:0;right:0;top:4px;height:18px}
+#ticks i{position:absolute;bottom:0;width:2px;border-radius:2px;transform:translateX(-1px)}
+#bar{position:absolute;left:0;right:0;top:25px;height:6px;border-radius:3px;background:var(--panel3);overflow:hidden}
+#bar div{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+#slider{position:absolute;left:0;right:0;top:14px;width:100%;margin:0;height:26px;background:none;-webkit-appearance:none;appearance:none;cursor:pointer}
+#slider::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--accent);margin-top:5px;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+#slider::-webkit-slider-runnable-track{height:26px;background:none}
+#slider::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent)}
+#slider::-moz-range-track{background:none}
+.tl-opts{display:flex;flex-direction:column;gap:6px;flex:none}
+.seg{display:flex;background:var(--panel3);border-radius:9px;padding:2px}
+.seg button{border:0;background:none;font-size:11.5px;padding:4px 8px;border-radius:7px;cursor:pointer;color:var(--muted)}
+.seg button.on{background:var(--accent);color:#fff}
+.tog{font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
+.tog input{accent-color:var(--accent)}
+
+/* banniere de decision */
+#toast{top:16px;left:50%;transform:translate(-50%,-20px);opacity:0;padding:12px 16px 12px 12px;display:flex;gap:12px;align-items:center;pointer-events:none;transition:.35s;max-width:560px;border-color:var(--c)}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast .t{font-size:14px;font-weight:700}
+#toast .s{font-size:12px;color:var(--muted);margin-top:2px}
+#toast .badge{width:40px;height:40px;border-radius:11px}
+#toast .badge svg{width:22px;height:22px}
+
+/* marqueurs */
+.mk{width:var(--sz);height:var(--sz);border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;border:2px solid rgba(255,255,255,.92);box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 30%,transparent),0 3px 10px rgba(0,0,0,.5);position:relative;transition:transform .15s}
+.mk:hover{transform:scale(1.15)}
+.mk svg{width:58%;height:58%}
+.mk.sq{border-radius:28%}
+.mk .tag{position:absolute;top:-8px;right:-10px;background:#fff;color:#111;font-size:9.5px;font-weight:800;border-radius:6px;padding:0 4px;line-height:14px;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.mk.pulse::after{content:"";position:absolute;inset:-4px;border-radius:inherit;border:3px solid var(--c);animation:ping 1.4s ease-out 3}
+@keyframes ping{0%{transform:scale(1);opacity:.9}100%{transform:scale(2.6);opacity:0}}
+.mk.old{opacity:.55;box-shadow:none;border-width:1px}
+.station{width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid #111;box-shadow:0 0 0 2px rgba(255,255,255,.6)}
+body.light .station{border-color:#18212f}
+.pk{font-size:10px;color:var(--muted);font-weight:600;white-space:nowrap;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg)}
+.train{position:relative;width:76px;height:76px}
+.train .glow{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px;border-radius:50%;background:radial-gradient(circle,rgba(79,140,255,.55),transparent 70%);animation:breath 2s ease-in-out infinite}
+@keyframes breath{50%{transform:scale(1.25);opacity:.6}}
+.train .body{position:absolute;left:50%;top:50%;width:64px;height:20px;margin:-10px 0 0 -32px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
+.trainlbl{position:absolute;left:50%;bottom:62px;transform:translateX(-50%);white-space:nowrap;background:var(--panel);border:1px solid var(--line);color:var(--text);font-size:11.5px;font-weight:600;padding:4px 9px;border-radius:999px;box-shadow:var(--shadow)}
+.trainlbl span{color:var(--accent)}
+#help{position:absolute;right:14px;top:62px;z-index:800}
+@media (max-width:900px){#side{width:310px;min-width:310px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div id="brand">
+      <div class="logo" id="logo"></div>
+      <div><h1 id="ttl"></h1><p id="subttl"></p></div>
+    </div>
+    <nav id="tabs">
+      <button class="tab on" data-v="synth"><span data-ic="overview"></span>Synthèse</button>
+      <button class="tab" data-v="stat"><span data-ic="stat"></span>Statistique</button>
+      <button class="tab" data-v="ia"><span data-ic="ia"></span>Jumeau IA</button>
+      <button class="tab" data-v="agents"><span data-ic="agents"></span>Agents live</button>
+    </nav>
+    <div id="content">
+      <section class="view on" id="v-synth">
+        <p class="lead">Un train instrumenté (3 capteurs sur les moteurs) a roulé toute la nuit. Voici <b>où la voie sollicite les moteurs</b> et <b>quelles zones traiter en premier</b>.</p>
+        <div class="kpis" id="kpis"></div>
+        <h3>Zones à traiter en priorité</h3>
+        <div id="todo"></div>
+        <details class="more"><summary>Voir les zones signalées au matériel roulant et en surveillance</summary><div id="todo2"></div></details>
+      </section>
+      <section class="view" id="v-stat">
+        <p class="lead"><b>Étude statistique</b> : la ligne est découpée en tronçons de 20 m ; on mesure les vibrations à chaque passage et on repère les chocs qui reviennent toujours au même endroit.</p>
+        <div class="chips" id="chips-stat"></div>
+        <div class="explain" id="exp-stat"></div>
+        <h3>Zones de choc détectées</h3>
+        <div id="shocklist"></div>
+      </section>
+      <section class="view" id="v-ia">
+        <p class="lead"><b>Jumeau numérique</b> : un modèle apprend la vibration <i>normale</i> selon la vitesse, l'accélération et le capteur. Une forte vibration n'est anormale que si elle dépasse ce qu'il attend.</p>
+        <div class="chips" id="chips-ia"></div>
+        <div class="explain" id="exp-ia"></div>
+        <h3>Tronçons où l'IA voit une anomalie</h3>
+        <div id="ialist"></div>
+      </section>
+      <section class="view" id="v-agents">
+        <p class="lead"><b>Système multi-agent embarqué</b> : chaque capteur surveille seul ; un coordinateur recoupe leurs alertes passage après passage, comme il le ferait à bord en temps réel.</p>
+        <div class="flow"><div class="col" id="sensors"></div><div class="arrow">→</div>
+          <div class="coord">Coordinateur<small>2 bogies au même endroit → voie<br>toujours le même capteur → matériel</small></div></div>
+        <button class="bigbtn" id="bigplay"><span data-ic="play"></span><span id="bigplaytxt">Rejouer la nuit</span></button>
+        <div class="live"><div><b id="c-ev">0</b><span>évènements</span></div><div><b id="c-p1" style="color:var(--red)">0</b><span>zones priorité 1</span></div><div><b id="c-trip">–</b><span>passage n°</span></div></div>
+        <h3>Fil des alertes</h3>
+        <div id="feed"><div class="empty">Lancez le rejeu : les alertes apparaîtront ici au passage de la rame.</div></div>
+      </section>
+    </div>
+    <div id="detail"><button class="x" id="dx">✕</button><div id="dbody"></div></div>
+  </aside>
+  <main id="mapwrap">
+    <div id="map"></div>
+    <div id="basemaps" class="floating"><button data-b="dark" class="on">Sombre</button><button data-b="light">Clair</button><button data-b="sat">Satellite</button><button id="home" title="Recentrer sur la ligne">⌂</button></div>
+    <div id="legend" class="floating"></div>
+    <div id="toast" class="floating"><div class="badge" id="toastic"></div><div><div class="t" id="toastt"></div><div class="s" id="toasts"></div></div></div>
+    <div id="timeline" class="floating">
+      <button id="play" title="Lecture / pause (barre d'espace)"></button>
+      <div id="clock">--:--:--<small>heure de la nuit</small></div>
+      <div id="track"><div id="ticks"></div><div id="bar"><div></div></div><input id="slider" type="range" min="0" max="1000" value="0"></div>
+      <div class="tl-opts">
+        <div class="seg" id="speeds"><button data-s="20">×20</button><button data-s="60" class="on">×60</button><button data-s="150">×150</button><button data-s="400">×400</button></div>
+        <label class="tog"><input type="checkbox" id="follow"> Suivre la rame</label>
+      </div>
+    </div>
+  </main>
+</div>
+<script>
+const D = /*__DATA__*/null;
+
+/* ================= icones (SVG en ligne, aucune dependance) ================= */
+const S = (inner, fill) => fill
+  ? `<svg viewBox="0 0 24 24" fill="currentColor">${inner}</svg>`
+  : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+const IC = {
+  voie: S('<path d="M8 2v20M16 2v20M5 6h14M5 12h14M5 18h14"/>'),
+  materiel: S('<path d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z"/>', 1),
+  surv: S('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  choc: S('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>', 1),
+  anom: S('<path d="M2 12h4l2.5-6 4 12 3-8 2 2H22"/>'),
+  sensor: S('<circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 000 8.4M16.2 7.8a6 6 0 010 8.4M4.9 4.9a10 10 0 000 14.2M19.1 4.9a10 10 0 010 14.2"/>'),
+  train: S('<path d="M12 2c-4 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h2.23l2-2H14l2 2h2v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm3.5-7H6V6h5v4zm2 0V6h5v4h-5zm3.5 7c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/>', 1),
+  overview: S('<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>'),
+  stat: S('<path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/>'),
+  ia: S('<rect x="6" y="6" width="12" height="12" rx="2.5"/><path d="M10 2v4M14 2v4M10 18v4M14 18v4M2 10h4M2 14h4M18 10h4M18 14h4"/><path d="M10 12h4"/>'),
+  agents: S('<circle cx="12" cy="5" r="2.6"/><circle cx="5" cy="19" r="2.6"/><circle cx="19" cy="19" r="2.6"/><path d="M12 7.6V12M12 12l-5.2 5M12 12l5.2 5"/>'),
+  play: S('<path d="M7 4.5v15l13-7.5z"/>', 1),
+  pause: S('<path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/>', 1),
+};
+document.querySelectorAll('[data-ic]').forEach(e => e.innerHTML = IC[e.dataset.ic]);
+document.getElementById('logo').innerHTML = IC.train;
+
+/* ================= outils ================= */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtN = (v, d=0, u='') => (v === null || v === undefined) ? '–' : (Number(v).toLocaleString('fr-FR', {minimumFractionDigits:d, maximumFractionDigits:d}) + u);
+const hhmm = t => new Date(t*1000).toLocaleTimeString('fr-FR', {timeZone:'Europe/Paris'});
+const dateFR = t => new Date(t*1000).toLocaleDateString('fr-FR', {timeZone:'Europe/Paris', weekday:'long', day:'numeric', month:'long', year:'numeric'});
+function hex2rgb(h){h=h.replace('#','');return [0,2,4].map(i=>parseInt(h.substr(i,2),16));}
+function rgb2hex(c){return '#'+c.map(x=>Math.round(x).toString(16).padStart(2,'0')).join('');}
+function ramp(stops, idx){ // echelle lineaire par morceaux
+  const cs = stops.map(hex2rgb);
+  return v => { if (v === null || v === undefined || isNaN(v)) return '#5c6773';
+    if (v <= idx[0]) return stops[0]; if (v >= idx[idx.length-1]) return stops[stops.length-1];
+    let k = 0; while (v > idx[k+1]) k++;
+    const u = (v-idx[k])/(idx[k+1]-idx[k]); return rgb2hex(cs[k].map((a,j)=>a+(cs[k+1][j]-a)*u)); };
+}
+function bsearch(arr, t, key){ let lo=0, hi=arr.length-1; if (!arr.length || key(arr[0]) > t) return -1;
+  while (lo<hi){ const m=(lo+hi+1)>>1; if (key(arr[m]) <= t) lo=m; else hi=m-1; } return lo; }
+function quant(a, q){ const s=a.filter(x=>x!==null).sort((x,y)=>x-y); return s.length ? s[Math.floor(q*(s.length-1))] : 0; }
+const VER = D.verdicts, EVC = D.event_classes;
+const DIRS = [['1','→ vers l\'est'],['-1','← vers l\'ouest']];
+
+/* ================= indicateurs ================= */
+const allVals = k => D.segs.flatMap(s => Object.values(s.d).map(d => d[k]));
+const vLo = quant(allVals('vrms_med'), .02), vHi = quant(allVals('vrms_med'), .99), dHi = quant(allVals('drel_pass'), .99);
+const CRIT = {'Faible':'#2bd17e','Modérée':'#f7d046','Élevée':'#ff9f43','Critique':'#ff4d4f'};
+const CMP = {'Point chaud confirmé (stat + IA)':'#ff4d4f','Anomalie masquée (IA seule)':'#c77dff','Expliqué par l\'exploitation (stat seule)':'#4ea8ff','Accord : normal':'#4a5a73'};
+const IND = {
+  crit: {name:'Criticité', cat:CRIT, rank:Object.keys(CRIT), key:'criticite',
+    exp:'<b>Criticité</b> : synthèse de l\'intensité (Vrms), des chocs, de leur répétition et du dommage. Le <b style="color:#ff4d4f">rouge</b> signale les tronçons qui sollicitent le plus les moteurs.'},
+  vrms: {name:'Vibration (Vrms)', key:'vrms_med', ramp:ramp(['#fff3b0','#ffd166','#f8961e','#e63946','#b5003b'],[vLo,vLo+(vHi-vLo)*.25,vLo+(vHi-vLo)*.5,vLo+(vHi-vLo)*.75,vHi]), lo:vLo, hi:vHi, fmt:v=>fmtN(v,2,' g'),
+    exp:'<b>Vrms médian</b> : niveau moyen de vibration mesuré sur le tronçon (en g), tous passages confondus. Plus c\'est rouge, plus le moteur est secoué.'},
+  drel: {name:'Dommage (Drel)', key:'drel_pass', ramp:ramp(['#d7ccff','#a78bfa','#8b5cf6','#d946ef'],[0,dHi*.33,dHi*.66,dHi]), lo:0, hi:dHi, fmt:v=>fmtN(v,3),
+    exp:'<b>Indice de dommage relatif</b> : fatigue cumulée par passage (pics et répétitions). Sert à estimer l\'usure des moteurs selon le tronçon.'},
+  z: {name:'Écart au jumeau (z)', key:'z_med', ramp:ramp(['#3a86ff','#7fb3ff','#6b7a90','#ffb703','#fb5607','#ff006e'],[-3,-1,0,1.5,3,6]), lo:-3, hi:6, fmt:v=>fmtN(v,1,' σ'),
+    exp:'<b>Écart au nominal z</b> : vibration mesurée comparée à celle attendue par le jumeau numérique, en écarts-types. <b>z ≥ 2</b> = anormal <i>même en tenant compte de la vitesse</i>.'},
+  cmp: {name:'Statistique vs IA', cat:CMP, rank:['Accord : normal','Expliqué par l\'exploitation (stat seule)','Anomalie masquée (IA seule)','Point chaud confirmé (stat + IA)'], key:'comparaison',
+    exp:'<b>Les deux méthodes se complètent</b> : <b style="color:#ff4d4f">rouge</b> = les deux voient un problème ; <b style="color:#4ea8ff">bleu</b> = forte vibration expliquée par la vitesse ; <b style="color:#c77dff">violet</b> = anomalie que seule l\'IA voit.'},
+};
+function segVal(s, ind){ // pire des deux sens
+  const ds = Object.values(s.d);
+  if (ind.cat){ let best=null, br=-1; ds.forEach(d=>{const r=ind.rank.indexOf(d[ind.key]); if (r>br){br=r;best=d[ind.key];}}); return best; }
+  const v = ds.map(d=>d[ind.key]).filter(x=>x!==null); return v.length ? Math.max(...v) : null;
+}
+function segColor(s, ind){ const v = segVal(s, ind); return ind.cat ? (ind.cat[v] || '#4a5a73') : ind.ramp(v); }
+function segLabel(s, ind){ const v = segVal(s, ind); return ind.cat ? (v || '–') : ind.fmt(v); }
+
+/* ================= carte ================= */
+const map = L.map('map', {zoomControl:false, attributionControl:true, zoomSnap:0.25}).fitBounds(D.bounds, {padding:[60,60]});
+const home = () => { map.invalidateSize(); map.fitBounds(D.bounds, {paddingTopLeft:[40,70], paddingBottomRight:[40,130]}); };
+window.addEventListener('load', home);
+let lastW = 0; new ResizeObserver(() => { const w = $('map').clientWidth; if (Math.abs(w-lastW) > 50){ lastW = w; home(); } else map.invalidateSize(); }).observe($('map'));
+L.control.zoom({position:'topright'}).addTo(map);
+map.getContainer().querySelector('.leaflet-top.leaflet-right').style.marginTop = '52px';
+const BASE = {
+  dark: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {attribution:'Esri, HERE, Garmin, © OpenStreetMap', maxZoom:19, maxNativeZoom:16}),
+  light: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {attribution:'Esri, HERE, Garmin, © OpenStreetMap', maxZoom:19, maxNativeZoom:16}),
+  sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {attribution:'Esri, Maxar, Earthstar Geographics', maxZoom:19}),
+};
+let base = BASE.dark.addTo(map);
+$('home').onclick = home;
+document.querySelectorAll('#basemaps button[data-b]').forEach(b => b.onclick = () => {
+  map.removeLayer(base); base = BASE[b.dataset.b].addTo(map); base.bringToBack();
+  document.querySelectorAll('#basemaps button[data-b]').forEach(x => x.classList.toggle('on', x===b));
+  document.body.classList.toggle('light', b.dataset.b === 'light'); casing.setStyle({color:getComputedStyle(document.body).getPropertyValue('--casing')});
+});
+
+const casing = L.polyline(D.line, {color:'#05080d', weight:11, opacity:.9, interactive:false}).addTo(map);
+const segLayer = L.layerGroup().addTo(map);
+const segLines = D.segs.map(s => {
+  const pl = L.polyline(s.pts, {weight:6, opacity:1, lineCap:'butt'}).addTo(segLayer);
+  pl.on('mouseover', () => pl.setStyle({weight:11})); pl.on('mouseout', () => pl.setStyle({weight:6}));
+  pl.on('click', () => showSeg(s)); pl.bindTooltip('', {sticky:true, className:'tt', direction:'top', offset:[0,-8]});
+  return pl;
+});
+// reperes PK et arrets
+const pkLayer = L.layerGroup().addTo(map);
+for (let pk = 0; pk <= D.line.length*D.line_step; pk += 1000){
+  const p = D.line[Math.min(Math.round(pk/D.line_step), D.line.length-1)];
+  L.marker(p, {interactive:false, icon:L.divIcon({className:'', html:`<div class="pk">PK ${pk/1000} km</div>`, iconSize:[60,14], iconAnchor:[-10,18]})}).addTo(pkLayer);
+}
+const stopLayer = L.layerGroup().addTo(map);
+D.stops.forEach(s => L.marker([s.lat, s.lon], {icon:L.divIcon({className:'', html:'<div class="station"></div>', iconSize:[12,12], iconAnchor:[6,6]})})
+  .bindTooltip(`<b>Arrêt détecté</b> · PK ${fmtN(s.pk)} m<br>${s.n} arrêt(s), ${fmtN(s.dwell)} s en médiane`, {className:'tt', direction:'top', offset:[0,-6]}).addTo(stopLayer));
+
+function mkIcon(color, icon, size, opts={}){
+  const html = `<div class="mk ${opts.sq?'sq':''} ${opts.pulse?'pulse':''} ${opts.old?'old':''}" style="--c:${color};--sz:${size}px">${icon||''}${opts.tag?`<span class="tag">${opts.tag}</span>`:''}</div>`;
+  return L.divIcon({className:'', html, iconSize:[size,size], iconAnchor:[size/2,size/2]});
+}
+const zoneSize = p => ({1:36, 2:30, 3:24, 4:16})[p];
+function zoneIcon(verdict, opts={}){ const v = VER[verdict]; return mkIcon(v[1], v[0] <= 3 ? IC[v[3]] : '', zoneSize(v[0]), Object.assign({sq:true, tag: v[0] <= 2 ? 'P'+v[0] : ''}, opts)); }
+
+// zones finales des agents (synthese)
+const finalLayer = L.layerGroup();
+D.zones.filter(z => z.prio <= 2).sort((a,b) => b.prio-a.prio).forEach(z => L.marker([z.lat, z.lon], {icon:zoneIcon(z.verdict), zIndexOffset:(5-z.prio)*100})
+  .bindTooltip(`<b>${esc(z.verdict)}</b><br>PK ${fmtN(z.pk0)}–${fmtN(z.pk1)} m · ${esc(z.dest)}`, {className:'tt', direction:'top', offset:[0,-14]})
+  .on('click', () => showZone(z)).addTo(finalLayer));
+// zones de choc (statistique)
+const shockLayer = L.layerGroup();
+D.shock.forEach(z => { const c = z.type === 'Choc habituel' ? '#ff4d4f' : '#ff9f43';
+  L.marker([z.lat, z.lon], {icon:mkIcon(c, IC.choc, z.type === 'Choc habituel' ? 32 : 24), zIndexOffset:500})
+   .bindTooltip(`<b>${esc(z.type)}</b> · PK ${fmtN(z.pk0)}–${fmtN(z.pk1)} m<br>${z.n_shock} passage(s) sur ${z.n_trips} avec choc`, {className:'tt', direction:'top', offset:[0,-12]})
+   .on('click', () => showShock(z)).addTo(shockLayer); });
+
+/* ================= textes de la barre laterale ================= */
+$('ttl').textContent = D.title;
+$('subttl').textContent = (D.frames.length ? 'Nuit du ' + dateFR(D.frames[0][0]) : '') + ' · ' + fmtN(D.kpi.length_km,1) + ' km';
+const K = D.kpi;
+$('kpis').innerHTML = [
+  [fmtN(K.length_km,1)+' km', 'de ligne, en '+K.n_seg+' tronçons de 20 m'],
+  [K.n_trips, 'passages du train dans la nuit'],
+  [K.n_alerts !== null ? K.n_alerts+' → '+K.n_events : K.n_events, K.n_alerts !== null ? 'alertes capteurs → évènements' : 'évènements'],
+  [K.n_p1, 'zones de priorité 1 (voie)', 'hot'],
+].map(([b,s,c]) => `<div class="kpi ${c||''}"><b>${b}</b><span>${s}</span></div>`).join('');
+function zoneItem(z){ const v = VER[z.verdict];
+  return `<div class="item" data-z="${z.zone}"><div class="badge" style="background:${v[1]}">${IC[v[3]]}</div>
+   <div><div class="t"><span class="prio" style="background:${v[1]}">P${v[0]}</span>PK ${fmtN(z.pk0)} – ${fmtN(z.pk1)} m</div>
+   <div class="s">${esc(z.verdict)} → ${esc(z.dest)}</div></div><div class="r">${z.n_al}/${z.n_pass}<br>passages</div></div>`; }
+const byPrio = [...D.zones].sort((a,b) => a.prio-b.prio || b.n_al/b.n_pass - a.n_al/a.n_pass);
+$('todo').innerHTML = byPrio.filter(z => z.prio <= 2).map(zoneItem).join('') || '<div class="lead">Aucune zone prioritaire.</div>';
+$('todo2').innerHTML = byPrio.filter(z => z.prio === 3).map(zoneItem).join('');
+document.querySelectorAll('[data-z]').forEach(e => e.onclick = () => { const z = D.zones.find(q => q.zone == e.dataset.z); flyTo([z.lat, z.lon]); showZone(z); });
+$('shocklist').innerHTML = [...D.shock].sort((a,b) => b.rec-a.rec).map((z,i) => { const c = z.type === 'Choc habituel' ? '#ff4d4f' : '#ff9f43';
+  return `<div class="item" data-sh="${D.shock.indexOf(z)}"><div class="badge" style="background:${c}">${IC.choc}</div><div><div class="t">PK ${fmtN(z.pk0)} – ${fmtN(z.pk1)} m</div>
+  <div class="s">${esc(z.type)} · a_peak max ${fmtN(z.apeak,2)} g</div></div><div class="r">${Math.round(z.rec*100)} %<br>des passages</div></div>`; }).join('');
+document.querySelectorAll('[data-sh]').forEach(e => e.onclick = () => { const z = D.shock[e.dataset.sh]; flyTo([z.lat, z.lon]); showShock(z); });
+const iaSegs = D.segs.map(s => ({s, z:segVal(s, IND.z), c:segVal(s, IND.cmp)})).filter(o => o.c === 'Point chaud confirmé (stat + IA)' || o.c === 'Anomalie masquée (IA seule)').sort((a,b) => b.z-a.z);
+$('ialist').innerHTML = iaSegs.slice(0, 14).map(o => { const c = CMP[o.c];
+  return `<div class="item" data-sg="${o.s.seg}"><div class="badge" style="background:${c}">${IC.anom}</div><div><div class="t">PK ${fmtN(o.s.pk0)} – ${fmtN(o.s.pk1)} m</div>
+  <div class="s">${esc(o.c)}</div></div><div class="r">z = ${fmtN(o.z,1)} σ</div></div>`; }).join('') || '<div class="lead">Aucune.</div>';
+document.querySelectorAll('[data-sg]').forEach(e => e.onclick = () => { const s = D.segs.find(q => q.seg == e.dataset.sg); flyTo(s.pts[Math.floor(s.pts.length/2)]); showSeg(s); });
+$('sensors').innerHTML = D.health.map(h => `<div class="sens" title="Rapport d'alertes isolées aux autres capteurs : ${fmtN(h.ratio,2)}"><span class="dot ${h.etat==='OK'?'':'bad'}"></span>${esc(h.sensor)}<span style="color:var(--muted);font-weight:400">${h.etat==='OK'?'sain':esc(h.etat)}</span></div>`).join('');
+function flyTo(p){ map.flyTo(p, Math.max(map.getZoom(), 16), {duration:.8}); }
+
+/* ================= fiches detaillees ================= */
+function openDetail(html){ $('dbody').innerHTML = html; $('detail').classList.add('on'); $('detail').scrollTop = 0; }
+$('dx').onclick = () => $('detail').classList.remove('on');
+function showSeg(s){
+  const rows = [['Passages','n_trips',v=>fmtN(v)],['Vitesse médiane','speed_med',v=>fmtN(v,0,' km/h')],['Vibration mesurée (Vrms)','vrms_med',v=>fmtN(v,3,' g')],
+    ['Attendue par le jumeau','vrms_pred_med',v=>fmtN(v,3,' g')],['Écart au jumeau z','z_med',v=>fmtN(v,1,' σ')],['Choc max (a_peak)','apeak_max',v=>fmtN(v,2,' g')],
+    ['Facteur de crête max','crest_max',v=>fmtN(v,1)],['Passages avec choc','shock_trip_rate',v=>v===null?'–':Math.round(v*100)+' %'],['Dommage Drel / passage','drel_pass',v=>fmtN(v,3)],
+    ['Répétabilité R','R',v=>fmtN(v,2)]];
+  const pills = [['Criticité','criticite',CRIT],['Statistique vs IA','comparaison',CMP]];
+  const dirs = DIRS.filter(([k]) => s.d[k]);
+  let h = `<h2>Tronçon PK ${fmtN(s.pk0)} – ${fmtN(s.pk1)} m</h2><div class="sub">Valeurs médianes par sens de circulation</div><table class="dir"><tr><th></th>${dirs.map(([,l])=>`<th>${l}</th>`).join('')}</tr>`;
+  const SHORT = {'Point chaud confirmé (stat + IA)':'Stat + IA','Anomalie masquée (IA seule)':'IA seule',"Expliqué par l'exploitation (stat seule)":'Stat seule','Accord : normal':'Normal'};
+  pills.forEach(([l,k,cat]) => h += `<tr><td>${l}</td>${dirs.map(([d])=>{const v=s.d[d][k];return `<td><span class="pill" title="${esc(v)}" style="background:${cat[v]||'#4a5a73'}">${esc(SHORT[v]||v||'–')}</span></td>`;}).join('')}</tr>`);
+  h += `<tr><td>Classe statistique</td>${dirs.map(([d])=>`<td>${esc(s.d[d].classe)}</td>`).join('')}</tr><tr><td>Avis du jumeau</td>${dirs.map(([d])=>`<td>${esc(s.d[d].classe_ia||'–')}</td>`).join('')}</tr>`;
+  rows.forEach(([l,k,f]) => h += `<tr><td>${l}</td>${dirs.map(([d])=>`<td>${f(s.d[d][k])}</td>`).join('')}</tr>`);
+  openDetail(h + '</table>');
+}
+function showZone(z){
+  const v = VER[z.verdict];
+  const st = D.shock.find(q => q.pk0 <= z.pk1 + 20 && q.pk1 >= z.pk0 - 20);
+  let h = `<div style="display:flex;gap:12px;align-items:center;margin-bottom:8px"><div class="badge" style="background:${v[1]};width:42px;height:42px;border-radius:11px">${IC[v[3]]}</div>
+    <div><h2>${esc(z.verdict)}</h2><div class="sub" style="margin:0"><span class="prio" style="background:${v[1]}">P${v[0]}</span>PK ${fmtN(z.pk0)} – ${fmtN(z.pk1)} m → <b>${esc(z.dest)}</b></div></div></div>
+    <div class="grid"><div><b>${z.n_al} / ${z.n_pass}</b><span>passages avec alerte</span></div><div><b>${z.n_2b}</b><span>vus par les 2 bogies</span></div>
+    <div><b>${esc(z.chrono)}</b><span>bogie de tête en premier</span></div><div><b>${fmtN(z.speed,0,' km/h')}</b><span>vitesse typique</span></div>
+    <div><b>${z.dec_pass ? z.dec_pass+'ᵉ passage' : '–'}</b><span>verdict atteint (${esc(z.dec_at)})</span></div><div><b>${esc(z.types)}</b><span>type d'alerte</span></div></div>
+    <div class="sub">Capteurs : ${esc(z.sensors)}</div>`;
+  if (st) h += `<div class="explain" style="border-color:${st.type==='Choc habituel'?'#ff4d4f':'#ff9f43'}"><b>Étude statistique :</b> ${esc(st.type.toLowerCase())}, choc sur ${Math.round(st.rec*100)} % des passages, a_peak max ${fmtN(st.apeak,2)} g, facteur de crête ${fmtN(st.crest,1)}.</div>`;
+  h += `<h3>Journal du coordinateur</h3><div class="journal">${z.journal.map(([hh,t,m]) => `<div><b>${hh}</b> · passage ${t} · ${esc(m)}</div>`).join('')}</div>`;
+  openDetail(h);
+}
+function showShock(z){
+  const c = z.type === 'Choc habituel' ? '#ff4d4f' : '#ff9f43';
+  openDetail(`<div style="display:flex;gap:12px;align-items:center;margin-bottom:8px"><div class="badge" style="background:${c};width:42px;height:42px;border-radius:11px">${IC.choc}</div>
+   <div><h2>${esc(z.type)}</h2><div class="sub" style="margin:0">PK ${fmtN(z.pk0)} – ${fmtN(z.pk1)} m</div></div></div>
+   <div class="grid"><div><b>${z.n_shock} / ${z.n_trips}</b><span>passages avec choc (${Math.round(z.rec*100)} %)</span></div><div><b>${z.n_conf}</b><span>confirmés par ≥ 2 capteurs</span></div>
+   <div><b>${fmtN(z.apeak,2,' g')}</b><span>a_peak max</span></div><div><b>${fmtN(z.crest,1)}</b><span>facteur de crête max</span></div>
+   <div><b>${fmtN(z.speed,0,' km/h')}</b><span>vitesse typique</span></div><div><b>${z.type==='Choc habituel'?'≥ 50 %':'< 50 %'}</b><span>récurrence</span></div></div>
+   <div class="sub">Capteurs : ${esc(z.sensors)}</div>`);
+}
+function showEvent(e){
+  const c = EVC[e.cls][0], ch = e.kinds.includes('choc');
+  openDetail(`<div style="display:flex;gap:12px;align-items:center;margin-bottom:8px"><div class="badge" style="background:${c};width:42px;height:42px;border-radius:11px">${ch?IC.choc:IC.anom}</div>
+   <div><h2>${esc(EVC[e.cls][1])}</h2><div class="sub" style="margin:0">${e.heure} · passage ${e.trip} · PK ${fmtN(e.pk)} m · ${fmtN(e.v)} km/h ${e.dir>0?'→ est':'← ouest'}</div></div></div>
+   <div class="grid"><div><b>${e.sensors.join(' + ')}</b><span>capteurs en alerte</span></div><div><b>${e.kinds.join(' + ')}</b><span>${ch?'choc (statistique)':'anomalie (jumeau IA)'}</span></div></div>
+   ${e.lag ? `<div class="explain">${e.lag_ok ? '✓' : '⚠'} ${esc(e.lag)}</div>` : ''}`);
+}
+
+/* ================= legende ================= */
+function legendFor(view, ind){
+  let h = '';
+  if (view === 'agents'){
+    h = `<h4>Verdicts des agents</h4>
+      <div class="lg-row"><span class="lg-ic" style="background:#ff4d4f">${IC.voie}</span>Défaut de voie → maintenance voie</div>
+      <div class="lg-row"><span class="lg-ic" style="background:#b388ff">${IC.materiel}</span>Un seul capteur → matériel roulant</div>
+      <div class="lg-row"><span class="lg-ic" style="background:#8a94a6">${IC.surv}</span>Non confirmé → surveillance</div>
+      <div class="lg-sep"></div><h4>Alertes au passage</h4>
+      <div class="lg-row"><span class="lg-ic" style="background:#5c6773">${IC.choc}</span>Choc (seuil statistique)</div>
+      <div class="lg-row"><span class="lg-ic" style="background:#5c6773">${IC.anom}</span>Anomalie (jumeau IA)</div>
+      <div class="lg-row"><span class="lg-sw" style="background:#ff4d4f"></span>vue par les 2 bogies → voie</div>
+      <div class="lg-row"><span class="lg-sw" style="background:#ff8c42"></span>2 moteurs du même bogie</div>
+      <div class="lg-row"><span class="lg-sw" style="background:#8a94a6"></span>un seul capteur</div>`;
+  } else {
+    h = `<h4>${ind.name}</h4>`;
+    if (ind.cat) h += Object.entries(ind.cat).reverse().map(([k,c]) => `<div class="lg-row"><span class="lg-sw" style="background:${c}"></span>${esc(k)}</div>`).join('');
+    else { const g = Array.from({length:11}, (_,i) => ind.ramp(ind.lo + (ind.hi-ind.lo)*i/10)).join(',');
+      h += `<div class="lg-grad" style="background:linear-gradient(90deg,${g})"></div><div class="lg-scale"><span>${ind.fmt(ind.lo)}</span><span>${ind.fmt((ind.lo+ind.hi)/2)}</span><span>${ind.fmt(ind.hi)}</span></div>`; }
+    if (view === 'synth') h += `<div class="lg-sep"></div><div class="lg-row"><span class="lg-ic" style="background:#ff4d4f">${IC.voie}</span>Défaut de voie (agents)</div><div class="lg-row"><span class="lg-ic" style="background:#b388ff">${IC.materiel}</span>Matériel roulant</div>`;
+    if (view === 'stat') h += `<div class="lg-sep"></div><div class="lg-row"><span class="lg-ic" style="background:#ff4d4f">${IC.choc}</span>Choc habituel (≥ 50 % des passages)</div><div class="lg-row"><span class="lg-ic" style="background:#ff9f43">${IC.choc}</span>Choc ponctuel</div>`;
+  }
+  h += `<div class="lg-row" style="margin-top:6px"><span class="station" style="width:11px;height:11px;flex:none;margin:0 5px"></span>Arrêt détecté · couleur = pire des 2 sens</div>`;
+  $('legend').innerHTML = h;
+}
+
+/* ================= vues ================= */
+let view = 'synth', indStat = 'crit', indIA = 'z';
+function chips(el, keys, cur, set){ $(el).innerHTML = keys.map(k => `<button class="chip ${k===cur?'on':''}" data-k="${k}">${IND[k].name}</button>`).join('');
+  $(el).querySelectorAll('.chip').forEach(b => b.onclick = () => set(b.dataset.k)); }
+function paint(ind){ D.segs.forEach((s,i) => { segLines[i].setStyle({color: ind ? segColor(s, ind) : '#3b4a63', weight:6});
+  segLines[i].setTooltipContent(`PK ${fmtN(s.pk0)}–${fmtN(s.pk1)} m${ind ? ' · <b>'+esc(segLabel(s, ind))+'</b>' : ''}`); }); }
+function setView(v){
+  view = v; document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.v === v));
+  document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === 'v-'+v));
+  [finalLayer, shockLayer, agentLayer].forEach(l => map.removeLayer(l));
+  $('timeline').classList.toggle('on', v === 'agents'); $('legend').classList.toggle('up', v === 'agents');
+  if (v !== 'agents') pause();
+  let ind = null;
+  if (v === 'synth'){ ind = IND.crit; finalLayer.addTo(map); }
+  if (v === 'stat'){ ind = IND[indStat]; shockLayer.addTo(map); chips('chips-stat', ['crit','vrms','drel'], indStat, k => { indStat = k; setView('stat'); }); $('exp-stat').innerHTML = ind.exp; }
+  if (v === 'ia'){ ind = IND[indIA]; chips('chips-ia', ['z','cmp'], indIA, k => { indIA = k; setView('ia'); }); $('exp-ia').innerHTML = ind.exp; }
+  if (v === 'agents'){ agentLayer.addTo(map); draw(true); }
+  paint(ind); legendFor(v, ind);
+}
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => setView(t.dataset.v));
+
+/* ================= rejeu de la nuit ================= */
+const FR = D.frames, EV = D.events, DEC = D.decisions;
+const ITEMS = [...EV.map(e => ({t:e.t, type:'ev', e})), ...DEC.map(d => ({t:d.t + 0.01, type:'dec', d}))].sort((a,b) => a.t-b.t);
+const t0 = FR.length ? FR[0][0] - 5 : 0, t1 = FR.length ? FR[FR.length-1][0] + 5 : 1;
+let t = t0, playing = false, speed = 60, prevTs = null, lastN = -2, lastZ = '';
+const agentLayer = L.layerGroup();
+const trailLine = L.polyline([], {color:'#4f8cff', weight:5, opacity:.55, interactive:false}).addTo(agentLayer);
+const evLayer = L.layerGroup().addTo(agentLayer), zLayer = L.layerGroup().addTo(agentLayer);
+const TRAIN_SVG = `<svg viewBox="0 0 64 20" width="64" height="20"><rect x="1" y="2" width="29" height="16" rx="4" fill="#eef3fb" stroke="#0b1220" stroke-width="1.5"/>
+  <path d="M33 2h21c5 0 9 3.6 9 8s-4 8-9 8H33z" fill="#eef3fb" stroke="#0b1220" stroke-width="1.5"/><rect x="4" y="6" width="23" height="8" rx="2" fill="#4f8cff"/>
+  <rect x="36" y="6" width="17" height="8" rx="2" fill="#4f8cff"/><path d="M55 5.5c3 .8 5 2.5 5.4 4.5-.4 2-2.4 3.7-5.4 4.5z" fill="#1d2b44"/>
+  <circle cx="60" cy="5.5" r="1.6" fill="#ffd34d"/><circle cx="60" cy="14.5" r="1.6" fill="#ffd34d"/><rect x="30" y="7" width="3" height="6" fill="#0b1220"/></svg>`;
+const train = L.marker(D.line[0], {interactive:false, zIndexOffset:2000, icon:L.divIcon({className:'', iconSize:[76,76], iconAnchor:[38,38],
+  html:`<div class="train"><div class="glow"></div><div class="body" id="tbody">${TRAIN_SVG}</div><div class="trainlbl" id="tlbl"></div></div>`})}).addTo(agentLayer);
+const evMarkers = EV.map(e => L.marker([e.lat, e.lon], {zIndexOffset:300, icon:mkIcon(EVC[e.cls][0], e.kinds.includes('choc') ? IC.choc : IC.anom, 18, {old:true})}).on('click', () => showEvent(e))
+  .bindTooltip(`<b>${esc(EVC[e.cls][1])}</b><br>${e.heure} · PK ${fmtN(e.pk)} m · ${e.sensors.join(' + ')}`, {className:'tt', direction:'top', offset:[0,-10]}));
+// etats successifs de chaque zone
+const zMarkers = D.zones.map(z => L.marker([z.lat, z.lon], {zIndexOffset:(5-z.prio)*100 + 600, icon:zoneIcon(z.verdict)}).on('click', () => showZone(z))
+  .bindTooltip(`PK ${fmtN(z.pk0)}–${fmtN(z.pk1)} m`, {className:'tt', direction:'top', offset:[0,-14]}));
+const zState = D.zones.map(() => null);
+// ticks de la frise
+$('ticks').innerHTML = ITEMS.map(it => { const x = 100*(it.t-t0)/(t1-t0);
+  if (it.type === 'dec'){ const v = VER[it.d.verdict]; return v ? `<i style="left:${x}%;height:${v[0]<=1?18:v[0]<=2?14:9}px;background:${v[1]}"></i>` : ''; }
+  return `<i style="left:${x}%;height:6px;background:${EVC[it.e.cls][0]};opacity:.7"></i>`; }).join('');
+
+function posAt(s){ const f = Math.max(0, Math.min(s / D.line_step, D.line.length-1.001)), i = Math.floor(f), u = f-i, a = D.line[i], b = D.line[i+1];
+  return [a[0]+(b[0]-a[0])*u, a[1]+(b[1]-a[1])*u]; }
+function trainAt(tt){ let i = Math.max(0, bsearch(FR, tt, f => f[0])); const a = FR[i], b = FR[i+1];
+  if (b && b[3] === a[3] && b[0]-a[0] < 15){ const u = Math.max(0, Math.min(1, (tt-a[0])/(b[0]-a[0]))); return {s:a[1]+(b[1]-a[1])*u, v:a[2]+(b[2]-a[2])*u, trip:a[3], dir:a[4]}; }
+  return {s:a[1], v: tt-a[0] < 5 ? a[2] : 0, trip:a[3], dir:a[4]}; }
+function feedCard(it, isNew){
+  if (it.type === 'ev'){ const e = it.e, c = EVC[e.cls][0], ch = e.kinds.includes('choc');
+    return `<div class="card ${isNew?'new':''}" data-ev="${EV.indexOf(e)}"><div class="badge" style="background:${c}">${ch?IC.choc:IC.anom}</div><div><div class="t">${esc(EVC[e.cls][1])} · ${ch?'choc':'anomalie IA'}</div>
+      <div class="s">${e.heure} · PK ${fmtN(e.pk)} m · ${fmtN(e.v)} km/h<br>${e.sensors.join(' + ')}${e.lag_ok===true?' · bogie de tête d\'abord ✓':''}</div></div></div>`; }
+  const d = it.d, v = VER[d.verdict];
+  if (!v) return `<div class="card dec ${isNew?'new':''}" style="--c:#b388ff"><div class="badge" style="background:#b388ff">${IC.sensor}</div><div><div class="t">Santé capteur</div><div class="s">${d.heure} · ${esc(d.msg)}</div></div></div>`;
+  const z = D.zones.find(q => q.zone === d.zone);
+  return `<div class="card dec ${isNew?'new':''}" style="--c:${v[1]}" data-zz="${d.zone}"><div class="badge" style="background:${v[1]}">${IC[v[3]]}</div><div><div class="t"><span class="prio" style="background:${v[1]}">P${v[0]}</span>${esc(d.verdict)}</div>
+    <div class="s">${d.heure} · décision du coordinateur<br>${esc(d.msg.split(' : ')[0])} → ${esc(v[2])}</div></div></div>`;
+}
+let toastTimer = null;
+function toast(d){ const v = VER[d.verdict]; if (!v || v[0] > 2) return;
+  $('toast').style.setProperty('--c', v[1]); $('toastic').style.background = v[1]; $('toastic').innerHTML = IC[v[3]];
+  $('toastt').textContent = (v[0] === 1 ? 'Priorité 1 · ' : 'Priorité 2 · ') + d.verdict; $('toasts').textContent = d.msg.split(' : ')[0] + ' → ' + v[2] + ' · ' + d.heure;
+  $('toast').classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('on'), 3800); }
+
+function draw(force){
+  const p = trainAt(t), ll = posAt(p.s);
+  train.setLatLng(ll);
+  const a = map.latLngToContainerPoint(posAt(p.s - 8)), b = map.latLngToContainerPoint(posAt(p.s + 8));
+  let ang = Math.atan2(b.y-a.y, b.x-a.x) * 180/Math.PI; if (p.dir < 0) ang += 180;
+  const tb = $('tbody'); if (tb) tb.style.transform = `rotate(${ang}deg)`;
+  const tl = $('tlbl'); if (tl) tl.innerHTML = `Passage ${p.trip} · <span>${Math.round(p.v)} km/h</span> ${p.dir>0?'→':'←'}`;
+  // trainee : 40 s simulees derriere la rame
+  const tr = []; for (let k = 40; k >= 0; k -= 2){ const q = trainAt(t-k); if (q.trip === p.trip) tr.push(posAt(q.s)); } trailLine.setLatLngs(tr);
+  $('clock').innerHTML = hhmm(t) + '<small>heure de la nuit</small>';
+  const frac = (t-t0)/(t1-t0); $('slider').value = Math.round(1000*frac); $('bar').firstChild.style.width = (100*frac)+'%';
+  $('c-trip').textContent = p.trip;
+  if ($('follow').checked) map.panTo(ll, {animate:false});
+  const n = bsearch(ITEMS, t, it => it.t);
+  if (n !== lastN || force){
+    const jumped = Math.abs(n - lastN) > 4 || force;
+    // alertes : visibles une fois passees, les 30 dernieres s simulees en evidence
+    EV.forEach((e,i) => { const on = e.t <= t; if (on && !evLayer.hasLayer(evMarkers[i])) evLayer.addLayer(evMarkers[i]); if (!on && evLayer.hasLayer(evMarkers[i])) evLayer.removeLayer(evMarkers[i]); });
+    // zones : dernier verdict connu a l'instant t
+    let np1 = 0;
+    D.zones.forEach((z,i) => { let cur = null; for (const [ts, vd] of z.states) if (ts !== null && ts <= t) cur = vd;
+      if (cur && VER[cur][0] === 1) np1++;
+      if (cur !== zState[i]){ zState[i] = cur;
+        if (!cur){ zLayer.removeLayer(zMarkers[i]); }
+        else if (VER[cur][0] <= 3){ zMarkers[i].setIcon(zoneIcon(cur, {pulse:!jumped})); zMarkers[i].setTooltipContent(`<b>${esc(cur)}</b><br>PK ${fmtN(z.pk0)}–${fmtN(z.pk1)} m · ${esc(VER[cur][2])}`); zLayer.addLayer(zMarkers[i]); }
+        else zLayer.removeLayer(zMarkers[i]); } });
+    $('c-ev').textContent = EV.filter(e => e.t <= t).length; $('c-p1').textContent = np1;
+    const shown = ITEMS.slice(0, n+1).slice(-40).reverse();
+    $('feed').innerHTML = shown.length ? shown.map((it,k) => feedCard(it, !jumped && k < (n-lastN))).join('') : '<div class="empty">Lancez le rejeu : les alertes apparaîtront ici au passage de la rame.</div>';
+    $('feed').querySelectorAll('[data-ev]').forEach(c => c.onclick = () => { const e = EV[c.dataset.ev]; flyTo([e.lat, e.lon]); showEvent(e); });
+    $('feed').querySelectorAll('[data-zz]').forEach(c => c.onclick = () => { const z = D.zones.find(q => q.zone == c.dataset.zz); flyTo([z.lat, z.lon]); showZone(z); });
+    if (!jumped && playing) for (let k = lastN+1; k <= n; k++) if (ITEMS[k].type === 'dec') toast(ITEMS[k].d);
+    // pulsation des nouvelles alertes
+    if (!jumped) for (let k = Math.max(0,lastN+1); k <= n; k++) if (ITEMS[k].type === 'ev'){ const e = ITEMS[k].e, i = EV.indexOf(e);
+      evMarkers[i].setIcon(mkIcon(EVC[e.cls][0], e.kinds.includes('choc') ? IC.choc : IC.anom, 24, {pulse:true})); }
+    EV.forEach((e,i) => { if (e.t <= t && (jumped || t - e.t > 30) && !evMarkers[i]._old){ evMarkers[i].setIcon(mkIcon(EVC[e.cls][0], e.kinds.includes('choc') ? IC.choc : IC.anom, 18, {old:true})); evMarkers[i]._old = true; }
+      if (e.t > t) evMarkers[i]._old = false; });
+    lastN = n;
+  } else {
+    EV.forEach((e,i) => { if (e.t <= t && t - e.t > 30 && !evMarkers[i]._old){ evMarkers[i].setIcon(mkIcon(EVC[e.cls][0], e.kinds.includes('choc') ? IC.choc : IC.anom, 18, {old:true})); evMarkers[i]._old = true; } });
+  }
+}
+function setPlayIcon(){ $('play').innerHTML = playing ? IC.pause : IC.play; $('bigplay').querySelector('[data-ic]').innerHTML = playing ? IC.pause : IC.play; $('bigplaytxt').textContent = playing ? 'Pause' : (t > t0 ? 'Reprendre le rejeu' : 'Rejouer la nuit'); }
+function loop(ts){ if (!playing) return; if (prevTs !== null){ t += (ts-prevTs)/1000*speed; if (t >= t1){ t = t1; playing = false; setPlayIcon(); } draw(); } prevTs = ts; requestAnimationFrame(loop); }
+function play(){ if (view !== 'agents') setView('agents'); if (t >= t1){ t = t0; lastN = -2; } playing = true; prevTs = null; setPlayIcon(); requestAnimationFrame(loop); }
+function pause(){ playing = false; setPlayIcon(); }
+$('play').onclick = $('bigplay').onclick = () => playing ? pause() : play();
+$('slider').oninput = function(){ t = t0 + (t1-t0)*this.value/1000; draw(true); };
+document.querySelectorAll('#speeds button').forEach(b => b.onclick = () => { speed = +b.dataset.s; document.querySelectorAll('#speeds button').forEach(x => x.classList.toggle('on', x===b)); });
+document.addEventListener('keydown', e => { if (e.code === 'Space' && view === 'agents' && e.target.tagName !== 'INPUT'){ e.preventDefault(); playing ? pause() : play(); } });
+map.on('zoomend', () => { if (view === 'agents') draw(); });
+setPlayIcon();
+setView('synth');
+</script>
+</body>
+</html>

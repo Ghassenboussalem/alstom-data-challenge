@@ -111,7 +111,7 @@
     <div class="kpi"><div class="v">18 / 19</div><div class="l">réglages de paramètres qui retrouvent les 2 mêmes zones de choc (résultats robustes)</div></div>
   </div>
 
-  <a class="btn" href="outputs/carte_vibrations_metro_pau.html" target="_blank">Ouvrir la carte interactive</a>
+  <a class="btn" href="outputs/carte_vibrations_metro_pau.html" target="_blank">Ouvrir la carte interactive</a> <a class="btn alt" href="outputs/carte_technique.html" target="_blank">Carte technique (toutes les couches)</a>
   <a class="btn alt" href="NOTE_DE_SYNTHESE.md" target="_blank">Note de synthèse</a>
   <a class="btn alt" href="DataChallenge_Alstom_Vibrations.ipynb" target="_blank">Notebook</a>
 </section>
@@ -355,11 +355,12 @@
     <li>Les chocs ponctuels isolés de la statistique sont <b>déclassés</b> : PK 3 980 (un seul capteur, une fois), PK 60 (toujours le même capteur B2-TM1 → matériel roulant), PK 1 800 (vu 5 fois, mais seulement par le bogie B2 → à confirmer).</li>
   </ul>
   <div class="box key"><p><b>Test de panne :</b> on fait « dériver » le capteur B2-TM2 (+60 % sur tout) à partir du 10ᵉ passage. <b>Sans</b> le contrôle de cohérence : <b>3 fausses zones de priorité 1</b> (on enverrait la maintenance voie pour rien). <b>Avec</b> : le capteur est mis en quarantaine dès le passage suivant (écart +2,3 σ), et il y a <b>0 fausse zone</b>.</p></div>
-  <h3>Dans la carte</h3>
+  <h3>Dans la carte (onglet « Agents live »)</h3>
   <ul>
-    <li>Couche <b>⑦ Agents : diagnostic des zones</b> : cliquer sur un cercle → verdict, priorité, destinataire (voie ou matériel roulant) et <b>journal du coordinateur</b> pour cette zone.</li>
-    <li>Couche <b>⑧ Agents : alertes par passage</b> : chaque évènement, avec les capteurs qui ont alerté.</li>
-    <li>Bouton <b>« ▶ Rejouer la nuit (agents) »</b> : le train (point jaune) parcourt la ligne, les alertes apparaissent au fil du temps, et le journal du coordinateur défile (vitesse ×30 à ×300, curseur pour aller à une heure précise).</li>
+    <li>Le bouton <b>« Rejouer la nuit »</b> (ou la barre d'espace) fait circuler <b>la rame</b> sur la ligne, avec sa vitesse et son sens. La frise en bas permet d'aller à une heure précise (vitesse ×20 à ×400, option « suivre la rame »).</li>
+    <li>Chaque alerte apparaît au passage de la rame. Son <b>icône</b> donne le type : ⚡ choc (seuil statistique) ou ∿ anomalie (jumeau IA). Sa <b>couleur</b> dit qui l'a vue : rouge pour les 2 bogies, orange pour 2 moteurs du même bogie, gris pour un seul capteur.</li>
+    <li>Les zones prennent l'<b>icône de leur verdict</b> au fil de la nuit : rails = voie, clé = matériel roulant, œil = surveillance. Les décisions de priorité 1 et 2 s'affichent dans une bannière en haut de la carte et dans le fil des alertes.</li>
+    <li>Un clic sur une zone ou une alerte ouvre sa fiche : verdict, destinataire, passages, ordre des bogies, confirmation par la statistique et <b>journal du coordinateur</b>.</li>
   </ul>
   <div class="box warn"><p><b>À dire honnêtement :</b> les règles sont écrites à la main. C'est un système expert multi-agent, pas un réseau qui apprend. Le test ne porte que sur une nuit et 3 capteurs, et la panne est simulée. Les fenêtres de 20 m (~0,5 s) permettent de vérifier l'<b>ordre</b> des bogies, mais pas les 11 m au dixième de seconde (cela, on le prouve par la corrélation des signaux, section 2). Tout tourne en local : aucune donnée ne sort.</p></div>
 </section>
@@ -382,7 +383,8 @@
   <h3>Tous les fichiers produits</h3>
   <table>
     <tr><th>Fichier (dans <code>outputs/</code>)</th><th>Contenu</th></tr>
-    <tr><td><code>carte_vibrations_metro_pau.html</code></td><td>Carte interactive : 8 couches commutables (Vrms, anomalie IA z, criticité, Drel, stat vs IA, zones de choc, diagnostic des agents, alertes des agents), arrêts, repères PK, infobulles, rejeu animé de la nuit</td></tr>
+    <tr><td><code>carte_vibrations_metro_pau.html</code></td><td><b>Carte de présentation</b>. Elle a 4 onglets, une vue à la fois : Synthèse (zones à traiter), Statistique, Jumeau IA, Agents live (rejeu animé de la rame, alertes illustrées par type). Un clic ouvre une fiche détaillée. Fonds sombre, clair ou satellite.</td></tr>
+    <tr><td><code>carte_technique.html</code></td><td><b>Carte d'analyse</b> : 8 couches commutables superposables (Vrms, z, criticité, Drel, stat vs IA, zones de choc, agents). Chaque sens est tracé séparément, avec des infobulles détaillées.</td></tr>
     <tr><td><code>agents_zones.csv</code>, <code>agents_journal.csv</code></td><td>Verdict du système multi-agent par zone (priorité, destinataire, passage de décision) et journal horodaté du coordinateur</td></tr>
     <tr><td><code>troncons_20m.csv</code></td><td>Une ligne par tronçon de 20 m × sens : tous les indicateurs statistiques, score IA, catégories</td></tr>
     <tr><td><code>zones_de_choc.csv</code></td><td>Zones de choc : habituel / ponctuel, récurrence, confirmations, a_peak, vitesse</td></tr>
