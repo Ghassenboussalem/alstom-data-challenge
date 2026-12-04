@@ -5,4 +5,5 @@
 - **Test spatial de référence (6 portions de 1,2 km retirées tour à tour)** : R² moyen = 0.50 (pire portion 0.09), MAE = 0.029 g ; référence vitesse seule R² = 0.02 ; le modèle gagne sur 6/6 portions.
 - **Sensibilité** : les 2 zones de choc habituel sont retrouvées dans 18/19 configurations de paramètres.
 - **Vitesse** : raie de rotation à 0.772 Hz par km/h (période 0.36 m) ; à lieu égal, 64-72 → 76-84 km/h : ×1.42 (IC 95 % 1.30–1.89) mais sur 6 tronçons seulement.
+- **Multi-agent** : 126 alertes locales → 78 évènements → zones priorité 1 : PK 5360–5440 (8 passages vus par les 2 bogies, décidé au passage n° 2); PK 5560–5620 (2 passages vus par les 2 bogies, décidé au passage n° 2) ; panne simulée de B2-TM2 : zones P1 fausses = 3 sans quarantaine, 0 avec.
 - **Comparaison** : ρ(stat, IA) = 0.59 ; Accord : normal : 608, Explique par l'exploitation (stat seule) : 63, Point chaud confirme (stat + IA) : 9, Anomalie masquee (IA seule) : 7.

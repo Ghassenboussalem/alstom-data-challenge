@@ -77,6 +77,7 @@
   <a href="#results"><span class="num">5</span>Results</a>
   <a href="#answer"><span class="num">6</span>Stats vs AI answer</a>
   <a href="#robust"><span class="num">7</span>Robustness &amp; physics</a>
+  <a href="#agents"><span class="num">7b</span>Multi-agent system</a>
   <a href="#deliv"><span class="num">8</span>Deliverables &amp; outputs</a>
   <a href="#limits"><span class="num">9</span>Limits &amp; open questions</a>
   <a href="#team"><span class="num">10</span>Team plan</a>
@@ -324,6 +325,42 @@
   </ul>
 </section>
 
+<!-- 7b ──────────────────────────────────────────── -->
+<section id="agents">
+  <h2>7b. Embedded multi-agent system (in the map)</h2>
+  <p><b>The idea in one sentence:</b> each box gets its own small "agent" that raises alerts, and a "chief" agent cross-checks them like an expert would. A real track defect is felt by <b>the whole train</b>; a faulty sensor is only seen by <b>itself</b>.</p>
+  <table>
+    <tr><th>Agent</th><th>What it does</th></tr>
+    <tr><td><b>3 sensor agents</b> (B1-TM2, B2-TM1, B2-TM2)</td><td>On each 20 m section, they compare their measurement with their digital twin (z ≥ 2.5 σ → "anomaly") and with their shock thresholds (a_peak and crest factor → "shock"). They only send alerts, not the raw signal.</td></tr>
+    <tr><td><b>1 coordinator agent</b></td><td>It replays the night in order, never seeing the future, and applies common-sense rules based on the known car geometry (11 m between bogies).</td></tr>
+  </table>
+  <h3>The coordinator's rules</h3>
+  <ul>
+    <li><b>Both bogies alert at the same PK</b>, the leading bogie first → <b>track defect</b>.</li>
+    <li><b>Only the 2 motors of the same bogie</b> → track likely, to be confirmed.</li>
+    <li><b>A single sensor</b>, while the others passed the same spot and saw nothing → isolated alert (sensor, motor or noise).</li>
+    <li><b>Always the same single sensor at the same spot</b> → sent to <b>rolling stock</b>, not to track maintenance.</li>
+    <li><b>Memory:</b> confirmed by both bogies on ≥ 2 passes and present in ≥ 50 % of passes → <b>habitual track defect = priority 1</b>.</li>
+    <li><b>Sensor check:</b> the 3 sensors see the same track at the same time. If one drifts more than 1 σ away from the other two over a whole pass, it is put in <b>quarantine</b> and its alerts no longer count.</li>
+  </ul>
+  <figure><img src="outputs/figures/12_agents_nuit.png" alt="Night replay by the agents"><figcaption>The night as seen by the agents: train path (PK vs time) and events classified by the coordinator. Big red dots = seen by both bogies.</figcaption></figure>
+  <h3>Results (Friday dataset)</h3>
+  <ul>
+    <li><b>126 local alerts</b> → <b>78 events</b> → only <b>13</b> are seen by both bogies on the same pass, <b>10</b> of them on the 2 habitual shock zones.</li>
+    <li>The coordinator finds <b>exactly the 2 priority-1 zones of the statistics</b> (PK 5,360–5,440 and 5,560–5,620), <b>from their 2nd pass</b> (11:05 pm for the first one, 25 min into the night).</li>
+    <li>The leading bogie alerts first in <b>11 cases out of 13</b>.</li>
+    <li>The isolated one-off shocks of the statistics are <b>downgraded</b>: PK 3,980 (one sensor, once), PK 60 (always the same sensor B2-TM1 → rolling stock), PK 1,800 (seen 5 times, but only by bogie B2 → to be confirmed).</li>
+  </ul>
+  <div class="box key"><p><b>Fault test:</b> we make sensor B2-TM2 "drift" (+60 % on everything) from the 10th pass. <b>Without</b> the consistency check: <b>3 false priority-1 zones</b> (track maintenance sent for nothing). <b>With</b> it: the sensor is quarantined from the next pass (+2.3 σ offset) and there are <b>0 false zones</b>.</p></div>
+  <h3>In the map</h3>
+  <ul>
+    <li>Layer <b>⑦ Agents: zone diagnosis</b>: click a circle → verdict, priority, recipient (track or rolling stock) and the <b>coordinator's log</b> for that zone.</li>
+    <li>Layer <b>⑧ Agents: alerts per pass</b>: every event, with the sensors that alerted.</li>
+    <li>Button <b>"▶ Rejouer la nuit (agents)"</b>: the train (yellow dot) runs along the line, alerts appear over time and the coordinator's log scrolls (speed ×30 to ×300, slider to jump to a given time).</li>
+  </ul>
+  <div class="box warn"><p><b>Say it honestly:</b> the rules are hand-written. It is a multi-agent expert system, not a learning network. Tested on one night and 3 sensors only, and the fault is simulated. The 20 m windows (~0.5 s) let us check the <b>order</b> of the bogies, not the 11 m to a tenth of a second (that is proven by signal correlation, section 2). Everything runs locally: no data leaves the machine.</p></div>
+</section>
+
 <!-- 8 ─────────────────────────────────────────── -->
 <section id="deliv">
   <h2>8. Deliverables and output files</h2>
@@ -342,7 +379,8 @@
   <h3>All output files</h3>
   <table>
     <tr><th>File (in <code>outputs/</code>)</th><th>Content</th></tr>
-    <tr><td><code>carte_vibrations_metro_pau.html</code></td><td>Interactive map: 6 switchable layers (Vrms, AI anomaly z, criticality, Drel, stats vs AI, shock zones), stops, PK markers, tooltips</td></tr>
+    <tr><td><code>carte_vibrations_metro_pau.html</code></td><td>Interactive map: 8 switchable layers (Vrms, AI anomaly z, criticality, Drel, stats vs AI, shock zones, agent diagnosis, agent alerts), stops, PK markers, tooltips, animated night replay</td></tr>
+    <tr><td><code>agents_zones.csv</code>, <code>agents_journal.csv</code></td><td>Multi-agent verdict per zone (priority, recipient, decision pass) and the coordinator's timestamped log</td></tr>
     <tr><td><code>troncons_20m.csv</code></td><td>One row per 20 m section × direction: all statistical indicators, AI score, categories</td></tr>
     <tr><td><code>zones_de_choc.csv</code></td><td>Shock zones: habitual / one-off, recurrence, confirmations, a_peak, speed</td></tr>
     <tr><td><code>fenetres_20m.csv.gz</code></td><td>One row per window (sensor × pass × section) with indicators and model residuals</td></tr>
@@ -352,7 +390,7 @@
     <tr><td><code>rapport_qualite_capteurs.csv</code></td><td>Data-quality report per sensor (clock fixes, GPS rejections, gaps…)</td></tr>
     <tr><td><code>ligne_reference.csv</code>, <code>arrets_detectes.csv</code></td><td>Reference line (PK ↔ lat/lon, curvature) and detected stops</td></tr>
     <tr><td><code>synthese_chiffree.md</code>, <code>parametres.json</code></td><td>Auto-generated key numbers; all settings and thresholds used</td></tr>
-    <tr><td><code>figures/01 … 11</code></td><td>All notebook figures (PNG)</td></tr>
+    <tr><td><code>figures/01 … 12</code></td><td>All notebook figures (PNG)</td></tr>
   </table>
 
   <h3>Maintenance recommendations (from the note)</h3>
@@ -421,6 +459,8 @@ python -m jupyter notebook DataChallenge_Alstom_Vibrations.ipynb   # then Run Al
     <p>It explains half the variation using only driving conditions; the other half is, by design, specific to the track (defects, joints). It beats the speed-only model on all 6 held-out stretches (R² 0.50 vs 0.02). Its R² is lowest exactly on the stretch with the shocks — that is the point.</p></details>
   <details><summary>How did you avoid a random split?</summary>
     <p>We hold out entire stretches of the line (6 × 1.2 km, each in turn), plus a time test on later passes; with dataset 2 we train on day 1 and test on day 2. The model is chosen on spatial validation, never on the test.</p></details>
+  <details><summary>Is your "multi-agent" system really AI?</summary>
+    <p>Each sensor agent carries a learned model (the digital twin). The coordinator applies hand-written rules based on the car's physics (11 m between bogies): it is an expert system, and we say so. Its value is measured: it finds the 2 priority-1 zones from their 2nd pass, downgrades isolated shocks, and avoids 3 false track alerts when a sensor drifts.</p></details>
   <details><summary>Why a 2 Hz filter?</summary>
     <p>The spectra show traction, braking and body sway below ~1 Hz and bogie/motor vibration above ~5 Hz. 2 Hz separates them. We also tested 1, 3 and 5 Hz: same conclusions.</p></details>
   <details><summary>How did you choose the shock thresholds?</summary>

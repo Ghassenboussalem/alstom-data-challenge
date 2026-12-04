@@ -88,6 +88,24 @@ Il y a aussi 4 chocs ponctuels isolés (PK 60, 1 800, 3 980 et 4 180).
 | Expliqués par l'exploitation | 63 | vibrations fortes, mais normales pour une circulation à 78-85 km/h (à confirmer avec plus de passages à vitesses variées) |
 | Anomalies masquées | 7 | niveau absolu modéré mais anormal pour la vitesse ; ex. PK 6 960 à 16 km/h, PK 1 060 et 1 820 sens ouest |
 
+**Système multi-agent embarqué** (prototype, visible dans la carte : couches ⑦ et ⑧, et bouton « Rejouer la nuit »).
+* **Principe** :
+  * un **agent par capteur** lève des alertes locales : choc, ou z ≥ 2,5 σ par rapport à son jumeau numérique ;
+  * un **agent coordinateur** rejoue la nuit dans l'ordre chronologique et recoupe ces alertes avec la géométrie connue de la voiture :
+    * les 2 bogies au même PK, bogie de tête en premier → défaut de voie ;
+    * toujours le même capteur seul → matériel roulant ;
+    * un capteur qui s'écarte des 2 autres de plus de 1 σ sur un passage → quarantaine.
+* **Résultat** :
+  * 126 alertes locales donnent 78 évènements, dont 13 vus par les 2 bogies ; 10 de ces 13 sont sur les 2 zones de choc habituel ;
+  * le coordinateur déclare ces **2 zones priorité 1 dès leur 2ᵉ passage** (23h05 pour PK 5 360) ;
+  * le bogie de tête alerte le premier dans 11 cas sur 13 ;
+  * les chocs ponctuels isolés sont déclassés : PK 3 980 (une fois, un capteur) ; PK 60 (toujours B2-TM1, donc matériel roulant) ; PK 1 800 (5 fois, mais seulement le bogie B2).
+* **Test de panne simulée** (B2-TM2 +60 % à partir du 10ᵉ passage) : **3 fausses zones priorité 1 sans contrôle de cohérence, 0 avec**. Le capteur est mis en quarantaine dès le passage suivant.
+* **Limites** :
+  * règles écrites à la main (système expert, pas d'apprentissage) ;
+  * une seule nuit ;
+  * la résolution des fenêtres de 20 m ne vérifie que l'ordre des bogies, pas l'écart de 11 m.
+
 ## 5. Réponse à la question data science
 
 **Le jumeau numérique apporte :**
@@ -131,3 +149,7 @@ Il y a aussi 4 chocs ponctuels isolés (PK 60, 1 800, 3 980 et 4 180).
 4. **Priorité 3** – Anomalies IA seules (PK 6 960, 1 060, 680, 140) : contrôle visuel lors de la prochaine tournée.
 5. **Matériel roulant** – Au-delà d'environ 74 km/h, la raie de rotation (≈ 0,77 Hz par km/h) traverse une résonance vers 57 Hz, et son énergie est multipliée par 25. Avec les données moteur d'Alstom (rapport de réduction, fréquences propres), il faut vérifier quelle pièce résonne. Si c'est confirmé, deux leviers sont possibles : éviter une vitesse de croisière stabilisée à 74-80 km/h, ou modifier la fréquence propre de la pièce. C'est un enjeu de fatigue moteur.
 6. **Surveillance continue** – Suivre dans le temps le résidu z de chaque tronçon : une hausse progressive signale une dégradation de la voie. Garder des seuils statistiques pour les alertes de choc.
+7. **Déploiement embarqué** – Architecture proposée : un agent par boîtier, qui n'envoie que ses alertes, et un coordinateur à bord de la rame.
+   * Une alerte n'est envoyée à la maintenance voie que si **les deux bogies** la confirment.
+   * Le contrôle de cohérence entre capteurs isole un capteur défaillant avant qu'il ne génère de fausses alertes.
+   * À valider sur plusieurs nuits et plusieurs rames.

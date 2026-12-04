@@ -76,6 +76,7 @@
   <a href="#results"><span class="num">5</span>Résultats</a>
   <a href="#answer"><span class="num">6</span>Réponse stat vs IA</a>
   <a href="#robust"><span class="num">7</span>Robustesse et physique</a>
+  <a href="#agents"><span class="num">7b</span>Système multi-agent</a>
   <a href="#deliv"><span class="num">8</span>Livrables et fichiers</a>
   <a href="#limits"><span class="num">9</span>Limites et questions</a>
   <a href="#team"><span class="num">10</span>Plan d'équipe</a>
@@ -327,6 +328,42 @@
   </ul>
 </section>
 
+<!-- 7 bis ─────────────────────────────────────── -->
+<section id="agents">
+  <h2>7 bis. Système multi-agent embarqué (dans la carte)</h2>
+  <p><b>L'idée en une phrase :</b> chaque boîtier a son propre petit « agent » qui lève des alertes, et un agent « chef » les recoupe comme le ferait un expert, parce qu'un vrai défaut de voie est vu par <b>tout le train</b>, alors qu'un capteur qui déraille n'est vu que par <b>lui-même</b>.</p>
+  <table>
+    <tr><th>Agent</th><th>Ce qu'il fait</th></tr>
+    <tr><td><b>3 agents capteurs</b> (B1-TM2, B2-TM1, B2-TM2)</td><td>Sur chaque tronçon de 20 m, ils comparent leur mesure à leur jumeau numérique (z ≥ 2,5 σ → « anomalie ») et à leurs seuils de choc (a_peak et facteur de crête → « choc »). Ils n'envoient que des alertes, pas le signal brut.</td></tr>
+    <tr><td><b>1 agent coordinateur</b></td><td>Il rejoue la nuit dans l'ordre, sans connaître le futur, et applique des règles de bon sens fondées sur la géométrie connue de la voiture (11 m entre bogies).</td></tr>
+  </table>
+  <h3>Les règles du coordinateur</h3>
+  <ul>
+    <li><b>Les 2 bogies alertent au même PK</b>, et le bogie de tête en premier → <b>défaut de voie</b>.</li>
+    <li><b>Les 2 moteurs du même bogie seulement</b> → voie probable, mais à confirmer.</li>
+    <li><b>Un seul capteur</b>, alors que les autres sont passés au même endroit sans rien voir → alerte isolée (capteur, moteur ou bruit).</li>
+    <li><b>Toujours le même capteur seul au même endroit</b> → on envoie l'alerte au <b>matériel roulant</b>, pas à la voie.</li>
+    <li><b>Mémoire :</b> confirmé par les 2 bogies sur ≥ 2 passages, et présent dans ≥ 50 % des passages → <b>défaut de voie habituel = priorité 1</b>.</li>
+    <li><b>Contrôle des capteurs :</b> les 3 capteurs voient la même voie au même moment. Si l'un s'écarte des 2 autres de plus de 1 σ sur tout un passage, il est mis en <b>quarantaine</b> et ses alertes ne comptent plus.</li>
+  </ul>
+  <figure><img src="outputs/figures/12_agents_nuit.png" alt="Rejeu de la nuit par les agents"><figcaption>La nuit vue par les agents : trajet du train (PK en fonction de l'heure) et évènements classés par le coordinateur. Les gros points rouges = vus par les 2 bogies.</figcaption></figure>
+  <h3>Résultats (dataset du vendredi)</h3>
+  <ul>
+    <li><b>126 alertes</b> locales → <b>78 évènements</b> → seuls <b>13</b> sont vus par les 2 bogies au même passage, dont <b>10</b> sur les 2 zones de choc habituel.</li>
+    <li>Le coordinateur retrouve <b>exactement les 2 zones priorité 1 de la statistique</b> (PK 5 360–5 440 et 5 560–5 620), <b>dès leur 2ᵉ passage</b> (23h05 pour la première, 25 min après le début de la nuit).</li>
+    <li>Le bogie de tête alerte le premier dans <b>11 cas sur 13</b>.</li>
+    <li>Les chocs ponctuels isolés de la statistique sont <b>déclassés</b> : PK 3 980 (un seul capteur, une fois), PK 60 (toujours le même capteur B2-TM1 → matériel roulant), PK 1 800 (vu 5 fois, mais seulement par le bogie B2 → à confirmer).</li>
+  </ul>
+  <div class="box key"><p><b>Test de panne :</b> on fait « dériver » le capteur B2-TM2 (+60 % sur tout) à partir du 10ᵉ passage. <b>Sans</b> le contrôle de cohérence : <b>3 fausses zones de priorité 1</b> (on enverrait la maintenance voie pour rien). <b>Avec</b> : le capteur est mis en quarantaine dès le passage suivant (écart +2,3 σ), et il y a <b>0 fausse zone</b>.</p></div>
+  <h3>Dans la carte</h3>
+  <ul>
+    <li>Couche <b>⑦ Agents : diagnostic des zones</b> : cliquer sur un cercle → verdict, priorité, destinataire (voie ou matériel roulant) et <b>journal du coordinateur</b> pour cette zone.</li>
+    <li>Couche <b>⑧ Agents : alertes par passage</b> : chaque évènement, avec les capteurs qui ont alerté.</li>
+    <li>Bouton <b>« ▶ Rejouer la nuit (agents) »</b> : le train (point jaune) parcourt la ligne, les alertes apparaissent au fil du temps, et le journal du coordinateur défile (vitesse ×30 à ×300, curseur pour aller à une heure précise).</li>
+  </ul>
+  <div class="box warn"><p><b>À dire honnêtement :</b> les règles sont écrites à la main. C'est un système expert multi-agent, pas un réseau qui apprend. Le test ne porte que sur une nuit et 3 capteurs, et la panne est simulée. Les fenêtres de 20 m (~0,5 s) permettent de vérifier l'<b>ordre</b> des bogies, mais pas les 11 m au dixième de seconde (cela, on le prouve par la corrélation des signaux, section 2). Tout tourne en local : aucune donnée ne sort.</p></div>
+</section>
+
 <!-- 8 ─────────────────────────────────────────── -->
 <section id="deliv">
   <h2>8. Livrables et fichiers produits</h2>
@@ -345,7 +382,8 @@
   <h3>Tous les fichiers produits</h3>
   <table>
     <tr><th>Fichier (dans <code>outputs/</code>)</th><th>Contenu</th></tr>
-    <tr><td><code>carte_vibrations_metro_pau.html</code></td><td>Carte interactive : 6 couches commutables (Vrms, anomalie IA z, criticité, Drel, stat vs IA, zones de choc), arrêts, repères PK, infobulles</td></tr>
+    <tr><td><code>carte_vibrations_metro_pau.html</code></td><td>Carte interactive : 8 couches commutables (Vrms, anomalie IA z, criticité, Drel, stat vs IA, zones de choc, diagnostic des agents, alertes des agents), arrêts, repères PK, infobulles, rejeu animé de la nuit</td></tr>
+    <tr><td><code>agents_zones.csv</code>, <code>agents_journal.csv</code></td><td>Verdict du système multi-agent par zone (priorité, destinataire, passage de décision) et journal horodaté du coordinateur</td></tr>
     <tr><td><code>troncons_20m.csv</code></td><td>Une ligne par tronçon de 20 m × sens : tous les indicateurs statistiques, score IA, catégories</td></tr>
     <tr><td><code>zones_de_choc.csv</code></td><td>Zones de choc : habituel / ponctuel, récurrence, confirmations, a_peak, vitesse</td></tr>
     <tr><td><code>fenetres_20m.csv.gz</code></td><td>Une ligne par fenêtre (capteur × passage × tronçon) avec indicateurs et résidus du modèle</td></tr>
@@ -355,7 +393,7 @@
     <tr><td><code>rapport_qualite_capteurs.csv</code></td><td>Bilan qualité par capteur (corrections d'horloge, rejets GPS, trous…)</td></tr>
     <tr><td><code>ligne_reference.csv</code>, <code>arrets_detectes.csv</code></td><td>Ligne de référence (PK ↔ lat/lon, courbure) et arrêts détectés</td></tr>
     <tr><td><code>synthese_chiffree.md</code>, <code>parametres.json</code></td><td>Chiffres clés générés automatiquement ; tous les réglages et seuils utilisés</td></tr>
-    <tr><td><code>figures/01 … 11</code></td><td>Toutes les figures du notebook (PNG)</td></tr>
+    <tr><td><code>figures/01 … 12</code></td><td>Toutes les figures du notebook (PNG)</td></tr>
   </table>
 
   <h3>Recommandations de maintenance (tirées de la note)</h3>
@@ -424,6 +462,8 @@ python -m jupyter notebook DataChallenge_Alstom_Vibrations.ipynb   # puis Run Al
     <p>Il explique la moitié de la variation avec seulement les conditions de circulation ; l'autre moitié est, volontairement, propre à la voie (défauts, joints). Il bat le modèle « vitesse seule » sur les 6 portions cachées (R² 0,50 contre 0,02). Son R² est le plus faible justement sur la portion qui contient les chocs — c'est le but.</p></details>
   <details><summary>Comment avez-vous évité une séparation aléatoire ?</summary>
     <p>On cache au modèle des portions entières de ligne (6 × 1,2 km, chacune à son tour) et des passages ultérieurs ; avec le dataset 2, on entraîne sur un jour et on teste sur l'autre. Le modèle est choisi sur une validation spatiale, jamais sur le test.</p></details>
+  <details><summary>Votre « multi-agent », c'est vraiment de l'IA ?</summary>
+    <p>Chaque agent capteur porte un modèle appris (le jumeau numérique). Le coordinateur, lui, applique des règles écrites à la main, fondées sur la physique de la voiture (11 m entre bogies) : c'est un système expert, et on le dit. Sa valeur se mesure : il retrouve les 2 zones priorité 1 dès leur 2ᵉ passage, déclasse les chocs isolés, et évite 3 fausses alertes voie quand un capteur dérive.</p></details>
   <details><summary>Pourquoi un filtre à 2 Hz ?</summary>
     <p>Les spectres montrent la traction, le freinage et le balancement de caisse sous ~1 Hz, et les vibrations de bogie et de moteur au-dessus de ~5 Hz. 2 Hz les sépare. On a aussi testé 1, 3 et 5 Hz : mêmes conclusions.</p></details>
   <details><summary>Comment avez-vous choisi les seuils de choc ?</summary>

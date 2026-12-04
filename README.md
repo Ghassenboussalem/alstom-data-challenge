@@ -9,7 +9,8 @@ Pipeline complet et reproductible :
 3. étude statistique (Vrms, a_peak, chocs, Drel, régimes de fonctionnement) ;
 4. jumeau numérique (Vrms nominal attendu, écart = anomalie) ;
 5. comparaison des deux approches ;
-6. carte interactive.
+6. système multi-agent embarqué (un agent par capteur et un coordinateur), avec test de panne de capteur ;
+7. carte interactive, avec rejeu animé de la nuit par les agents.
 
 ## Contenu
 
@@ -26,6 +27,7 @@ Pipeline complet et reproductible :
 | `outputs/jumeau_numerique.joblib` | Modèle entraîné, liste des variables, paramètres des résidus |
 | `outputs/metriques_modeles.csv` | Métriques de validation et de test final |
 | `outputs/rapport_qualite_capteurs.csv` | Bilan qualité par boîtier |
+| `outputs/agents_zones.csv`, `outputs/agents_journal.csv` | Système multi-agent : verdict par zone (priorité, destinataire, passage de décision) et journal du coordinateur |
 | `outputs/figures/` | Figures du notebook (PNG) |
 
 Les données brutes ne sont pas incluses (confidentielles).
@@ -68,6 +70,11 @@ jupyter notebook DataChallenge_Alstom_Vibrations.ipynb   # puis "Run All"
   * effet de la vitesse mesuré à lieu égal, sans modèle ;
   * diagramme de Campbell (`outputs/figures/11_campbell.png`) ;
   * comparaison des zones de choc d'une journée à l'autre.
+* **Multi-agent** :
+  * un agent par capteur lève des alertes (choc, ou z ≥ 2,5 σ) ;
+  * un coordinateur les recoupe chronologiquement : 2 bogies au même PK → voie ; même capteur seul → matériel roulant ; capteur incohérent avec les autres → quarantaine ;
+  * les règles sont explicites (système expert) ; tout tourne en local ;
+  * voir `alstom_vib.sensor_agents` et `coordinator_agent`.
 * **Coordonnées** : la ligne ne correspond à aucune voie ferrée d'OpenStreetMap (coordonnées vraisemblablement déplacées par confidentialité). Les zones de choc ne peuvent donc pas être vérifiées sur carte.
 
 Les paramètres sont regroupés dans `alstom_vib.CFG`, et la portion de test dans `TEST_PK` (début du notebook).

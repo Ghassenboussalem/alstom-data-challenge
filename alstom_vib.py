@@ -1218,7 +1218,8 @@ def _props(r) -> dict:
 
 
 def build_map(st: pd.DataFrame, line: pd.DataFrame, zones: pd.DataFrame, stops: pd.DataFrame,
-              thr: dict, out_html: str, title: str = "Métro de Pau – sollicitations vibratoires des moteurs"):
+              thr: dict, out_html: str, title: str = "Métro de Pau – sollicitations vibratoires des moteurs",
+              agents: dict | None = None, frames: pd.DataFrame | None = None):
     """Carte interactive : 5 couches de troncons (Vrms, anomalie IA, criticite, Drel,
     comparaison), zones de choc, arrets detectes, reperes PK. Infobulle detaillee au survol."""
     import folium
@@ -1316,6 +1317,11 @@ def build_map(st: pd.DataFrame, line: pd.DataFrame, zones: pd.DataFrame, stops: 
                       ).add_to(fpk)
     fpk.add_to(m)
 
+    agent_legend = ""
+    if agents is not None:
+        agent_legend = ("<div style='margin-top:4px'><b>⑦ Verdicts des agents</b>"
+                        + _add_agent_layers(m, agents, frames) + "</div>")
+
     def _gradient(cm, lo, hi, fmt, title):
         stops = ", ".join(cm(lo + (hi - lo) * k / 10) for k in range(11))
         return (f"<div style='margin-top:4px'><b>{title}</b><div style='height:9px;width:240px;"
@@ -1346,6 +1352,7 @@ def build_map(st: pd.DataFrame, line: pd.DataFrame, zones: pd.DataFrame, stops: 
       {scales}
       <div style="margin-top:4px"><b>③ Criticité</b>{_legend_rows(_CAT_COLORS['criticite'])}</div>
       <div style="margin-top:4px"><b>⑤ Statistique / IA</b>{_legend_rows(_CAT_COLORS['comparaison'])}</div>
+      {agent_legend}
     </div>"""
     head = f"""
     <div style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9999;
@@ -1563,3 +1570,384 @@ def zones_by_session(W: pd.DataFrame, session: pd.Series) -> pd.DataFrame:
             rows.append(dict(session=str(s), pk_min=r.pk_min, pk_max=r.pk_max, type=r.type,
                              passages=f"{r.n_trips_shock}/{r.n_trips}", apeak_max=r.apeak_max))
     return pd.DataFrame(rows)
+
+
+# ----------------------------------------------------------------------------------------
+# 12. Systeme multi-agent embarque : un agent par capteur + un agent coordinateur
+# ----------------------------------------------------------------------------------------
+# Chaque boitier embarque un « agent capteur » : il compare chaque fenetre de 20 m a son
+# jumeau numerique (z) et a ses seuils de choc, et emet une alerte locale. L'agent
+# coordinateur ne recoit que ces alertes (et la trace des passages) et raisonne sur leur
+# coherence : la geometrie de la voiture est connue (11 m entre bogies, 0,5 m entre les
+# deux moteurs du bogie B2). Un defaut de voie est vu par les DEUX bogies, au meme PK, avec
+# un decalage temporel de 11 m / vitesse ; un probleme de capteur ou de moteur ne l'est pas.
+BOGIE_SPACING_M = 11.0
+
+AGENT_VERDICTS = {   # verdict -> (priorite, couleur, destinataire)
+    "Défaut de voie habituel": (1, "#b71c1c", "Maintenance voie"),
+    "Défaut de voie ponctuel": (2, "#ef6c00", "Maintenance voie"),
+    "Récurrent, vu par un seul bogie": (2, "#f9a825", "Maintenance voie (à confirmer)"),
+    "Récurrent, un seul capteur": (3, "#6a1b9a", "Matériel roulant (capteur / moteur)"),
+    "Alertes répétées, jamais simultanées": (3, "#8d6e63", "Surveillance renforcée"),
+    "Isolé, non confirmé": (4, "#78909c", "Surveillance"),
+}
+EVENT_CLASSES = {   # classe d'un evenement (un passage) -> couleur
+    "2 bogies (voie)": "#b71c1c",
+    "2 moteurs du même bogie": "#ef6c00",
+    "Capteur isolé": "#78909c",
+    "Non vérifiable": "#bdbdbd",
+}
+
+
+def sensor_agents(W: pd.DataFrame, thr: dict, z_thr: float = 2.5) -> pd.DataFrame:
+    """Agents capteurs : une alerte par fenetre de 20 m si choc (a_peak et facteur de crete
+    au-dessus des seuils) ou si le Vrms depasse nettement le nominal du jumeau (z >= z_thr)."""
+    d = W.copy()
+    d["sensor"] = d["bogie"].astype(str) + "-" + d["motor"].astype(str)
+    shock = (d["apeak"] >= thr["apeak_thr"]) & (d["crest"] >= thr["crest_thr"])
+    anom = d["z"].fillna(-np.inf) >= z_thr
+    a = d[shock | anom].copy()
+    a["kind"] = np.where(shock[a.index], "choc", "anomalie")
+    a["severity"] = np.where(a["kind"] == "choc", a["apeak"] / thr["apeak_thr"], a["z"] / z_thr)
+    cols = ["trip", "sensor", "bogie", "motor", "seg", "t_start", "direction", "speed_kmh", "lat", "lon",
+            "s_min", "apeak", "crest", "z", "kind", "severity"]
+    return a[cols].sort_values("t_start").reset_index(drop=True)
+
+
+def _hhmm(t):
+    return (pd.to_datetime(t, unit="s", utc=True).tz_convert("Europe/Paris")).strftime("%H:%M:%S")
+
+
+def _event_class(alerting: set, present: set) -> str:
+    bogies = {s.split("-")[0] for s in alerting}
+    if len(bogies) >= 2:
+        return "2 bogies (voie)"
+    if len(alerting) >= 2:
+        return "2 moteurs du même bogie"
+    return "Capteur isolé" if len(present) >= 2 else "Non vérifiable"
+
+
+def _zone_verdict(z: dict, n_pass: int, recur: float) -> str:
+    evs = z["events"]
+    n_conf = sum(e["classe"] == "2 bogies (voie)" for e in evs)
+    rec = len(evs) / max(n_pass, 1)
+    sensors = set().union(*[set(e["alerting"]) for e in evs])
+    if n_conf >= 2 and rec >= recur:
+        return "Défaut de voie habituel"
+    if n_conf >= 1:
+        return "Défaut de voie ponctuel"
+    if len(evs) >= 2 and len(sensors) == 1:
+        return "Récurrent, un seul capteur"
+    if len(evs) >= 2 and any(e["classe"] == "2 moteurs du même bogie" for e in evs):
+        return "Récurrent, vu par un seul bogie"
+    if len(evs) >= 2:
+        return "Alertes répétées, jamais simultanées"
+    return "Isolé, non confirmé"
+
+
+def coordinator_agent(W: pd.DataFrame, alerts: pd.DataFrame, recur: float = 0.5, seg_tol: int = 1,
+                      spacing_m: float = BOGIE_SPACING_M, drift_sigma: float = 1.0, min_win: int = 30) -> dict:
+    """Agent coordinateur, rejoue la nuit dans l'ordre chronologique (il ne voit jamais le futur).
+
+    1. Par passage : regroupe les alertes voisines (+/- seg_tol troncons) en evenements et
+       verifie quels capteurs etaient presents ; pour les evenements « 2 bogies », controle que
+       le bogie de tete (selon le sens de marche) alerte le premier, a moins de 2 s d'intervalle
+       (11 m a 30 km/h = 1,3 s). La resolution temporelle des fenetres de 20 m (~0,5 s) ne permet
+       pas de verifier les 11 m au dixieme de seconde : c'est fait par correlation des signaux.
+    0. Coherence entre capteurs (avant tout) : les 3 capteurs voient la meme voie au meme moment,
+       leur ecart median au jumeau sur un passage doit etre proche. Un capteur qui s'ecarte des
+       autres de plus de `drift_sigma` est mis en quarantaine pour ce passage : ses alertes ne
+       comptent plus (ni pour confirmer, ni pour accuser la voie).
+    2. Memoire : rattache chaque evenement a une zone (tous sens confondus), compte les
+       passages du train sur la zone (avec ou sans alerte) et met a jour le verdict.
+    3. Sante des capteurs : taux d'alertes isolees par capteur.
+    Retourne events, zones, log (journal horodate) et health."""
+    d = W.copy()
+    d["sensor"] = d["bogie"].astype(str) + "-" + d["motor"].astype(str)
+    trips = d.groupby("trip")["t_start"].min().sort_values().index.tolist()
+    cover = {t: set(d.loc[d["trip"] == t, "seg"].astype(int)) for t in trips}
+    zones, events, log, quarantine = [], [], [], []
+    suspect_prev = set()
+    for k, trip in enumerate(trips):
+        dt_ = d[d["trip"] == trip]
+        zm = dt_.groupby("sensor")["z"].agg(["median", "size"])
+        zm = zm[zm["size"] >= min_win]
+        suspect = set()
+        if len(zm) >= 3:
+            dev = zm["median"] - zm["median"].median()
+            suspect = set(dev[dev.abs() >= drift_sigma].index)
+            for sname in suspect:
+                quarantine.append(dict(trip=int(trip), sensor=sname, ecart=float(dev[sname])))
+        t_beg = float(dt_["t_start"].min())
+        for sname in sorted(suspect - suspect_prev):
+            log.append(dict(t=t_beg, trip=int(trip), zone=-1, level=3,
+                            msg=f"Capteur {sname} : écart au jumeau {dev[sname]:+.1f} σ par rapport aux autres "
+                                f"capteurs sur ce passage → quarantaine, ses alertes ne comptent plus"))
+        for sname in sorted(suspect_prev - suspect):
+            log.append(dict(t=t_beg, trip=int(trip), zone=-1, level=5,
+                            msg=f"Capteur {sname} : de nouveau cohérent avec les autres → fin de quarantaine"))
+        suspect_prev = suspect
+        dt_ = dt_[~dt_["sensor"].isin(suspect)]
+        at = alerts[(alerts["trip"] == trip) & ~alerts["sensor"].isin(suspect)].sort_values("seg")
+        if len(at):
+            segs = sorted(at["seg"].astype(int).unique())
+            groups, cur = [], [segs[0]]
+            for s in segs[1:]:
+                if s - cur[-1] <= seg_tol:
+                    cur.append(s)
+                else:
+                    groups.append(cur)
+                    cur = [s]
+            groups.append(cur)
+        else:
+            groups = []
+        for g in groups:
+            s0, s1 = min(g), max(g)
+            ga = at[at["seg"].between(s0, s1)]
+            near = dt_[dt_["seg"].between(s0 - seg_tol, s1 + seg_tol)]
+            alerting, present = set(ga["sensor"]), set(near["sensor"])
+            cls = _event_class(alerting, present)
+            v = float(ga["speed_kmh"].median())
+            direction = int(ga["direction"].iloc[0])
+            lag_txt, lag_ok = "", None
+            if cls == "2 bogies (voie)":
+                b1 = near[near["bogie"] == "B1"].groupby("seg")["t_start"].min()
+                b2 = near[near["bogie"] == "B2"].groupby("seg")["t_start"].min()
+                lag = (b2 - b1).dropna()
+                if len(lag):
+                    meas = float(lag.median())
+                    exp = direction * spacing_m / max(v / 3.6, 1.0)
+                    lag_ok = bool(np.sign(meas) == np.sign(exp) and abs(meas) <= 2.0)
+                    first, other = ("B1", "B2") if meas > 0 else ("B2", "B1")
+                    lag_txt = (f"{first} puis {other} {abs(meas):.1f} s après "
+                               + (f"(bogie de tête d'abord, {spacing_m:.0f} m plus loin) → même point de la voie"
+                                  if lag_ok else "→ ordre incohérent avec le sens de marche"))
+            top = ga.sort_values("severity", ascending=False).iloc[0]
+            ev = dict(trip=int(trip), pass_idx=k + 1, t=float(ga["t_start"].min()), seg0=s0, seg1=s1,
+                      pk=float((s0 + s1 + 1) / 2 * CFG["seg_len_m"]), direction=direction, speed=v,
+                      alerting=sorted(alerting), present=sorted(present), classe=cls,
+                      kinds=sorted(set(ga["kind"])), apeak_max=float(ga["apeak"].max()),
+                      z_max=float(ga["z"].max()) if ga["z"].notna().any() else np.nan,
+                      lat=float(top["lat"]), lon=float(top["lon"]), lag_ok=lag_ok, lag_txt=lag_txt)
+            # rattachement a une zone memorisee
+            zid = next((i for i, z in enumerate(zones)
+                        if s0 <= z["seg1"] + seg_tol and s1 >= z["seg0"] - seg_tol), None)
+            if zid is None:
+                zones.append(dict(seg0=s0, seg1=s1, events=[], verdict=None, history=[]))
+                zid = len(zones) - 1
+            z = zones[zid]
+            z["seg0"], z["seg1"] = min(z["seg0"], s0), max(z["seg1"], s1)
+            z["events"].append(ev)
+            ev["zone"] = zid
+            events.append(ev)
+        # mise a jour des verdicts apres le passage (passages comptes depuis le debut de la nuit)
+        t_end = float(dt_["t_start"].max())
+        for zid, z in enumerate(zones):
+            zr = set(range(z["seg0"], z["seg1"] + 1))
+            n_pass = sum(bool(cover[t] & zr) for t in trips[:k + 1])
+            new = _zone_verdict(z, n_pass, recur)
+            if new != z["verdict"]:
+                z["history"].append(dict(pass_idx=k + 1, trip=int(trip), t=t_end, verdict=new,
+                                         n_pass=n_pass, n_ev=len(z["events"])))
+                if z["verdict"] is not None or AGENT_VERDICTS[new][0] <= 2:
+                    log.append(dict(t=t_end, trip=int(trip), zone=zid, level=AGENT_VERDICTS[new][0],
+                                    msg=f"Zone PK {z['seg0'] * 20:.0f}–{(z['seg1'] + 1) * 20:.0f} : "
+                                        f"{new} ({len(z['events'])} alerte(s) sur {n_pass} passage(s))"))
+                z["verdict"] = new
+            z["n_pass"] = n_pass
+    for ev in events:   # message d'evenement pour le journal
+        who = " + ".join(ev["alerting"])
+        log.append(dict(t=ev["t"], trip=ev["trip"], zone=ev["zone"], level=9,
+                        msg=f"PK {ev['pk']:.0f}, {ev['speed']:.0f} km/h : {who} ({'/'.join(ev['kinds'])}) "
+                            f"→ {ev['classe']}" + (f" ; {ev['lag_txt']}" if ev["lag_txt"] else "")))
+    E = pd.DataFrame(events)
+    Z = pd.DataFrame([dict(zone=i, pk_min=z["seg0"] * CFG["seg_len_m"], pk_max=(z["seg1"] + 1) * CFG["seg_len_m"],
+                           verdict=z["verdict"], priorite=AGENT_VERDICTS[z["verdict"]][0],
+                           destinataire=AGENT_VERDICTS[z["verdict"]][2],
+                           n_passages=z["n_pass"], n_alertes=len(z["events"]),
+                           n_2bogies=sum(e["classe"] == "2 bogies (voie)" for e in z["events"]),
+                           chrono_ok=sum(bool(e["lag_ok"]) for e in z["events"]),
+                           capteurs=" ".join(sorted(set().union(*[set(e["alerting"]) for e in z["events"]]))),
+                           types="/".join(sorted(set().union(*[set(e["kinds"]) for e in z["events"]]))),
+                           vitesse=float(np.median([e["speed"] for e in z["events"]])),
+                           decide_au_passage=next((h["n_pass"] for h in z["history"]
+                                                   if h["verdict"] == z["verdict"]), np.nan),
+                           decide_a=_hhmm(next(h["t"] for h in z["history"] if h["verdict"] == z["verdict"])),
+                           lat=float(np.mean([e["lat"] for e in z["events"]])),
+                           lon=float(np.mean([e["lon"] for e in z["events"]])))
+                      for i, z in enumerate(zones)]).sort_values(["priorite", "pk_min"]).reset_index(drop=True)
+    L = pd.DataFrame(log).sort_values(["t", "level"], ascending=[True, False]).reset_index(drop=True)
+    L["heure"] = L["t"].map(_hhmm)
+    # sante des capteurs : alertes non confirmees alors que les autres capteurs etaient presents
+    n_win = d.groupby("sensor").size()
+    iso = pd.Series(0, index=n_win.index, dtype=float)
+    for ev in events:
+        if ev["classe"] == "Capteur isolé":
+            iso[ev["alerting"][0]] += 1
+    H = pd.DataFrame({"fenetres": n_win, "alertes_isolees": iso.astype(int)})
+    H["taux_pour_1000"] = 1000 * H["alertes_isolees"] / H["fenetres"]
+    H["z_median"] = d.groupby("sensor")["z"].median()
+    others = lambda s: H["taux_pour_1000"].drop(s).mean()
+    H["rapport_aux_autres"] = [H.loc[s, "taux_pour_1000"] / max(others(s), 1e-9) for s in H.index]
+    Q = pd.DataFrame(quarantine, columns=["trip", "sensor", "ecart"])
+    H["passages_en_quarantaine"] = Q.groupby("sensor").size().reindex(H.index).fillna(0).astype(int)
+    H["quarantaine_depuis"] = Q.groupby("sensor")["trip"].min().reindex(H.index)
+    H["etat"] = np.where((H["passages_en_quarantaine"] >= 2) | (H["rapport_aux_autres"] >= 2.5),
+                         "Suspect : vérifier le capteur", "OK")
+    return {"events": E, "zones": Z, "log": L, "health": H, "quarantine": Q}
+
+
+def evaluate_agents(Z: pd.DataFrame, stat_zones: pd.DataFrame) -> pd.DataFrame:
+    """Confronte les zones des agents aux zones de choc de l'etude statistique (chevauchement de PK)."""
+    rows = []
+    for r in stat_zones.itertuples():
+        hit = Z[(Z["pk_min"] <= r.pk_max + 20) & (Z["pk_max"] >= r.pk_min - 20)]
+        best = hit.sort_values("priorite").iloc[0] if len(hit) else None
+        rows.append(dict(zone_stat=f"PK {r.pk_min:.0f}–{r.pk_max:.0f}", type_stat=r.type,
+                         verdict_agents=best["verdict"] if best is not None else "non détectée",
+                         priorite_agents=best["priorite"] if best is not None else np.nan,
+                         alertes=f"{best['n_alertes']} / {best['n_passages']} passages" if best is not None else "",
+                         confirme_2_bogies=int(best["n_2bogies"]) if best is not None else 0,
+                         decide_au_passage=best["decide_au_passage"] if best is not None else np.nan))
+    return pd.DataFrame(rows)
+
+
+def inject_sensor_fault(W: pd.DataFrame, thr: dict, sensor: str, gain: float, from_trip: int,
+                        z_per_log: float) -> pd.DataFrame:
+    """Test : simule la derive d'un capteur (gain x `gain` a partir d'un passage donne) en
+    modifiant Vrms, a_peak et z. Sert a verifier que le coordinateur accuse le capteur et
+    n'envoie pas la maintenance voie."""
+    F = W.copy()
+    m = ((F["bogie"].astype(str) + "-" + F["motor"].astype(str)) == sensor) & (F["trip"] >= from_trip)
+    F.loc[m, ["vrms", "apeak"]] *= gain
+    F.loc[m, "z"] += np.log(gain) * z_per_log
+    F["shock"] = (F["apeak"] >= thr["apeak_thr"]) & (F["crest"] >= thr["crest_thr"])
+    return F
+
+
+def replay_frames(W: pd.DataFrame, every_s: float = 4.0) -> pd.DataFrame:
+    """Positions du train pour l'animation : capteur de reference B1, une position toutes les
+    `every_s` secondes."""
+    b = W[W["bogie"] == "B1"].sort_values("t_start")
+    b = b[b["lat"].notna()]
+    keep = (b["t_start"] // every_s).duplicated() == False  # noqa: E712
+    return b.loc[keep, ["t_start", "lat", "lon", "speed_kmh", "trip", "direction", "s_min"]].reset_index(drop=True)
+
+
+def _add_agent_layers(m, agents: dict, frames: pd.DataFrame):
+    """Ajoute a la carte : couche des zones diagnostiquees par les agents (avec journal),
+    couche des evenements par passage, et panneau de rejeu anime de la nuit."""
+    import json
+    import folium
+
+    E, Z, L = agents["events"], agents["zones"], agents["log"]
+    fz = folium.FeatureGroup(name="⑦ Agents : diagnostic des zones", show=False)
+    for r in Z.itertuples():
+        col = AGENT_VERDICTS[r.verdict][1]
+        lines = L[(L["zone"] == r.zone)].sort_values("t")
+        jl = "".join(f"<div style='margin-left:6px'>{h} · passage {t} · {msg}</div>"
+                     for h, t, msg in zip(lines["heure"], lines["trip"], lines["msg"]))
+        html = (f"<div style='max-width:460px;font-size:12px'><b style='color:{col}'>{r.verdict}</b> "
+                f"(priorité {r.priorite} → {r.destinataire})<br>PK {r.pk_min:.0f} – {r.pk_max:.0f} m · "
+                f"{r.n_alertes} alerte(s) sur {r.n_passages} passage(s) · vues par les 2 bogies : {r.n_2bogies} "
+                f"(bogie de tête en premier : {r.chrono_ok})<br>Capteurs : {r.capteurs} · types : {r.types} · "
+                f"≈ {r.vitesse:.0f} km/h<br>Verdict atteint au passage n° {r.decide_au_passage:.0f} de la zone "
+                f"({r.decide_a})<hr style='margin:3px 0'><b>Journal du coordinateur</b>"
+                f"<div style='max-height:180px;overflow-y:auto'>{jl}</div></div>")
+        folium.CircleMarker([r.lat, r.lon], radius=14 - 2 * r.priorite, color=col, weight=3, fill=True,
+                            fill_color=col, fill_opacity=0.45,
+                            tooltip=f"{r.verdict} – PK {r.pk_min:.0f}–{r.pk_max:.0f}",
+                            popup=folium.Popup(html, max_width=480)).add_to(fz)
+    fz.add_to(m)
+
+    fe = folium.FeatureGroup(name="⑧ Agents : alertes par passage", show=False)
+    for e in E.itertuples():
+        col = EVENT_CLASSES[e.classe]
+        folium.CircleMarker([e.lat, e.lon], radius=4, color=col, weight=1, fill=True, fill_color=col,
+                            fill_opacity=0.8,
+                            tooltip=(f"{_hhmm(e.t)} · passage {e.trip} · PK {e.pk:.0f} · {e.speed:.0f} km/h<br>"
+                                     f"{' + '.join(e.alerting)} ({'/'.join(e.kinds)}) → <b>{e.classe}</b>"
+                                     + (f"<br>{e.lag_txt}" if e.lag_txt else ""))).add_to(fe)
+    fe.add_to(m)
+
+    fr = [[round(float(r.t_start), 1), round(float(r.lat), 6), round(float(r.lon), 6), round(float(r.speed_kmh)),
+           int(r.trip), int(r.direction)] for r in frames.itertuples()]
+    ev = [[round(e.t, 1), round(e.lat, 6), round(e.lon, 6), EVENT_CLASSES[e.classe], e.classe] for e in E.itertuples()]
+    lg = [[round(float(r.t), 1), int(r.level), r.heure, r.msg] for r in L.itertuples()]
+    vc = {k: v[1] for k, v in AGENT_VERDICTS.items()}
+    mp = m.get_name()
+    html = """
+    <div id="agReplay" style="position:fixed;bottom:28px;right:12px;z-index:9999;width:380px;
+         background:rgba(255,255,255,.95);border:1px solid #bbb;border-radius:6px;padding:8px 10px;
+         font-size:12px;display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <b>Rejeu de la nuit : agents embarqués</b>
+        <span id="agClose" style="cursor:pointer;font-size:15px">✕</span></div>
+      <div style="margin:5px 0;display:flex;gap:6px;align-items:center">
+        <button id="agPlay" style="width:34px">▶</button>
+        <select id="agSpeed"><option value="30">×30</option><option value="60" selected>×60</option>
+          <option value="120">×120</option><option value="300">×300</option></select>
+        <span id="agClock" style="font-weight:600"></span></div>
+      <input id="agSlider" type="range" min="0" max="1000" value="0" style="width:100%">
+      <div id="agInfo" style="color:#555;margin:2px 0"></div>
+      <div style="font-size:11px">Évènements :
+        <span style="color:#b71c1c">●</span> 2 bogies (voie) <span style="color:#ef6c00">●</span> même bogie
+        <span style="color:#78909c">●</span> capteur isolé</div>
+      <div id="agLog" style="margin-top:4px;height:190px;overflow-y:auto;border-top:1px solid #ddd;
+           font-family:Consolas,monospace;font-size:11px"></div>
+    </div>
+    <div id="agOpen" style="position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:9998;background:#1a237e;color:#fff;
+         padding:6px 10px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600">▶ Rejouer la nuit (agents)</div>"""
+    js = """
+    document.addEventListener('DOMContentLoaded', function(){
+      var FR = __FR__, EV = __EV__, LG = __LG__, map = __MAP__;
+      var t0 = FR[0][0], t1 = FR[FR.length-1][0], t = t0, playing = false, last = null;
+      var lay = L.layerGroup().addTo(map);
+      var train = L.circleMarker([FR[0][1], FR[0][2]], {radius:8, color:'#000', weight:2,
+                  fillColor:'#ffeb3b', fillOpacity:1}).addTo(lay);
+      var evLay = L.layerGroup().addTo(lay);
+      var $ = function(id){return document.getElementById(id);};
+      function fmt(s){var d = new Date(s*1000);
+        return d.toLocaleTimeString('fr-FR', {timeZone:'Europe/Paris'});}
+      function idx(arr, tt){var lo=0, hi=arr.length-1; if (tt < arr[0][0]) return -1;
+        while(lo<hi){var mid=(lo+hi+1)>>1; if(arr[mid][0]<=tt) lo=mid; else hi=mid-1;} return lo;}
+      function draw(){
+        var i = Math.max(0, idx(FR, t)), f = FR[i];
+        train.setLatLng([f[1], f[2]]);
+        $('agClock').textContent = fmt(t);
+        $('agInfo').textContent = 'Passage ' + f[4] + ' · ' + (f[5] > 0 ? 'vers l\\'est' : 'vers l\\'ouest')
+                                  + ' · ' + f[3] + ' km/h';
+        $('agSlider').value = Math.round(1000*(t-t0)/(t1-t0));
+        evLay.clearLayers();
+        var ne = idx(EV, t);
+        for (var k=0; k<=ne; k++){ var e = EV[k], age = t - e[0];
+          L.circleMarker([e[1], e[2]], {radius: age < 20 ? 11 : 5, color:e[3], weight: age < 20 ? 3 : 1,
+             fillColor:e[3], fillOpacity: age < 20 ? 0.5 : 0.85}).bindTooltip(e[4]).addTo(evLay); }
+        var nl = idx(LG, t);
+        if (nl !== last){ var h = '';
+          for (var k=nl; k>=Math.max(0, nl-60); k--){ var g = LG[k];
+            var st = g[1] <= 2 ? 'color:#b71c1c;font-weight:700' : (g[1] <= 4 ? 'color:#6a1b9a;font-weight:600' : 'color:#333');
+            h += '<div style="' + st + '">' + g[2] + ' ' + g[3] + '</div>'; }
+          $('agLog').innerHTML = h; last = nl; }
+      }
+      var prev = null;
+      function step(ts){ if (!playing) return; if (prev !== null){
+          t += (ts - prev)/1000 * parseFloat($('agSpeed').value);
+          if (t >= t1){ t = t1; playing = false; $('agPlay').textContent = '▶'; } draw(); }
+        prev = ts; requestAnimationFrame(step); }
+      $('agPlay').onclick = function(){ playing = !playing; this.textContent = playing ? '⏸' : '▶';
+        if (playing){ if (t >= t1) t = t0; prev = null; requestAnimationFrame(step);} };
+      $('agSlider').oninput = function(){ t = t0 + (t1-t0)*this.value/1000; draw(); };
+      $('agOpen').onclick = function(){ $('agReplay').style.display='block'; this.style.display='none';
+        lay.addTo(map); draw(); };
+      $('agClose').onclick = function(){ $('agReplay').style.display='none'; $('agOpen').style.display='block';
+        playing = false; $('agPlay').textContent='▶'; map.removeLayer(lay); };
+      map.removeLayer(lay);
+    });"""
+    js = (js.replace("__FR__", json.dumps(fr)).replace("__EV__", json.dumps(ev, ensure_ascii=False))
+            .replace("__LG__", json.dumps(lg, ensure_ascii=False)).replace("__MAP__", mp))
+    m.get_root().html.add_child(folium.Element(html))
+    m.get_root().script.add_child(folium.Element(js))
+    legend = "".join(f"<div><span style='color:{v[1]}'>●</span> P{v[0]} {k} → {v[2]}</div>"
+                     for k, v in AGENT_VERDICTS.items())
+    return legend
