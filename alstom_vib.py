@@ -1,0 +1,1565 @@
+"""
+alstom_vib.py - Pipeline du Data Challenge IA PAU 2026, sujet ALSTOM
+=====================================================================
+
+Surveillance vibratoire des moteurs du metro de Pau a partir des DataLoggers embarques.
+
+Etapes (dans l'ordre d'appel du notebook) :
+  1. extract_archives / list_csv      : recuperation des CSV (zips imbriques acceptes)
+  2. load_logger                      : lecture, reconstruction d'une base de temps propre a 200 Hz
+  3. clean_speed                      : nettoyage de la vitesse GPS (filtre de Hampel) et acceleration
+  4. build_reference_line / project   : ligne de reference et abscisse curviligne (PK, en metres)
+  5. chainage_and_runs                : lissage du PK, sens de circulation, decoupage en passages
+  6. filter_vibrations                : filtrage passe-haut (gravite + mouvements lents) et bandes
+  7. build_windows                    : une fenetre = (capteur, passage, troncon de 20 m)
+  8. segment_statistics / shocks      : Vrms, a_peak, Drel, repetabilite, chocs, criticite
+  9. jumeau numerique                 : modele du Vrms nominal, validation spatiale, residus
+ 10. carte interactive                : Folium
+
+Toutes les accelerations sont en g (1 g = 9,80665 m/s2).
+"""
+from __future__ import annotations
+
+import glob
+import os
+import re
+import zipfile
+
+import numpy as np
+import pandas as pd
+from scipy import signal
+from scipy.spatial import cKDTree
+
+G = 9.80665          # m/s2
+FS = 200.0           # Hz, accelerometres
+R_EARTH = 6371008.8  # m
+
+CFG = dict(
+    # filtrage
+    hp_cut_hz=2.0,          # passe-haut : supprime gravite, biais d'etalonnage, mouvements lents
+    hp_order=4,
+    bands_hz=((2, 10), (10, 30), (30, 60), (60, 95)),
+    edge_s=0.5,             # on ignore 0,5 s au bord de chaque bloc continu (transitoire du filtre)
+    # temps
+    chunk_max_gap_s=1.0,    # au-dela : nouveau bloc continu
+    chunk_max_missing=5,    # blocs GPS manquants tolores dans un bloc continu
+    # geometrie
+    seg_len_m=20.0,
+    line_min_speed_kmh=20.0,   # points utilises pour construire la ligne de reference
+    line_bin_m=5.0,
+    line_max_mad_m=8.0,
+    line_smooth_m=75.0,
+    max_lateral_m=20.0,        # au-dela : hors ligne (depot, glitch GPS, transport du boitier)
+    # passages
+    moving_kmh=3.0,
+    min_speed_kmh=5.0,         # fenetres retenues pour l'analyse vibratoire
+    min_coverage=0.75,         # part du troncon parcourue dans la fenetre
+    # vitesse et controles de coherence
+    vmax_kmh=120.0,
+    stop_vib_g=0.012,          # activite vibratoire < 0,012 g (3x le bruit capteur) => train a l'arret
+    max_accel_ms2=1.5,         # acceleration longitudinale physiquement plausible pour un metro
+    max_lateral_dev_m=15.0,    # ecart lateral au biais GPS propre a chaque boitier
+    max_jump_m=10.0,           # saut de PK incompatible avec la vitesse entre deux points GPS
+    interp_max_s=3.0,          # trous GPS combles par interpolation au plus 3 s
+)
+
+FNAME_RE = re.compile(
+    r"(\d{4}-\d{2}-\d{2})\s+(\d+)\s+([A-Za-z]+\d*)-(B\d+)-(TM\d+)", re.IGNORECASE)
+
+
+# ----------------------------------------------------------------------------------------
+# 1. Fichiers
+# ----------------------------------------------------------------------------------------
+def extract_archives(src_dir: str, dst_dir: str) -> list[str]:
+    """Extrait recursivement tous les CSV contenus dans des zips (meme imbriques) de src_dir
+    vers dst_dir. Les CSV deja presents dans src_dir sont aussi copies (lien) dans dst_dir."""
+    os.makedirs(dst_dir, exist_ok=True)
+
+    def _extract(zpath: str):
+        with zipfile.ZipFile(zpath) as z:
+            for info in z.infolist():
+                name = os.path.basename(info.filename)
+                if not name or info.is_dir():
+                    continue
+                if name.lower().endswith(".csv"):
+                    out = os.path.join(dst_dir, name)
+                    if not os.path.exists(out) or os.path.getsize(out) != info.file_size:
+                        with z.open(info) as fsrc, open(out, "wb") as fdst:
+                            while True:
+                                buf = fsrc.read(1 << 22)
+                                if not buf:
+                                    break
+                                fdst.write(buf)
+                elif name.lower().endswith(".zip"):
+                    tmp = os.path.join(dst_dir, "_tmp_" + name)
+                    with z.open(info) as fsrc, open(tmp, "wb") as fdst:
+                        fdst.write(fsrc.read())
+                    _extract(tmp)
+                    os.remove(tmp)
+
+    for root, _, files in os.walk(src_dir):
+        for f in files:
+            p = os.path.join(root, f)
+            if f.lower().endswith(".zip"):
+                _extract(p)
+            elif f.lower().endswith(".csv") and os.path.abspath(root) != os.path.abspath(dst_dir):
+                out = os.path.join(dst_dir, f)
+                if not os.path.exists(out):
+                    try:
+                        os.link(p, out)
+                    except OSError:
+                        import shutil
+                        shutil.copy2(p, out)
+    return list_csv(dst_dir)
+
+
+def list_csv(data_dir: str) -> list[str]:
+    return sorted(glob.glob(os.path.join(data_dir, "*.csv")))
+
+
+def parse_name(path: str) -> dict:
+    """'Metro de Pau 2026-08-25 2 M1-B2-TM1' -> date, rame, voiture, bogie, moteur."""
+    base = os.path.splitext(os.path.basename(path))[0]
+    m = FNAME_RE.search(base)
+    if not m:
+        return dict(file=base, date_name=None, train=None, car=None, bogie=None, motor=None,
+                    position=base)
+    d, train, car, bogie, motor = m.groups()
+    car, bogie, motor = car.upper(), bogie.upper(), motor.upper()
+    return dict(file=base, date_name=d, train=int(train), car=car, bogie=bogie, motor=motor,
+                position=f"T{train}-{car}-{bogie}-{motor}")
+
+
+# ----------------------------------------------------------------------------------------
+# 2. Lecture et base de temps
+# ----------------------------------------------------------------------------------------
+ACC = ["accx1", "accy1", "accz1"]
+_WANTED = ["sync_point", "time", "latitude", "longitude", "altitude", "speed", "temperature",
+           "accx1", "accy1", "accz1", "gyrx1", "gyry1", "gyrz1",
+           "T_thermo1", "T_thermo2", "T_thermo3"]
+
+
+def _read_csv(path: str) -> pd.DataFrame:
+    head = pd.read_csv(path, sep=";", nrows=0)
+    sep = ";" if len(head.columns) > 3 else ","
+    head = pd.read_csv(path, sep=sep, nrows=0)
+    usecols = [c for c in _WANTED if c in head.columns]
+    f32 = {c: "float32" for c in usecols if c not in ("sync_point", "time", "latitude", "longitude")}
+    df = pd.read_csv(path, sep=sep, usecols=usecols, dtype=f32)
+    df = df.dropna(subset=["time"] + ACC).reset_index(drop=True)
+    return df
+
+
+def load_logger(path: str, file_id: int, cfg: dict = CFG):
+    """Lit un CSV et reconstruit une base de temps monotone a 200 Hz.
+
+    Le DataLogger ecrit des blocs de 20 echantillons (100 ms) rattaches a un point GPS
+    (colonne sync_point). L'horodatage d'un bloc est parfois duplique (le temps recule de
+    0,095 s) ou saute un point GPS (+0,105 s). On reconstruit donc, par bloc continu :
+        t = a + b * (k - k0) + i * b / 20
+    avec k le numero de bloc (sync_point), i le rang dans le bloc, (a, b) ajustes de facon
+    robuste sur les temps GPS.
+
+    Retourne (samples, blocks, rapport)."""
+    meta = parse_name(path)
+    df = _read_csv(path)
+    n = len(df)
+    if "sync_point" in df.columns:
+        sp = df["sync_point"].astype(str).to_numpy()
+        new_block = np.r_[True, sp[1:] != sp[:-1]]
+        blk_idx = np.cumsum(new_block) - 1
+        k_blk = np.array([int(s, 16) for s in sp[new_block]], dtype=np.int64)
+    else:  # repli : 20 echantillons par bloc
+        blk_idx = np.arange(n) // 20
+        new_block = np.r_[True, blk_idx[1:] != blk_idx[:-1]]
+        k_blk = np.arange(blk_idx[-1] + 1, dtype=np.int64)
+    i_in_blk = np.arange(n) - np.flatnonzero(new_block)[blk_idx]
+    t_blk_raw = df["time"].to_numpy()[new_block]
+
+    # decoupage en blocs continus
+    dk = np.diff(k_blk)
+    dtb = np.diff(t_blk_raw)
+    brk = (dk <= 0) | (dk > cfg["chunk_max_missing"]) | (np.abs(dtb) > cfg["chunk_max_gap_s"] + 0.1 * dk)
+    chunk_blk = np.r_[0, np.cumsum(brk)]
+
+    t_blk = np.empty_like(t_blk_raw)
+    b_blk = np.full(len(k_blk), 0.1)
+    max_res = []
+    for c in np.unique(chunk_blk):
+        m = chunk_blk == c
+        x = (k_blk[m] - k_blk[m][0]).astype(float)
+        y = t_blk_raw[m]
+        a0 = np.median(y - 0.1 * x)
+        res = y - (a0 + 0.1 * x)
+        inl = np.abs(res) < 0.2
+        a, b = a0, 0.1
+        if m.sum() >= 20 and np.ptp(x) >= 100 and inl.sum() >= 10:
+            b1, a1 = np.polyfit(x[inl], y[inl], 1)
+            if 0.095 < b1 < 0.105:
+                a, b = a1, b1
+        t_blk[m] = a + b * x
+        b_blk[m] = b
+        max_res.append(np.max(np.abs(y - t_blk[m])))
+
+    t = t_blk[blk_idx] + i_in_blk * (b_blk[blk_idx] / 20.0)
+    chunk = chunk_blk[blk_idx]
+
+    # bords de blocs continus (transitoires du filtre)
+    edge = np.zeros(n, dtype=bool)
+    for c in np.unique(chunk):
+        idx = np.flatnonzero(chunk == c)
+        tc = t[idx]
+        edge[idx] = (tc - tc[0] < cfg["edge_s"]) | (tc[-1] - tc < cfg["edge_s"])
+
+    samples = pd.DataFrame({
+        "file_id": np.int16(file_id),
+        "t": t,
+        "blk": blk_idx.astype(np.int32),
+        "chunk": chunk.astype(np.int32),
+        "edge": edge,
+        "accx": df["accx1"].to_numpy(np.float32),
+        "accy": df["accy1"].to_numpy(np.float32),
+        "accz": df["accz1"].to_numpy(np.float32),
+    })
+    first = np.flatnonzero(new_block)
+    blocks = pd.DataFrame({
+        "file_id": np.int16(file_id),
+        "blk": np.arange(len(k_blk), dtype=np.int32),
+        "k": k_blk,
+        "t": t_blk,
+        "t_raw": t_blk_raw,
+        "chunk": chunk_blk.astype(np.int32),
+        "lat": df["latitude"].to_numpy()[first],
+        "lon": df["longitude"].to_numpy()[first],
+        "alt": df["altitude"].to_numpy()[first] if "altitude" in df else np.nan,
+        "speed_raw": df["speed"].to_numpy()[first].astype(float),
+        "temp": df["temperature"].to_numpy()[first] if "temperature" in df else np.nan,
+    })
+    report = dict(meta, file_id=file_id, n_samples=n, n_blocks=len(k_blk),
+                  n_chunks=int(chunk_blk.max() + 1),
+                  t_start_utc=pd.to_datetime(t.min(), unit="s"),
+                  t_end_utc=pd.to_datetime(t.max(), unit="s"),
+                  duration_min=(t.max() - t.min()) / 60,
+                  recorded_min=n / FS / 60,
+                  n_time_backsteps=int((np.diff(df["time"].to_numpy()) < 0).sum()),
+                  n_missing_blocks=int(np.clip(dk - 1, 0, cfg["chunk_max_missing"])[dk <= cfg["chunk_max_missing"]].sum()),
+                  max_time_residual_s=float(np.max(max_res)))
+    if "T_thermo1" in df:
+        report["thermocouples_ok"] = bool(df[["T_thermo1", "T_thermo2", "T_thermo3"]].std().max() > 0.01)
+    return samples, blocks, report
+
+
+# ----------------------------------------------------------------------------------------
+# 3. Vitesse
+# ----------------------------------------------------------------------------------------
+def hampel(x: np.ndarray, win: int, nsig: float, floor: float):
+    s = pd.Series(x, dtype=float)
+    med = s.rolling(win, center=True, min_periods=1).median()
+    mad = (s - med).abs().rolling(win, center=True, min_periods=1).median()
+    thr = np.maximum(nsig * 1.4826 * mad, floor)
+    out = ((s - med).abs() > thr) | s.isna()
+    return np.array(s.where(~out, med), dtype=float), np.array(out, dtype=bool)
+
+
+def block_activity(samples: pd.DataFrame, blocks: pd.DataFrame) -> pd.DataFrame:
+    """Activite vibratoire par bloc GPS (RMS de la norme filtree sur 100 ms), lissee sur 1 s.
+    Sert de detecteur de mouvement independant du GPS."""
+    b = blocks.copy()
+    n2 = (samples["ax"].astype(float) ** 2 + samples["ay"].astype(float) ** 2
+          + samples["az"].astype(float) ** 2)
+    act = np.sqrt(n2.groupby(samples["blk"].to_numpy()).mean())
+    b["vib_rms"] = act.reindex(b["blk"].to_numpy()).to_numpy()
+    b["vib_rms_s"] = (b.groupby("chunk")["vib_rms"]
+                      .transform(lambda x: x.rolling(11, center=True, min_periods=1).median()))
+    return b
+
+
+def clean_speed(blocks: pd.DataFrame, cfg: dict = CFG) -> pd.DataFrame:
+    """Vitesse GPS nettoyee (km/h) et acceleration longitudinale (m/s2), par bloc continu.
+
+    1. filtre de Hampel (pics isoles) ;
+    2. si l'accelerometre indique l'arret (activite < stop_vib_g) alors que le GPS annonce un
+       mouvement, on fait confiance a l'accelerometre (vitesse = 0, GPS marque douteux) ;
+    3. acceleration par derivee de Savitzky-Golay (2,1 s) ; |a| > max_accel => GPS douteux."""
+    b = blocks.copy()
+    n = len(b)
+    v_out = np.full(n, np.nan)
+    a_out = np.full(n, np.nan)
+    stop = np.zeros(n, bool)
+    conflict = np.zeros(n, bool)
+    kin_bad = np.zeros(n, bool)
+    n_fix = 0
+    has_vib = "vib_rms_s" in b.columns
+    for _, idx in b.groupby("chunk").indices.items():
+        v = b["speed_raw"].to_numpy()[idx].astype(float)
+        v[(v < 0) | (v > cfg["vmax_kmh"])] = np.nan
+        v, out = hampel(v, 21, 3.0, 4.0)
+        n_fix += int(out.sum())
+        if has_vib:
+            act = b["vib_rms_s"].to_numpy()[idx]
+            st = np.isfinite(act) & (act < cfg["stop_vib_g"])
+            conflict[idx] = st & (v > 8.0)
+            v = np.where(st, 0.0, v)
+            stop[idx] = st
+        v = pd.Series(v).interpolate(limit_direction="both").to_numpy()
+        if len(idx) >= 21:
+            v_s = signal.savgol_filter(v, 21, 2)
+            a = signal.savgol_filter(v / 3.6, 21, 2, deriv=1, delta=0.1)
+        else:
+            v_s = v
+            a = np.gradient(v / 3.6, b["t"].to_numpy()[idx]) if len(idx) >= 3 else np.zeros(len(idx))
+        v_s = np.clip(v_s, 0, None)
+        kb = np.abs(a) > cfg["max_accel_ms2"]
+        kin_bad[idx] = kb
+        v_out[idx] = v_s
+        a_out[idx] = np.clip(a, -cfg["max_accel_ms2"], cfg["max_accel_ms2"])
+    b["speed_kmh"] = v_out
+    b["accel_ms2"] = a_out
+    b["vib_stop"] = stop
+    b["gps_conflict"] = conflict
+    b["kin_bad"] = kin_bad
+    b.attrs["n_speed_fixed"] = n_fix
+    return b
+
+
+# ----------------------------------------------------------------------------------------
+# 4. Geometrie : ligne de reference et abscisse curviligne
+# ----------------------------------------------------------------------------------------
+LAT0, LON0 = 43.29, -0.33   # origine du repere local (proche du centre de la ligne)
+
+
+def to_xy(lat, lon):
+    lat = np.asarray(lat, float)
+    lon = np.asarray(lon, float)
+    x = R_EARTH * np.cos(np.radians(LAT0)) * np.radians(lon - LON0)
+    y = R_EARTH * np.radians(lat - LAT0)
+    return x, y
+
+
+def to_latlon(x, y):
+    lat = LAT0 + np.degrees(np.asarray(y) / R_EARTH)
+    lon = LON0 + np.degrees(np.asarray(x) / (R_EARTH * np.cos(np.radians(LAT0))))
+    return lat, lon
+
+
+def build_reference_line(blocks_all: pd.DataFrame, cfg: dict = CFG) -> pd.DataFrame:
+    """Ligne de reference (polyligne echantillonnee a 1 m) construite a partir de tous les
+    points GPS en mouvement : mediane robuste par tranche de 5 m le long de l'axe principal,
+    lissage, puis abscisse curviligne s (PK, m) croissante d'ouest en est.
+
+    Les zones ou la trajectoire n'est pas univoque (boucles et faisceau du depot) sont
+    automatiquement ecartees (dispersion laterale trop forte)."""
+    m = np.array(blocks_all["speed_kmh"] > cfg["line_min_speed_kmh"], dtype=bool)
+    for c in ("gps_conflict", "kin_bad"):
+        if c in blocks_all.columns:
+            m = m & ~np.array(blocks_all[c], dtype=bool)
+    x, y = to_xy(blocks_all["lat"].to_numpy()[m], blocks_all["lon"].to_numpy()[m])
+    P = np.c_[x, y]
+    c = np.median(P, axis=0)
+    _, _, vt = np.linalg.svd(P - c, full_matrices=False)
+    ax = vt[0] if vt[0][0] > 0 else -vt[0]          # axe principal oriente vers l'est
+    perp = np.array([-ax[1], ax[0]])
+    U = (P - c) @ ax
+    V = (P - c) @ perp
+    bw = cfg["line_bin_m"]
+    bins = np.floor(U / bw).astype(int)
+    g = pd.DataFrame({"b": bins, "V": V}).groupby("b")["V"]
+    stat = pd.DataFrame({"n": g.size(), "med": g.median(),
+                         "mad": g.apply(lambda v: np.median(np.abs(v - np.median(v))))})
+    ok = stat[(stat["n"] >= 10) & (stat["mad"] <= cfg["line_max_mad_m"])].copy()
+    # mediane glissante (55 m) : elimine les tranches isolees faussees par des trainees GPS
+    # (zones lentes ou d'arret ou il reste peu de points valides)
+    ok["med"] = ok["med"].rolling(11, center=True, min_periods=3).median()
+    # plus grande portion continue (trous <= 150 m toleres)
+    bi = ok.index.to_numpy()
+    cut = np.flatnonzero(np.diff(bi) > int(150 / bw))
+    parts = np.split(np.arange(len(bi)), cut + 1)
+    best = max(parts, key=len)
+    ok = ok.iloc[best]
+    grid = np.arange(ok.index.min(), ok.index.max() + 1)
+    u = (grid + 0.5) * bw
+    v = np.interp(grid, ok.index.to_numpy(), ok["med"].to_numpy())
+    w = int(cfg["line_smooth_m"] / bw) | 1
+    if len(v) > w:
+        v = signal.savgol_filter(v, w, 2)
+    XY = c + np.outer(u, ax) + np.outer(v, perp)
+    # reechantillonnage a 1 m
+    d = np.r_[0, np.cumsum(np.hypot(*np.diff(XY, axis=0).T))]
+    s = np.arange(0, d[-1], 1.0)
+    xs = np.interp(s, d, XY[:, 0])
+    ys = np.interp(s, d, XY[:, 1])
+    tx, ty = np.gradient(xs), np.gradient(ys)
+    nrm = np.hypot(tx, ty)
+    tx, ty = tx / nrm, ty / nrm
+    heading = np.unwrap(np.arctan2(ty, tx))
+    curv = np.gradient(heading, s)                    # 1/m, signe : + = virage a gauche vers l'est
+    curv = pd.Series(curv).rolling(41, center=True, min_periods=1).mean().to_numpy()
+    lat, lon = to_latlon(xs, ys)
+    return pd.DataFrame({"s": s, "x": xs, "y": ys, "tx": tx, "ty": ty, "lat": lat, "lon": lon,
+                         "curvature": curv})
+
+
+def project(blocks: pd.DataFrame, line: pd.DataFrame, cfg: dict = CFG) -> pd.DataFrame:
+    """Projection de chaque point GPS sur la ligne : PK brut et ecart lateral (m)."""
+    b = blocks.copy()
+    x, y = to_xy(b["lat"].to_numpy(), b["lon"].to_numpy())
+    L = line[["x", "y"]].to_numpy()
+    tree = cKDTree(L)
+    d, i = tree.query(np.c_[x, y])
+    dx, dy = x - L[i, 0], y - L[i, 1]
+    tx, ty = line["tx"].to_numpy()[i], line["ty"].to_numpy()[i]
+    along = dx * tx + dy * ty
+    lateral = tx * dy - ty * dx
+    end = ((i == 0) & (along < -5)) | ((i == len(L) - 1) & (along > 5))
+    near = (np.abs(lateral) <= cfg["max_lateral_m"]) & ~end
+    # biais GPS propre au boitier (ex. ~ -8 m pour B2-TM1) : mediane en marche franche
+    run_ok = near & (b["speed_kmh"].to_numpy() > 20)
+    bias = float(np.median(lateral[run_ok])) if run_ok.sum() > 50 else 0.0
+    lat_dev = lateral - bias
+    on = (np.abs(lat_dev) <= cfg["max_lateral_dev_m"]) & ~end
+    b["s_proj"] = np.where(on, line["s"].to_numpy()[i] + np.clip(along, -0.5, 0.5), np.nan)
+    b["lateral_m"] = lateral
+    b["lateral_dev_m"] = lat_dev
+    b["on_line"] = on
+    b.attrs["gps_lateral_bias_m"] = bias
+    return b
+
+
+# ----------------------------------------------------------------------------------------
+# 5. PK lisse, sens de circulation, passages
+# ----------------------------------------------------------------------------------------
+def compute_chainage(blocks: pd.DataFrame, cfg: dict = CFG) -> pd.DataFrame:
+    """PK lisse par bloc continu, a partir des seuls points GPS juges valides
+    (sur la ligne, sans conflit avec l'accelerometre, acceleration plausible, sans saut)."""
+    b = blocks.copy()
+    n = len(b)
+    s_out = np.full(n, np.nan)
+    gps_ok = np.array(b["on_line"], dtype=bool)
+    for c in ("gps_conflict", "kin_bad"):
+        if c in b.columns:
+            gps_ok = gps_ok & ~np.array(b[c], dtype=bool)
+    jump = np.zeros(n, bool)
+    lim = int(round(cfg["interp_max_s"] / 0.1))
+    for _, idx in b.groupby("chunk").indices.items():
+        s = np.where(gps_ok[idx], b["s_proj"].to_numpy()[idx], np.nan)
+        t = b["t"].to_numpy()[idx]
+        v = b["speed_kmh"].to_numpy()[idx] / 3.6
+        if np.isfinite(s).sum() < 5:
+            continue
+        # sauts de PK incompatibles avec la vitesse GPS -> points aberrants
+        fin = np.flatnonzero(np.isfinite(s))
+        if len(fin) > 2:
+            ds = np.abs(np.diff(s[fin]))
+            expect = v[fin][1:] * np.diff(t[fin])
+            bad = ds - expect > cfg["max_jump_m"]
+            jump[idx[fin[1:][bad]]] = True
+            s[fin[1:][bad]] = np.nan
+        s_h, _ = hampel(s, 11, 3.0, 15.0)
+        s_h[~np.isfinite(s)] = np.nan
+        s_i = pd.Series(s_h).interpolate(limit=lim, limit_area="inside").to_numpy()
+        s_out[idx] = _smooth_parts(s_i)
+    b["s"] = s_out
+    b["gps_jump"] = jump
+    b["gps_ok"] = gps_ok & ~jump
+    return b
+
+
+def _smooth_parts(s_i: np.ndarray, w: int = 11) -> np.ndarray:
+    ok = np.isfinite(s_i)
+    out = s_i.copy()
+    if ok.sum() >= w:
+        fin = np.flatnonzero(ok)
+        for part in np.split(fin, np.flatnonzero(np.diff(fin) > 1) + 1):
+            if len(part) >= w:
+                out[part] = signal.savgol_filter(s_i[part], w, 2)
+    return out
+
+
+def fuse_chainage(blocks_list: list[pd.DataFrame], reports: list[dict], cfg: dict = CFG,
+                  tol_m: float = 25.0) -> pd.DataFrame:
+    """Consensus de PK entre les capteurs d'une meme rame (ils sont sur la meme voiture, a des
+    ecarts fixes : ~0 m entre les deux moteurs d'un bogie, ~11 m entre bogies).
+
+    1. ecart moyen entre capteurs (mediane de s_i - s_j en marche franche) ;
+    2. pour chaque point d'un capteur, PK predit par les autres = s_j + ecart_ij ;
+    3. si le capteur contredit le consensus de plus de tol_m (et que les autres sont d'accord
+       entre eux, ou que son GPS est de moins bonne qualite), son PK est remplace ;
+    4. les trous de PK d'un capteur sont combles par le consensus des autres.
+    Retourne le tableau des ecarts entre capteurs. Modifie blocks_list en place."""
+    trains = np.array([r.get("train") if r.get("train") is not None else -1 for r in reports])
+    rows = []
+    for tr in np.unique(trains):
+        ids = np.flatnonzero(trains == tr)
+        if len(ids) < 2:
+            continue
+        good = {}
+        for i in ids:
+            bi = blocks_list[i]
+            m = np.array(bi["gps_ok"], bool) & np.isfinite(bi["s"].to_numpy()) & (bi["speed_kmh"].to_numpy() > 20)
+            q = bi["lateral_dev_m"].abs().rolling(21, center=True, min_periods=1).median().to_numpy()
+            good[i] = (bi["t"].to_numpy()[m], bi["s"].to_numpy()[m], q[m])
+        # ecarts entre capteurs
+        off = {}
+        for i in ids:
+            for j in ids:
+                if i == j:
+                    continue
+                ti, si, _ = good[i]
+                tj, sj, _ = good[j]
+                if len(ti) < 50 or len(tj) < 50:
+                    continue
+                v, ok = _at_times(tj, sj, ti)
+                if ok.sum() < 50:
+                    continue
+                off[(i, j)] = float(np.median(si[ok] - v[ok]))
+                if i < j:
+                    rows.append(dict(capteur_i=reports[i]["position"], capteur_j=reports[j]["position"],
+                                     ecart_m=off[(i, j)], n=int(ok.sum()),
+                                     iqr_m=float(np.subtract(*np.percentile(si[ok] - v[ok], [75, 25])))))
+        for i in ids:
+            bi = blocks_list[i]
+            t = bi["t"].to_numpy()
+            s = bi["s"].to_numpy().copy()
+            qi = bi["lateral_dev_m"].abs().rolling(21, center=True, min_periods=1).median().to_numpy()
+            preds, quals = [], []
+            for j in ids:
+                if j == i or (i, j) not in off:
+                    continue
+                tj, sj, qj = good[j]
+                v, ok = _at_times(tj, sj, t)
+                qv, _ = _at_times(tj, qj, t)
+                preds.append(np.where(ok, v + off[(i, j)], np.nan))
+                quals.append(np.where(ok, qv, np.nan))
+            if not preds:
+                continue
+            P = np.column_stack(preds)
+            Q = np.column_stack(quals)
+            npred = np.isfinite(P).sum(1)
+            with np.errstate(all="ignore"):
+                import warnings
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore", RuntimeWarning)
+                    cons = np.nanmedian(P, axis=1)
+                    spread = np.nanmax(P, axis=1) - np.nanmin(P, axis=1)
+                    qbest = np.nanmin(Q, axis=1)
+            dev = s - cons
+            majority = (npred >= 2) & (spread < tol_m)
+            single_better = (npred == 1) & (qi > qbest + 5.0)
+            bad = np.isfinite(dev) & (np.abs(dev) > tol_m) & (majority | single_better)
+            fill = ~np.isfinite(s) & np.isfinite(cons) & (majority | (npred == 1))
+            s[bad | fill] = cons[bad | fill]
+            bi["s_fused_from_others"] = bad | fill
+            bi["pos_ok"] = np.array(bi["gps_ok"], bool) | bad | fill
+            bi["s"] = s
+            reports[i]["n_pk_corriges_consensus"] = int(bad.sum())
+            reports[i]["n_pk_combles_consensus"] = int(fill.sum())
+    return pd.DataFrame(rows)
+
+
+def _at_times(tj: np.ndarray, vj: np.ndarray, t: np.ndarray, max_dt: float = 0.15):
+    """Valeur de la serie (tj, vj) aux instants t, seulement si un point existe a moins de max_dt."""
+    if len(tj) < 2:
+        return np.full(len(t), np.nan), np.zeros(len(t), bool)
+    k = np.searchsorted(tj, t).clip(1, len(tj) - 1)
+    near = np.minimum(np.abs(tj[k] - t), np.abs(tj[k - 1] - t)) < max_dt
+    return np.interp(t, tj, vj), near
+
+
+def runs_from_chainage(blocks: pd.DataFrame, cfg: dict = CFG) -> pd.DataFrame:
+    """Sens (+1 = vers l'est / PK croissant, -1 = vers l'ouest) et identifiant de passage
+    (portion continue, en mouvement, dans un meme sens)."""
+    b = blocks.copy()
+    if "pos_ok" not in b.columns:
+        b["pos_ok"] = np.array(b["gps_ok"], bool)
+    dsdt = np.full(len(b), np.nan)
+    for _, idx in b.groupby("chunk").indices.items():
+        if len(idx) >= 3:
+            g = np.gradient(b["s"].to_numpy()[idx], b["t"].to_numpy()[idx])
+            dsdt[idx] = pd.Series(g).rolling(11, center=True, min_periods=3).mean().to_numpy()
+    b["dsdt"] = dsdt
+    moving = (b["speed_kmh"] >= cfg["moving_kmh"]) & np.isfinite(b["s"]) & (np.abs(b["dsdt"]) > 0.3)
+    if "vib_stop" in b.columns:
+        moving &= ~b["vib_stop"]
+    direction = np.where(moving, np.sign(b["dsdt"]), 0).astype(int)
+    b["direction"] = direction
+    key = pd.Series(direction).astype(str) + "_" + b["chunk"].astype(str)
+    newrun = (key != key.shift()).to_numpy()
+    run = np.cumsum(newrun) - 1
+    b["run"] = np.where(direction != 0, run, -1)
+    return b
+
+
+def chainage_and_runs(blocks: pd.DataFrame, cfg: dict = CFG) -> pd.DataFrame:
+    """Raccourci (capteur seul, sans consensus entre capteurs)."""
+    return runs_from_chainage(compute_chainage(blocks, cfg), cfg)
+
+
+# ----------------------------------------------------------------------------------------
+# 6. Filtrage des vibrations
+# ----------------------------------------------------------------------------------------
+def filter_vibrations(samples: pd.DataFrame, cfg: dict = CFG) -> pd.DataFrame:
+    """Passe-haut de Butterworth (ordre 4, phase nulle) a hp_cut_hz, applique bloc continu par
+    bloc continu : supprime la gravite, le biais d'etalonnage (~ -1 g sur Y et Z) et les
+    mouvements lents du train (traction/freinage, devers, oscillations de caisse).
+    Ajoute aussi l'energie par bande de frequence (signature frequentielle)."""
+    sm = samples.copy()
+    sos_hp = signal.butter(cfg["hp_order"], cfg["hp_cut_hz"], "highpass", fs=FS, output="sos")
+    sos_b = [signal.butter(4, (lo, min(hi, 0.49 * FS)), "bandpass", fs=FS, output="sos")
+             for lo, hi in cfg["bands_hz"]]
+    n = len(sm)
+    out = {c: np.full(n, np.nan, np.float32) for c in ("ax", "ay", "az")}
+    bands = [np.zeros(n, np.float32) for _ in sos_b]
+    edge = sm["edge"].to_numpy().copy()
+    for _, idx in sm.groupby("chunk").indices.items():
+        if len(idx) < 200:   # < 1 s : inexploitable
+            edge[idx] = True
+            continue
+        for src, dst in (("accx", "ax"), ("accy", "ay"), ("accz", "az")):
+            raw = sm[src].to_numpy(np.float64)[idx]
+            out[dst][idx] = signal.sosfiltfilt(sos_hp, raw)
+            for j, sb in enumerate(sos_b):
+                bands[j][idx] += signal.sosfiltfilt(sb, raw) ** 2
+    for c in out:
+        sm[c] = out[c]
+    for j, (lo, hi) in enumerate(cfg["bands_hz"]):
+        sm[f"e_{lo}_{hi}"] = bands[j]
+    sm["edge"] = edge
+    return sm
+
+
+# ----------------------------------------------------------------------------------------
+# 7. Fenetres = (capteur, passage, troncon de 20 m)
+# ----------------------------------------------------------------------------------------
+def attach_kinematics(samples: pd.DataFrame, blocks: pd.DataFrame) -> pd.DataFrame:
+    """Rattache a chaque echantillon le PK (interpole), la vitesse, l'acceleration, le sens et
+    le passage de son bloc GPS."""
+    sm = samples
+    bt = blocks["t"].to_numpy()
+    bs = blocks["s"].to_numpy()
+    okb = np.isfinite(bs)
+    s = np.interp(sm["t"].to_numpy(), bt[okb], bs[okb]) if okb.sum() > 2 else np.full(len(sm), np.nan)
+    bi = sm["blk"].to_numpy()
+    s[~okb[bi]] = np.nan
+    sm["s"] = s
+    for c in ("speed_kmh", "accel_ms2", "direction", "run", "temp", "lateral_m", "pos_ok"):
+        sm[c] = blocks[c].to_numpy()[bi]
+    return sm
+
+
+def build_windows(samples: pd.DataFrame, meta: dict, line: pd.DataFrame, cfg: dict = CFG) -> pd.DataFrame:
+    """Indicateurs par fenetre (capteur x passage x troncon de 20 m) :
+    RMS par axe, Vrms, a_peak, facteur de crete, crete-a-crete, energies par bande,
+    conditions de circulation (vitesse, acceleration, sens, courbure)."""
+    sm = samples
+    L = cfg["seg_len_m"]
+    valid = (~sm["edge"]) & np.isfinite(sm["s"]) & (sm["run"] >= 0) & (sm["speed_kmh"] >= cfg["min_speed_kmh"])
+    d = sm.loc[valid].copy()
+    d["seg"] = np.floor(d["s"] / L).astype(int)
+    d["ax2"] = d["ax"].astype(np.float64) ** 2
+    d["ay2"] = d["ay"].astype(np.float64) ** 2
+    d["az2"] = d["az"].astype(np.float64) ** 2
+    d["n2"] = d["ax2"] + d["ay2"] + d["az2"]
+    ecols = [c for c in d.columns if c.startswith("e_")]
+    agg = dict(n=("t", "size"), t_start=("t", "min"), t_end=("t", "max"),
+               s_min=("s", "min"), s_max=("s", "max"),
+               sx2=("ax2", "sum"), sy2=("ay2", "sum"), sz2=("az2", "sum"), n2max=("n2", "max"),
+               ax_max=("ax", "max"), ax_min=("ax", "min"), ay_max=("ay", "max"), ay_min=("ay", "min"),
+               az_max=("az", "max"), az_min=("az", "min"),
+               speed_kmh=("speed_kmh", "mean"), speed_min=("speed_kmh", "min"), speed_max=("speed_kmh", "max"),
+               accel_ms2=("accel_ms2", "mean"), direction=("direction", "median"), temp=("temp", "mean"),
+               lateral_m=("lateral_m", "median"), gps_ok_frac=("pos_ok", "mean"))
+    for c in ecols:
+        agg[c] = (c, "sum")
+    w = d.groupby(["file_id", "run", "seg"], sort=True).agg(**agg).reset_index()
+    w["coverage"] = (w["s_max"] - w["s_min"]) / L
+    w = w[(w["coverage"] >= cfg["min_coverage"]) & (w["n"] >= 20)].copy()
+    w["rms_x"] = np.sqrt(w["sx2"] / w["n"])
+    w["rms_y"] = np.sqrt(w["sy2"] / w["n"])
+    w["rms_z"] = np.sqrt(w["sz2"] / w["n"])
+    w["vrms"] = np.sqrt(w["rms_x"] ** 2 + w["rms_y"] ** 2 + w["rms_z"] ** 2)
+    w["apeak"] = np.sqrt(w["n2max"])
+    w["crest"] = w["apeak"] / w["vrms"]
+    w["p2p_x"] = w["ax_max"] - w["ax_min"]
+    w["p2p_y"] = w["ay_max"] - w["ay_min"]
+    w["p2p_z"] = w["az_max"] - w["az_min"]
+    tot = w[ecols].sum(axis=1).replace(0, np.nan)
+    for c in ecols:
+        w["rms_" + c[2:]] = np.sqrt(w[c] / w["n"])
+        w["frac_" + c[2:]] = w[c] / tot
+    w["dt_s"] = w["n"] / FS
+    w["direction"] = np.sign(w["direction"]).astype(int)
+    # controle qualite : la duree de traversee doit etre coherente avec la vitesse GPS,
+    # le capteur doit vibrer (sinon le train etait en fait a l'arret), et le PK doit
+    # reposer majoritairement sur des points GPS valides (pas seulement de l'interpolation).
+    w["v_ratio"] = (L * w["coverage"] / w["dt_s"] * 3.6) / w["speed_kmh"]
+    w["qa_ok"] = (w["v_ratio"].between(0.6, 1.6) & (w["vrms"] >= cfg["stop_vib_g"])
+                  & (w["gps_ok_frac"] >= 0.5))
+    seg_center = (w["seg"] + 0.5) * L
+    j = np.clip(np.round(seg_center).astype(int), 0, len(line) - 1)
+    w["lat"] = line["lat"].to_numpy()[j]
+    w["lon"] = line["lon"].to_numpy()[j]
+    w["curvature"] = line["curvature"].to_numpy()[j]
+    w["abs_curv"] = np.abs(w["curvature"])
+    for k in ("position", "train", "car", "bogie", "motor", "file"):
+        w[k] = meta.get(k)
+    w["datetime_utc"] = pd.to_datetime(w["t_start"], unit="s")
+    drop = ["sx2", "sy2", "sz2", "n2max", "ax_max", "ax_min", "ay_max", "ay_min", "az_max", "az_min"] + ecols
+    return w.drop(columns=drop).reset_index(drop=True)
+
+
+# ----------------------------------------------------------------------------------------
+# Orchestration
+# ----------------------------------------------------------------------------------------
+def process_all(csv_files: list[str], cfg: dict = CFG, verbose: bool = True) -> dict:
+    """Execute les etapes 2 a 7 sur tous les fichiers. Retourne un dict avec :
+    samples (liste), blocks (liste), reports (DataFrame), line (DataFrame), windows (DataFrame)."""
+    import time
+    t0 = time.time()
+    S, B, R = [], [], []
+    for i, f in enumerate(csv_files):
+        s, b, r = load_logger(f, i, cfg)
+        s = filter_vibrations(s, cfg)
+        b = block_activity(s, b)
+        b = clean_speed(b, cfg)
+        r["n_speed_fixed"] = b.attrs["n_speed_fixed"]
+        r["n_gps_conflict"] = int(b["gps_conflict"].sum())
+        r["n_kin_bad"] = int(b["kin_bad"].sum())
+        S.append(s); B.append(b); R.append(r)
+        if verbose:
+            print(f"[{time.time() - t0:5.1f}s] lu {r['position']:16s} {r['n_samples']:>9,d} echantillons, "
+                  f"{r['n_chunks']} blocs continus")
+    line = build_reference_line(pd.concat(B, ignore_index=True), cfg)
+    if verbose:
+        print(f"[{time.time() - t0:5.1f}s] ligne de reference : {line['s'].max():.0f} m")
+    for i in range(len(S)):
+        b = project(B[i], line, cfg)
+        R[i]["gps_lateral_bias_m"] = b.attrs["gps_lateral_bias_m"]
+        B[i] = compute_chainage(b, cfg)
+    offsets = fuse_chainage(B, R, cfg)
+    if verbose and len(offsets):
+        print(f"[{time.time() - t0:5.1f}s] consensus de PK entre capteurs : "
+              + ", ".join(f"{r.capteur_i[-6:]}-{r.capteur_j[-6:]} = {r.ecart_m:+.1f} m" for r in offsets.itertuples()))
+    W = []
+    for i in range(len(S)):
+        b = runs_from_chainage(B[i], cfg)
+        R[i]["frac_on_line"] = float(b["on_line"].mean())
+        R[i]["n_gps_jumps"] = int(b["gps_jump"].sum())
+        R[i]["n_runs"] = int(b.loc[b["run"] >= 0, "run"].nunique())
+        S[i] = attach_kinematics(S[i], b)
+        w = build_windows(S[i], R[i], line, cfg)
+        w["file_id"] = i
+        R[i]["n_windows"] = len(w)
+        R[i]["n_windows_qa_ok"] = int(w["qa_ok"].sum())
+        B[i] = b
+        W.append(w)
+    windows = pd.concat(W, ignore_index=True)
+    if verbose:
+        print(f"[{time.time() - t0:5.1f}s] {len(windows):,d} fenetres de 20 m "
+              f"({windows['qa_ok'].mean():.1%} valides)")
+    return dict(samples=S, blocks=B, reports=pd.DataFrame(R), line=line, windows=windows,
+                offsets=offsets)
+
+
+# ----------------------------------------------------------------------------------------
+# 8. Etude statistique (unite : troncon de 20 m x sens de circulation)
+# ----------------------------------------------------------------------------------------
+REGIMES = ["Fonctionnement courant", "Demarrage / acceleration", "Freinage", "Fortes vibrations",
+           "Choc habituel", "Choc ponctuel", "Comportement rare"]
+
+
+def robust_sigma(x) -> float:
+    x = np.asarray(x, float)
+    x = x[np.isfinite(x)]
+    return 1.4826 * float(np.median(np.abs(x - np.median(x))))
+
+
+def label_trips(W: pd.DataFrame, gap_s: float = 20.0) -> pd.Series:
+    """Numero de passage du train : les fenetres des differents capteurs d'une meme rame,
+    dans le meme sens et au meme moment, appartiennent au meme passage."""
+    order = np.argsort(W["t_start"].to_numpy(), kind="stable")
+    t = W["t_start"].to_numpy()[order]
+    d = W["direction"].to_numpy()[order]
+    tr = W["train"].fillna(-1).to_numpy()[order]
+    new = np.r_[True, (np.diff(t) > gap_s) | (d[1:] != d[:-1]) | (tr[1:] != tr[:-1])]
+    trip = np.empty(len(W), int)
+    trip[order] = np.cumsum(new) - 1
+    return pd.Series(trip, index=W.index)
+
+
+def shock_thresholds(W: pd.DataFrame, k: float = 4.0, crest_thr: float = 4.0) -> dict:
+    """Seuils de choc. Un choc doit etre a la fois FORT et IMPULSIF :
+    - fort : a_peak >= mediane + k ecarts-types robustes (MAD) de a_peak sur toute la ligne
+      (k = 4 : valeur atteinte par moins de 1 % des fenetres) ;
+    - impulsif : facteur de crete a_peak / Vrms >= 4. Pour une vibration stationnaire, la
+      crete reste vers 2,5-3 fois le RMS (mediane observee ~2,4) ; au-dela de 4, le pic n'est
+      plus explique par le niveau vibratoire de la fenetre : c'est un impact (joint, appareil
+      de voie, defaut de rail), et non une vibration forte mais reguliere.
+    La distinction choc habituel / ponctuel se fait ensuite par la recurrence entre passages."""
+    a = W["apeak"].to_numpy()
+    thr = float(np.median(a) + k * robust_sigma(a))
+    return dict(apeak_thr=thr, crest_thr=float(crest_thr), k=k,
+                apeak_median=float(np.median(a)), apeak_quantile_of_thr=float((a < thr).mean()),
+                crest_median=float(np.median(W["crest"])))
+
+
+def add_window_flags(W: pd.DataFrame, thr: dict, rare_frac: float = 0.01, seed: int = 0) -> pd.DataFrame:
+    """Ajoute aux fenetres : passage du train, chocs, impulsivite, comportements rares."""
+    from sklearn.ensemble import IsolationForest
+    W = W.copy()
+    W["trip"] = label_trips(W)
+    W["impulsive"] = W["crest"] >= thr["crest_thr"]
+    W["shock"] = (W["apeak"] >= thr["apeak_thr"]) & W["impulsive"]
+    f = np.c_[np.log(W["vrms"]), np.log(W["crest"]), W[[c for c in W.columns if c.startswith("frac_")]].fillna(0),
+              W["speed_kmh"], W["accel_ms2"]]
+    iso = IsolationForest(contamination=rare_frac, random_state=seed, n_estimators=300).fit(f)
+    W["rare"] = iso.predict(f) == -1
+    W["rare_score"] = -iso.score_samples(f)
+    return W
+
+
+def segment_statistics(W: pd.DataFrame, thr: dict, cfg: dict = CFG) -> pd.DataFrame:
+    """Indicateurs par troncon de 20 m et par sens :
+    Vrms (mediane, P90), a_peak (mediane, P90, max), facteur de crete, taux de chocs,
+    repetabilite R entre passages, indice relatif de dommage Drel, score de criticite."""
+    L = cfg["seg_len_m"]
+    W = W.copy()
+    # Vrms du passage = mediane sur les capteurs presents (un passage = une traversee du train)
+    per_trip = W.groupby(["seg", "direction", "trip"]).agg(
+        vrms=("vrms", "median"), shock=("shock", "max"), n_sensors_shock=("shock", "sum"),
+        speed=("speed_kmh", "median"))
+    g_trip = per_trip.groupby(level=["seg", "direction"])
+    rep = pd.DataFrame({
+        "n_trips": g_trip.size(),
+        "vrms_trip_mean": g_trip["vrms"].mean(),
+        "vrms_trip_std": g_trip["vrms"].std(ddof=1),
+        "shock_trip_rate": g_trip["shock"].mean(),
+        "shock_confirmed_trips": g_trip["n_sensors_shock"].apply(lambda x: int((x >= 2).sum())),
+    })
+    rep["cv"] = rep["vrms_trip_std"] / rep["vrms_trip_mean"]
+    # Repetabilite : 1 si la sollicitation est identique a chaque passage, -> 0 si elle varie
+    rep["R"] = 1.0 / (1.0 + rep["cv"])
+    rep.loc[rep["n_trips"] < 3, "R"] = np.nan
+    R_fill = float(rep["R"].median())
+    rep["R_low_conf"] = rep["R"].isna()
+    rep["R"] = rep["R"].fillna(R_fill)
+
+    W = W.join(rep["R"], on=["seg", "direction"])
+    # Drel_j = R_j * (a_RMS,j / g)^2 * dt_j ; les a_RMS sont deja en g
+    W["drel"] = W["R"] * W["vrms"] ** 2 * W["dt_s"]
+
+    g = W.groupby(["seg", "direction"])
+    st = pd.DataFrame({
+        "n_windows": g.size(),
+        "n_sensors": g["position"].nunique(),
+        "speed_med": g["speed_kmh"].median(),
+        "accel_med": g["accel_ms2"].median(),
+        "vrms_med": g["vrms"].median(),
+        "vrms_p90": g["vrms"].quantile(0.9),
+        "apeak_med": g["apeak"].median(),
+        "apeak_p90": g["apeak"].quantile(0.9),
+        "apeak_max": g["apeak"].max(),
+        "crest_med": g["crest"].median(),
+        "crest_max": g["crest"].max(),
+        "shock_rate": g["shock"].mean(),
+        "n_shocks": g["shock"].sum(),
+        "impulsive_rate": g["impulsive"].mean(),
+        "rare_rate": g["rare"].mean(),
+        "drel_cum": g["drel"].sum() / g["position"].nunique(),   # cumul de la campagne, par moteur
+        "drel_pass": g["drel"].mean(),                            # par passage et par moteur
+        "rms_x_med": g["rms_x"].median(), "rms_y_med": g["rms_y"].median(), "rms_z_med": g["rms_z"].median(),
+        "lat": g["lat"].first(), "lon": g["lon"].first(), "abs_curv": g["abs_curv"].first(),
+    }).join(rep)
+    for c in [c for c in W.columns if c.startswith("rms_") and c[4:5].isdigit()]:
+        st[c + "_med"] = g[c].median()
+    st = st.reset_index()
+    st["pk_start"] = st["seg"] * L
+    st["pk_end"] = (st["seg"] + 1) * L
+
+    # zones de choc (troncons voisins regroupes : le bruit GPS de +-5 m peut repartir un meme
+    # defaut sur deux troncons) et recurrence par zone
+    zones = shock_zones(W)
+    st["zone_choc"] = -1
+    st["zone_type"] = ""
+    for _, z in zones.iterrows():
+        m = st["seg"].between(z["seg_min"], z["seg_max"])
+        st.loc[m, "zone_choc"] = int(z["zone"])
+        st.loc[m, "zone_type"] = z["type"]
+
+    # classes de sollicitation
+    p90 = st["vrms_med"].quantile(0.9)
+    habit = st["zone_type"].eq("Choc habituel")
+    ponct = st["zone_type"].eq("Choc ponctuel") & (st["n_shocks"] > 0)
+    st["classe"] = np.select(
+        [habit, ponct, (st["vrms_med"] >= p90) & (st["R"] >= R_fill), st["vrms_med"] >= p90],
+        ["Choc habituel", "Choc ponctuel", "Vibration forte recurrente", "Vibration forte"],
+        "Normal")
+    # score de criticite statistique : moyenne des rangs centiles (0 = calme, 1 = le pire)
+    st["score_stat"] = (st["vrms_med"].rank(pct=True) + st["apeak_p90"].rank(pct=True)
+                        + st["drel_pass"].rank(pct=True)) / 3
+    q = st["score_stat"].rank(pct=True)
+    st["criticite"] = np.select([habit | (q >= 0.95), q >= 0.85, q >= 0.60],
+                                ["Critique", "Elevee", "Moderee"], "Faible")
+    st.attrs["vrms_p90"] = float(p90)
+    st.attrs["R_median"] = R_fill
+    st.attrs["zones"] = zones
+    return st, W
+
+
+def shock_zones(W: pd.DataFrame, max_gap_seg: int = 2) -> pd.DataFrame:
+    """Regroupe les troncons ou au moins un choc a ete detecte en zones (ecart <= 2 troncons)
+    et mesure la recurrence : part des passages du train traversant la zone qui y subissent
+    un choc. >= 50 % (et >= 2 passages) -> choc habituel ; sinon -> choc ponctuel.
+    Un choc vu par >= 2 capteurs lors du meme passage est 'confirme' (les deux bogies
+    frappent le meme defaut : origine voie quasi certaine)."""
+    segs = np.sort(W.loc[W["shock"], "seg"].unique())
+    if len(segs) == 0:
+        return pd.DataFrame(columns=["zone", "seg_min", "seg_max", "pk_min", "pk_max", "n_trips",
+                                     "n_trips_shock", "recurrence", "n_trips_confirmed", "sensors",
+                                     "apeak_max", "crest_max", "speed_med", "type"])
+    zid = np.r_[0, np.cumsum(np.diff(segs) > max_gap_seg)]
+    rows = []
+    L = CFG["seg_len_m"]
+    for z in np.unique(zid):
+        s0, s1 = segs[zid == z].min(), segs[zid == z].max()
+        wz = W[W["seg"].between(s0, s1)]
+        trips = wz["trip"].nunique()
+        sh = wz[wz["shock"]]
+        per_trip = sh.groupby("trip")["position"].nunique()
+        rec = per_trip.size / trips if trips else np.nan
+        rows.append(dict(zone=int(z), seg_min=int(s0), seg_max=int(s1), pk_min=s0 * L, pk_max=(s1 + 1) * L,
+                         n_trips=int(trips), n_trips_shock=int(per_trip.size), recurrence=rec,
+                         n_trips_confirmed=int((per_trip >= 2).sum()),
+                         sensors=", ".join(sorted(sh["position"].unique())),
+                         directions=", ".join(str(d) for d in sorted(sh["direction"].unique())),
+                         apeak_max=float(sh["apeak"].max()), crest_max=float(sh["crest"].max()),
+                         speed_med=float(sh["speed_kmh"].median()),
+                         lat=float(sh["lat"].median()), lon=float(sh["lon"].median())))
+    zones = pd.DataFrame(rows)
+    zones["type"] = np.where((zones["recurrence"] >= 0.5) & (zones["n_trips"] >= 2),
+                             "Choc habituel", "Choc ponctuel")
+    return zones
+
+
+def label_regimes(W: pd.DataFrame, st: pd.DataFrame, accel_thr: float = 0.25) -> pd.Series:
+    """Regime de fonctionnement de chaque fenetre (par ordre de priorite) : choc habituel
+    (choc dans une zone recurrente), choc ponctuel, comportement rare (foret d'isolement),
+    fortes vibrations (Vrms > P90), demarrage / acceleration, freinage, fonctionnement courant."""
+    rec = st.set_index(["seg", "direction"])["classe"].eq("Choc habituel")
+    is_rec = rec.reindex(pd.MultiIndex.from_arrays([W["seg"], W["direction"]])).fillna(False).to_numpy(bool)
+    p90 = W["vrms"].quantile(0.9)
+    reg = np.select(
+        [W["shock"] & is_rec, W["shock"], W["rare"], W["vrms"] >= p90,
+         W["accel_ms2"] > accel_thr, W["accel_ms2"] < -accel_thr],
+        ["Choc habituel", "Choc ponctuel", "Comportement rare", "Fortes vibrations",
+         "Demarrage / acceleration", "Freinage"], "Fonctionnement courant")
+    return pd.Series(reg, index=W.index)
+
+
+def same_place_speed_effect(W: pd.DataFrame, lo=(55, 70), hi=(74, 90), min_n: int = 2) -> pd.DataFrame:
+    """Effet de la vitesse a lieu egal : sur les troncons parcourus tantot lentement, tantot
+    vite (zones d'acceleration / de freinage), rapport des Vrms medians (hors chocs)."""
+    W = W[~W["shock"]]
+    rows = []
+    for (sg, dr), g in W.groupby(["seg", "direction"]):
+        a = g[g["speed_kmh"].between(*lo)]
+        b = g[g["speed_kmh"].between(*hi)]
+        if len(a) >= min_n and len(b) >= min_n:
+            r = dict(seg=sg, direction=dr, n_lent=len(a), n_rapide=len(b), v_lent=a["speed_kmh"].median(),
+                     v_rapide=b["speed_kmh"].median(), rapport_vrms=b["vrms"].median() / a["vrms"].median())
+            for c in [c for c in W.columns if c.startswith("rms_") and c[4:5].isdigit()]:
+                r["rapport_" + c[4:]] = b[c].median() / a[c].median()
+            rows.append(r)
+    return pd.DataFrame(rows)
+
+
+def detect_stops(blocks_list: list[pd.DataFrame], min_s: float = 15.0, look_s: float = 15.0) -> pd.DataFrame:
+    """Arrets du train sur la ligne (stations, terminus), detectes par l'accelerometre
+    (activite < seuil pendant >= 15 s). Le GPS derive souvent a l'arret : le PK retenu est le
+    dernier PK valide connu, tous capteurs de la rame confondus, dans les 15 s qui precedent
+    l'arret (a defaut, le premier PK valide dans les 15 s qui suivent le depart)."""
+    pts = [(b["t"].to_numpy()[np.isfinite(b["s"].to_numpy())], b["s"].to_numpy()[np.isfinite(b["s"].to_numpy())])
+           for b in blocks_list]
+    T = np.concatenate([p[0] for p in pts]) if pts else np.array([])
+    Sv = np.concatenate([p[1] for p in pts]) if pts else np.array([])
+    o = np.argsort(T)
+    T, Sv = T[o], Sv[o]
+    events = []
+    for b in blocks_list:
+        st = np.array(b["vib_stop"], bool)
+        t = b["t"].to_numpy()
+        if st.sum() == 0:
+            continue
+        e = np.flatnonzero(np.diff(np.r_[0, st.astype(int), 0]))
+        for i0, i1 in zip(e[::2], e[1::2]):
+            if t[i1 - 1] - t[i0] >= min_s:
+                events.append((t[i0], t[i1 - 1]))
+    rows = []
+    events.sort()
+    last_end = -np.inf
+    for t0, t1 in events:
+        if t0 < last_end:          # meme arret vu par un autre capteur
+            continue
+        last_end = t1
+        m = (T >= t0 - look_s) & (T <= t0)
+        if m.any():
+            pk = Sv[m][-1]
+        else:
+            m = (T >= t1) & (T <= t1 + look_s)
+            if not m.any():
+                continue
+            pk = Sv[m][0]
+        rows.append((float(pk), float(t1 - t0)))
+    if not rows:
+        return pd.DataFrame(columns=["pk", "n_stops", "dwell_med_s"])
+    d = pd.DataFrame(rows, columns=["pk", "dur"]).sort_values("pk")
+    cl = np.cumsum(np.r_[True, np.diff(d["pk"].to_numpy()) > 100])
+    out = d.groupby(cl).agg(pk=("pk", "median"), n_stops=("pk", "size"), dwell_med_s=("dur", "median"))
+    return out.reset_index(drop=True)
+
+
+# ----------------------------------------------------------------------------------------
+# 9. Jumeau numerique : Vrms nominal attendu selon les conditions de circulation
+# ----------------------------------------------------------------------------------------
+def make_features(W: pd.DataFrame, cat_levels: dict | None = None):
+    """Variables explicatives = conditions de circulation + position du capteur + geometrie.
+    Volontairement, AUCUN identifiant de troncon ni coordonnee : le modele doit decrire le
+    fonctionnement normal du metro, pas memoriser les defauts de la voie (sinon l'ecart
+    mesure / predit ne revelerait plus les anomalies d'infrastructure)."""
+    X = pd.DataFrame(index=W.index)
+    X["vitesse_kmh"] = W["speed_kmh"].astype(float)
+    X["acceleration_ms2"] = W["accel_ms2"].astype(float)
+    X["abs_acceleration"] = W["accel_ms2"].abs().astype(float)
+    X["courbure_1_km"] = (W["abs_curv"] * 1000).astype(float)
+    X["sens_est"] = (W["direction"] > 0).astype(int)
+    if cat_levels is None:
+        cat_levels = {c: sorted(W[c].dropna().astype(str).unique()) for c in ("train", "car", "bogie", "motor")}
+    for c, lv in cat_levels.items():
+        for v in lv[1:]:
+            X[f"{c}_{v}"] = (W[c].astype(str) == v).astype(int)
+    return X, cat_levels
+
+
+def _logspeed(X):
+    """log de la vitesse (1re colonne) pour le modele de reference en loi puissance."""
+    X = np.asarray(X, float).copy()
+    X[:, 0] = np.log(np.clip(X[:, 0], 1, None))
+    return X
+
+
+def model_zoo(seed: int = 0) -> dict:
+    from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
+    from sklearn.linear_model import LinearRegression, Ridge
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import FunctionTransformer, SplineTransformer, StandardScaler
+    from sklearn.compose import ColumnTransformer
+
+    return {
+        "Reference : loi puissance de la vitesse": make_pipeline(FunctionTransformer(_logspeed), LinearRegression()),
+        "Regression lineaire (splines)": make_pipeline(
+            ColumnTransformer([("spl", SplineTransformer(n_knots=8, degree=3), [0, 1])], remainder="passthrough"),
+            StandardScaler(), Ridge(alpha=1.0)),
+        "Random Forest": RandomForestRegressor(n_estimators=300, min_samples_leaf=10, max_features=0.7,
+                                               n_jobs=-1, random_state=seed),
+        "Gradient Boosting (HGB)": HistGradientBoostingRegressor(
+            max_iter=500, learning_rate=0.04, max_leaf_nodes=15, min_samples_leaf=40,
+            l2_regularization=1.0, random_state=seed),
+    }
+
+
+def metrics(y_true, y_pred) -> dict:
+    y_true = np.asarray(y_true, float)
+    y_pred = np.asarray(y_pred, float)
+    err = y_pred - y_true
+    ss_res = float(np.sum(err ** 2))
+    ss_tot = float(np.sum((y_true - y_true.mean()) ** 2))
+    return dict(MAE=float(np.mean(np.abs(err))), RMSE=float(np.sqrt(np.mean(err ** 2))),
+                R2=1 - ss_res / ss_tot if ss_tot > 0 else np.nan, n=len(y_true))
+
+
+class LogTargetModel:
+    """Apprend log(Vrms) puis repasse en g avec la correction de biais de Duan (smearing)."""
+
+    def __init__(self, est):
+        from sklearn.base import clone
+        self.est = clone(est)
+
+    def fit(self, X, y):
+        ly = np.log(np.asarray(y, float))
+        self.est.fit(np.asarray(X, float), ly)
+        res = ly - self.est.predict(np.asarray(X, float))
+        self.smear = float(np.mean(np.exp(res)))
+        return self
+
+    def predict_log(self, X):
+        return self.est.predict(np.asarray(X, float))
+
+    def predict(self, X):
+        return np.exp(self.predict_log(X)) * self.smear
+
+
+def spatial_blocks(W: pd.DataFrame, n_blocks: int, s_min: float | None = None, s_max: float | None = None) -> np.ndarray:
+    """Decoupe la ligne en n_blocks portions contigues de meme longueur (groupes de validation)."""
+    s = (W["seg"].to_numpy() + 0.5) * CFG["seg_len_m"]
+    lo = s.min() if s_min is None else s_min
+    hi = s.max() + 1 if s_max is None else s_max
+    return np.clip(((s - lo) / (hi - lo) * n_blocks).astype(int), 0, n_blocks - 1)
+
+
+def cross_validate(est, X, y, groups) -> tuple[pd.DataFrame, np.ndarray]:
+    """Validation croisee par groupes (portions de ligne) ; retourne metriques par pli et
+    predictions hors echantillon."""
+    oof = np.full(len(y), np.nan)
+    rows = []
+    for gval in np.unique(groups):
+        te = groups == gval
+        m = LogTargetModel(est).fit(X[~te], y[~te])
+        oof[te] = m.predict(X[te])
+        rows.append(dict(pli=int(gval), **metrics(y[te], oof[te])))
+    return pd.DataFrame(rows), oof
+
+
+def anomaly_scores(W: pd.DataFrame, pred: np.ndarray) -> pd.DataFrame:
+    """Ecart mesure / attendu : r = log(Vrms mesure / Vrms attendu), standardise de facon
+    robuste (z). z = 3 signifie un niveau vibratoire anormalement eleve compte tenu de la
+    vitesse, de l'acceleration, du sens, du capteur et de la courbure."""
+    W = W.copy()
+    W["vrms_pred"] = pred
+    W["resid_log"] = np.log(W["vrms"] / W["vrms_pred"])
+    med = np.median(W["resid_log"])
+    sig = robust_sigma(W["resid_log"])
+    W["z"] = (W["resid_log"] - med) / sig
+    W.attrs["resid_sigma"] = sig
+    return W
+
+
+def segment_anomalies(W: pd.DataFrame) -> pd.DataFrame:
+    g = W.groupby(["seg", "direction"])
+    a = pd.DataFrame({
+        "vrms_pred_med": g["vrms_pred"].median(),
+        "z_med": g["z"].median(),
+        "z_max": g["z"].max(),
+        "z_frac_gt2": g["z"].apply(lambda x: float((x > 2).mean())),
+        "n_ai": g.size(),
+    }).reset_index()
+    a["classe_ia"] = np.select([a["z_med"] >= 3, a["z_med"] >= 2, a["z_med"] >= 1, a["z_med"] <= -2],
+                               ["Anomalie forte", "Anomalie", "A surveiller", "Sous le nominal"], "Nominal")
+    return a
+
+
+def compare_methods(st: pd.DataFrame, stat_q: float = 0.85, z_hi: float = 2.0, z_lo: float = 1.0) -> pd.DataFrame:
+    """Croise criticite statistique et anomalie IA au niveau du troncon de 20 m."""
+    st = st.copy()
+    hi_stat = st["score_stat"].rank(pct=True) >= stat_q
+    st["comparaison"] = np.select(
+        [hi_stat & (st["z_med"] >= z_hi), hi_stat & (st["z_med"] < z_lo), ~hi_stat & (st["z_med"] >= z_hi)],
+        ["Point chaud confirme (stat + IA)", "Explique par l'exploitation (stat seule)",
+         "Anomalie masquee (IA seule)"], "Accord : normal")
+    return st
+
+
+# ----------------------------------------------------------------------------------------
+# 10. Carte interactive (Folium)
+# ----------------------------------------------------------------------------------------
+_CAT_COLORS = {
+    "criticite": {"Faible": "#2e7d32", "Moderee": "#f9a825", "Elevee": "#ef6c00", "Critique": "#c62828"},
+    "comparaison": {"Accord : normal": "#9e9e9e", "Point chaud confirme (stat + IA)": "#c62828",
+                    "Explique par l'exploitation (stat seule)": "#1e88e5",
+                    "Anomalie masquee (IA seule)": "#8e24aa"},
+}
+_LABELS_FR = {"Faible": "Faible", "Moderee": "Modérée", "Elevee": "Élevée", "Critique": "Critique",
+              "Choc habituel": "Choc habituel", "Choc ponctuel": "Choc ponctuel", "Normal": "Normal",
+              "Vibration forte": "Vibration forte", "Vibration forte recurrente": "Vibration forte récurrente",
+              "Accord : normal": "Accord : normal", "Point chaud confirme (stat + IA)": "Point chaud confirmé (stat + IA)",
+              "Explique par l'exploitation (stat seule)": "Expliqué par l'exploitation (stat seule)",
+              "Anomalie masquee (IA seule)": "Anomalie masquée (IA seule)", "Nominal": "Nominal",
+              "A surveiller": "À surveiller", "Anomalie": "Anomalie", "Anomalie forte": "Anomalie forte",
+              "Sous le nominal": "Sous le nominal"}
+
+
+def _fr(x):
+    return _LABELS_FR.get(x, x)
+
+
+def segment_geometry(line: pd.DataFrame, seg: int, direction: int, offset_m: float = 4.0, step: int = 4):
+    L = CFG["seg_len_m"]
+    i0 = int(seg * L)
+    i1 = min(int((seg + 1) * L), len(line) - 1)
+    if i0 >= len(line) - 1:
+        return None
+    idx = np.r_[np.arange(i0, i1, step), i1]
+    x = line["x"].to_numpy()[idx]
+    y = line["y"].to_numpy()[idx]
+    nx, ny = -line["ty"].to_numpy()[idx], line["tx"].to_numpy()[idx]   # normale a gauche (vers le nord)
+    off = -offset_m if direction > 0 else offset_m   # sens est trace au sud, sens ouest au nord
+    lat, lon = to_latlon(x + off * nx, y + off * ny)
+    return list(zip(lat.tolist(), lon.tolist()))
+
+
+def _props(r) -> dict:
+    """Proprietes affichees au survol (chaines deja formatees, en francais)."""
+    f = lambda v, fmt: (fmt.format(v) if (v is not None and np.isfinite(v)) else "–")
+    return {
+        "Tronçon": f"PK {r['pk_start']:.0f} – {r['pk_end']:.0f} m",
+        "Sens": "vers l'est" if r["direction"] > 0 else "vers l'ouest",
+        "Passages / capteurs": f"{int(r['n_trips'])} / {int(r['n_sensors'])}",
+        "Vitesse médiane": f"{r['speed_med']:.0f} km/h",
+        "Vrms médian (P90)": f"{r['vrms_med']:.3f} g ({r['vrms_p90']:.3f})",
+        "Vrms attendu (jumeau)": f(r.get("vrms_pred_med", np.nan), "{:.3f} g"),
+        "Écart au nominal z": f(r.get("z_med", np.nan), "{:+.1f} σ"),
+        "a_peak P90 / max": f"{r['apeak_p90']:.2f} / {r['apeak_max']:.2f} g",
+        "Facteur de crête max": f"{r['crest_max']:.1f}",
+        "Répétabilité R": f"{r['R']:.2f}" + (" (peu de passages)" if r.get("R_low_conf", False) else ""),
+        "Drel par passage": f"{r['drel_pass']:.3f}",
+        "Classe statistique": _fr(r["classe"]),
+        "Criticité": _fr(r["criticite"]),
+        "Avis du jumeau": _fr(r.get("classe_ia", "–")),
+        "Statistique vs IA": _fr(r.get("comparaison", "–")),
+    }
+
+
+def build_map(st: pd.DataFrame, line: pd.DataFrame, zones: pd.DataFrame, stops: pd.DataFrame,
+              thr: dict, out_html: str, title: str = "Métro de Pau – sollicitations vibratoires des moteurs"):
+    """Carte interactive : 5 couches de troncons (Vrms, anomalie IA, criticite, Drel,
+    comparaison), zones de choc, arrets detectes, reperes PK. Infobulle detaillee au survol."""
+    import folium
+    from branca.colormap import LinearColormap
+    from folium.plugins import Fullscreen
+
+    center = [float(line["lat"].median()), float(line["lon"].median())]
+    m = folium.Map(location=center, zoom_start=14, tiles=None, control_scale=True)
+    # bibliotheques servies par jsDelivr (meme CDN que Leaflet)
+    m.default_js = [(k, u.replace("https://code.jquery.com/jquery-3.7.1.min.js",
+                                  "https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"))
+                    for k, u in m.default_js]
+    folium.TileLayer(
+        tiles="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+        attr="Esri, HERE, Garmin, OpenStreetMap contributors", name="Fond clair (Esri)", max_zoom=19,
+        show=True).add_to(m)
+    folium.TileLayer("OpenStreetMap", name="OpenStreetMap", show=False).add_to(m)
+    folium.TileLayer(
+        tiles="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        attr="Esri, Maxar, Earthstar Geographics", name="Satellite (Esri)", max_zoom=19, show=False).add_to(m)
+
+    folium.PolyLine([[round(a, 6), round(b, 6)] for a, b in zip(line["lat"][::10], line["lon"][::10])],
+                    color="#333", weight=1, opacity=0.6,
+                    tooltip="Ligne de référence (PK 0 à l'ouest)").add_to(m)
+
+    v_lo, v_hi = float(st["vrms_med"].quantile(0.02)), float(st["vrms_med"].quantile(0.99))
+    cm_v = LinearColormap(["#ffffcc", "#fed976", "#fd8d3c", "#e31a1c", "#800026"], vmin=v_lo, vmax=v_hi,
+                          caption="① Vrms médian par tronçon de 20 m (g)")
+    cm_z = LinearColormap(["#2166ac", "#92c5de", "#f7f7f7", "#f4a582", "#d6604d", "#67001f"],
+                          index=[-3, -1.5, 0, 1.5, 3, 6], vmin=-3, vmax=6,
+                          caption="② Écart au nominal z (σ robustes) – jumeau numérique")
+    d_hi = float(st["drel_pass"].quantile(0.99))
+    cm_d = LinearColormap(["#f2f0f7", "#9e9ac8", "#54278f"], vmin=0, vmax=d_hi,
+                          caption="④ Indice relatif de dommage Drel par passage")
+
+    feats = []
+    for _, r in st.iterrows():
+        geo = segment_geometry(line, int(r["seg"]), int(r["direction"]))
+        if geo is None:
+            continue
+        z = r.get("z_med", np.nan)
+        colors = {
+            "vrms": cm_v(float(np.clip(r["vrms_med"], v_lo, v_hi))),
+            "z": cm_z(float(np.clip(z, -3, 6))) if np.isfinite(z) else "#cccccc",
+            "crit": _CAT_COLORS["criticite"].get(r["criticite"], "#999999"),
+            "drel": cm_d(float(np.clip(r["drel_pass"], 0, d_hi))),
+            "cmp": _CAT_COLORS["comparaison"].get(r.get("comparaison", ""), "#999999"),
+        }
+        feats.append((geo, _props(r), colors))
+    fields = list(feats[0][1].keys()) if feats else []
+
+    names = {"vrms": "① Vrms médian (statistique)", "z": "② Anomalie jumeau numérique (z)",
+             "crit": "③ Criticité statistique", "drel": "④ Indice Drel", "cmp": "⑤ Comparaison statistique / IA"}
+    for key, name in names.items():
+        fc = {"type": "FeatureCollection", "features": [
+            {"type": "Feature",
+             "geometry": {"type": "LineString", "coordinates": [[round(lo, 6), round(la, 6)] for la, lo in geo]},
+             "properties": dict(props, _c=colors[key])} for geo, props, colors in feats]}
+        folium.GeoJson(
+            fc, name=name, show=(key == "vrms"),
+            style_function=lambda ft: {"color": ft["properties"]["_c"], "weight": 6, "opacity": 0.95},
+            highlight_function=lambda ft: {"weight": 11, "opacity": 1},
+            tooltip=folium.GeoJsonTooltip(fields=fields, sticky=True,
+                                          style="font-size:12px;background:#fff;"),
+        ).add_to(m)
+
+    fz = folium.FeatureGroup(name="⑥ Zones de choc", show=True)
+    for _, z in zones.iterrows():
+        col = "#b71c1c" if z["type"] == "Choc habituel" else "#ff8f00"
+        html = (f"<b>{z['type']}</b><br>PK {z['pk_min']:.0f} – {z['pk_max']:.0f} m<br>"
+                f"Passages avec choc : {int(z['n_trips_shock'])} / {int(z['n_trips'])} "
+                f"({z['recurrence']:.0%})<br>Confirmés par ≥ 2 capteurs : {int(z['n_trips_confirmed'])}<br>"
+                f"a_peak max : {z['apeak_max']:.2f} g – facteur de crête max : {z['crest_max']:.1f}<br>"
+                f"Vitesse typique : {z['speed_med']:.0f} km/h<br>Capteurs : {z['sensors']}")
+        folium.CircleMarker([z["lat"], z["lon"]], radius=6 + 4 * min(z["apeak_max"], 3), color=col, weight=2,
+                            fill=True, fill_color=col, fill_opacity=0.35,
+                            tooltip=folium.Tooltip(html, sticky=True)).add_to(fz)
+    fz.add_to(m)
+
+    fs = folium.FeatureGroup(name="Arrêts détectés (accéléromètre)", show=True)
+    for _, s in stops.iterrows():
+        j = int(np.clip(round(s["pk"]), 0, len(line) - 1))
+        folium.CircleMarker([line["lat"].iloc[j], line["lon"].iloc[j]], radius=5, color="#000", weight=2,
+                            fill=True, fill_color="#fff", fill_opacity=1,
+                            tooltip=f"Arrêt détecté – PK {s['pk']:.0f} m ({int(s['n_stops'])} arrêts, "
+                                    f"durée médiane {s['dwell_med_s']:.0f} s)").add_to(fs)
+    fs.add_to(m)
+
+    fpk = folium.FeatureGroup(name="Repères PK (tous les 500 m)", show=False)
+    for pk in range(0, int(line["s"].max()) + 1, 500):
+        j = min(pk, len(line) - 1)
+        folium.Marker([line["lat"].iloc[j], line["lon"].iloc[j]],
+                      icon=folium.DivIcon(html=f"<div style='font-size:10px;color:#333;background:#fff;"
+                                               f"border:1px solid #999;padding:0 2px;white-space:nowrap'>PK {pk}</div>")
+                      ).add_to(fpk)
+    fpk.add_to(m)
+
+    def _gradient(cm, lo, hi, fmt, title):
+        stops = ", ".join(cm(lo + (hi - lo) * k / 10) for k in range(11))
+        return (f"<div style='margin-top:4px'><b>{title}</b><div style='height:9px;width:240px;"
+                f"background:linear-gradient(to right, {stops});border:1px solid #aaa'></div>"
+                f"<div style='width:240px;display:flex;justify-content:space-between;font-size:11px'>"
+                f"<span>{fmt.format(lo)}</span><span>{fmt.format((lo + hi) / 2)}</span><span>{fmt.format(hi)}</span></div></div>")
+
+    scales = (_gradient(cm_v, v_lo, v_hi, "{:.2f} g", "① Vrms médian (g)")
+              + _gradient(cm_z, -3, 6, "{:+.1f} σ", "② Écart au nominal z")
+              + _gradient(cm_d, 0, d_hi, "{:.3f}", "④ Drel par passage"))
+
+    def _legend_rows(d):
+        return "".join(f"<div><span style='display:inline-block;width:14px;height:8px;background:{c};"
+                       f"margin-right:6px'></span>{_fr(k)}</div>" for k, c in d.items())
+
+    legend = f"""
+    <div style="position:fixed;bottom:30px;left:12px;z-index:9999;background:rgba(255,255,255,.93);
+         padding:8px 10px;border:1px solid #bbb;border-radius:6px;font-size:12px;max-width:330px;
+         max-height:72vh;overflow-y:auto">
+      <b>Lecture</b><br>
+      Chaque tronçon de 20 m est tracé deux fois : au sud = sens vers l'est, au nord = sens vers l'ouest
+      (décalage visuel de 4 m). Une seule couche de tronçons à la fois est conseillée.<br>
+      <b>Choc</b> : a_peak ≥ {thr['apeak_thr']:.2f} g (médiane + 4σ robustes) <i>et</i> facteur de crête ≥ {thr['crest_thr']:.0f}.
+      <span style="color:#b71c1c">●</span> habituel (≥ 50 % des passages) &nbsp;
+      <span style="color:#ff8f00">●</span> ponctuel.<br>
+      <b>z</b> : écart entre le Vrms mesuré et le Vrms attendu par le jumeau numérique
+      (en écarts-types robustes) ; z ≥ 2 = anormal compte tenu de la vitesse et du capteur.
+      {scales}
+      <div style="margin-top:4px"><b>③ Criticité</b>{_legend_rows(_CAT_COLORS['criticite'])}</div>
+      <div style="margin-top:4px"><b>⑤ Statistique / IA</b>{_legend_rows(_CAT_COLORS['comparaison'])}</div>
+    </div>"""
+    head = f"""
+    <div style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9999;
+         background:rgba(255,255,255,.93);padding:6px 14px;border:1px solid #bbb;border-radius:6px;
+         font-size:15px;font-weight:600">{title}</div>"""
+    m.get_root().html.add_child(folium.Element(legend + head))
+    Fullscreen().add_to(m)
+    folium.LayerControl(collapsed=False).add_to(m)
+    m.fit_bounds([[float(line["lat"].min()), float(line["lon"].min())],
+                  [float(line["lat"].max()), float(line["lon"].max())]])
+    m.save(out_html)
+    return m
+
+
+# ----------------------------------------------------------------------------------------
+# Analyses complementaires (« Surprenez-nous »)
+# ----------------------------------------------------------------------------------------
+def bogie_lag_xcorr(sa: pd.DataFrame, sb: pd.DataFrame, win_s: float = 20.0, max_lag_s: float = 2.0,
+                    min_speed: float = 30.0) -> pd.DataFrame:
+    """Retard entre les vibrations de deux capteurs d'une meme rame, par intercorrelation de
+    l'enveloppe vibratoire sur des fenetres de 20 s. Si les vibrations viennent de la voie,
+    le bogie arriere 'rejoue' les vibrations du bogie avant avec un retard = distance / vitesse,
+    de signe oppose selon le sens de marche."""
+    def prep(s):
+        ok = (~s["edge"]) & (s["run"] >= 0) & (s["speed_kmh"] > min_speed) & s["ax"].notna()
+        e = np.sqrt(s["ax"].astype(float) ** 2 + s["ay"].astype(float) ** 2 + s["az"].astype(float) ** 2)
+        return (s["t"].to_numpy()[ok], e.to_numpy()[ok], s["direction"].to_numpy()[ok], s["speed_kmh"].to_numpy()[ok])
+    ta, ea, da, va = prep(sa)
+    tb, eb, _, _ = prep(sb)
+    if len(ta) == 0 or len(tb) == 0:
+        return pd.DataFrame(columns=["t0", "direction", "lag_s", "speed_ms", "distance_m", "corr"])
+    nl = int(max_lag_s * FS)
+    rows = []
+    for t0 in np.arange(max(ta.min(), tb.min()), min(ta.max(), tb.max()) - win_s, win_s):
+        g = np.arange(t0, t0 + win_s, 1 / FS)
+        ma = (ta >= t0 - 0.01) & (ta < t0 + win_s + 0.01)
+        mb = (tb >= t0 - 0.01) & (tb < t0 + win_s + 0.01)
+        if ma.sum() < 0.95 * win_s * FS or mb.sum() < 0.95 * win_s * FS:
+            continue
+        a = pd.Series(np.interp(g, ta[ma], ea[ma])).rolling(10, center=True, min_periods=1).mean().to_numpy()
+        b = pd.Series(np.interp(g, tb[mb], eb[mb])).rolling(10, center=True, min_periods=1).mean().to_numpy()
+        a = (a - a.mean()) / a.std()
+        b = (b - b.mean()) / b.std()
+        cc = signal.correlate(b, a, mode="full")[len(a) - 1 - nl: len(a) + nl] / len(a)
+        k = int(np.argmax(cc))
+        lag = (k - nl) / FS
+        v = float(np.median(va[ma])) / 3.6
+        d = float(np.median(da[ma]))
+        if cc[k] > 0.15 and abs(d) == 1:
+            rows.append(dict(t0=t0, direction=int(d), lag_s=lag, speed_ms=v, distance_m=lag * v, corr=float(cc[k])))
+    return pd.DataFrame(rows)
+
+
+def sensor_ratios(W: pd.DataFrame, ref: str) -> pd.DataFrame:
+    """Comparabilite des installations : rapport Vrms(capteur) / Vrms(capteur de reference)
+    pour un meme passage du train sur un meme troncon."""
+    p = W.pivot_table(index=["seg", "direction", "trip"], columns="position", values="vrms", aggfunc="median")
+    rows = []
+    for c in p.columns:
+        if c == ref:
+            continue
+        r = (p[c] / p[ref]).dropna()
+        if len(r):
+            rows.append(dict(capteur=c, reference=ref, n=len(r), rapport_median=float(r.median()),
+                             p25=float(r.quantile(.25)), p75=float(r.quantile(.75)),
+                             correlation_spearman=float(p[[c, ref]].dropna().corr(method="spearman").iloc[0, 1])))
+    return pd.DataFrame(rows)
+
+
+# ----------------------------------------------------------------------------------------
+# 11. Robustesse et physique (sensibilite aux parametres, effet vitesse, diagramme de Campbell)
+# ----------------------------------------------------------------------------------------
+def rebuild_windows(samples_list: list[pd.DataFrame], reports: pd.DataFrame, line: pd.DataFrame,
+                    cfg: dict) -> pd.DataFrame:
+    """Refait le filtrage et les fenetres de 20 m avec une autre configuration (ex. autre
+    frequence de coupure), sans relire les fichiers : les echantillons gardent leur PK,
+    leur vitesse et leur passage."""
+    out = []
+    for i, sm in enumerate(samples_list):
+        w = build_windows(filter_vibrations(sm, cfg), reports.iloc[i].to_dict(), line, cfg)
+        w["file_id"] = i
+        out.append(w)
+    return pd.concat(out, ignore_index=True)
+
+
+def _stat_pipeline(W_all: pd.DataFrame, k: float = 4.0, crest: float = 4.0, seed: int = 0):
+    W = W_all[W_all["qa_ok"]].copy()
+    thr = shock_thresholds(W, k=k, crest_thr=crest)
+    W = add_window_flags(W, thr, seed=seed)
+    st, W = segment_statistics(W, thr)
+    zones = st.attrs["zones"]
+    st.attrs = {}
+    return st, zones, thr
+
+
+def sensitivity_analysis(W_by_cut: dict, base_cut: float = 2.0, k_values=(3.0, 3.5, 4.0, 4.5, 5.0),
+                         crest_values=(3.0, 3.5, 4.0, 4.5, 5.0), rec_values=(0.3, 0.4, 0.5, 0.6, 0.7),
+                         top_n: int = 20, seed: int = 0) -> pd.DataFrame:
+    """Fait varier un parametre a la fois (coupure du passe-haut, seuil d'amplitude k, seuil de
+    crete, recurrence minimale) et mesure ce qui change : zones de choc habituel, recouvrement
+    des top_n troncons les plus sollicites, correlation de rang du Vrms et du score."""
+    from scipy.stats import spearmanr
+    base_st, _, _ = _stat_pipeline(W_by_cut[base_cut], seed=seed)
+    key = ["seg", "direction"]
+    top_b = set(map(tuple, base_st.sort_values("score_stat", ascending=False).head(top_n)[key].values))
+
+    def _row(param, val, st, zones, thr, rec=0.5):
+        hab = zones[(zones["recurrence"] >= rec) & (zones["n_trips"] >= 2)] if len(zones) else zones
+        top = set(map(tuple, st.sort_values("score_stat", ascending=False).head(top_n)[key].values))
+        m = base_st.merge(st, on=key, suffixes=("", "_b"))
+        return {"paramètre": param, "valeur": val, "seuil a_peak (g)": thr["apeak_thr"],
+                "zones de choc": len(zones),
+                "zones de choc habituel (PK)": "; ".join(f"{a:.0f}–{b:.0f}" for a, b in hab[["pk_min", "pk_max"]].values),
+                f"top {top_n} en commun": len(top & top_b),
+                "ρ Vrms médian": spearmanr(m["vrms_med"], m["vrms_med_b"]).statistic,
+                "ρ score stat": spearmanr(m["score_stat"], m["score_stat_b"]).statistic}
+
+    rows = []
+    for cut in sorted(W_by_cut):
+        rows.append(_row("coupure passe-haut (Hz)", cut, *_stat_pipeline(W_by_cut[cut], seed=seed)))
+    for k in k_values:
+        rows.append(_row("seuil d'amplitude k (σ robustes)", k, *_stat_pipeline(W_by_cut[base_cut], k=k, seed=seed)))
+    for c in crest_values:
+        rows.append(_row("facteur de crête minimal", c, *_stat_pipeline(W_by_cut[base_cut], crest=c, seed=seed)))
+    st0, z0, t0 = _stat_pipeline(W_by_cut[base_cut], seed=seed)
+    for r in rec_values:
+        rows.append(_row("récurrence minimale (choc habituel)", r, st0, z0, t0, rec=r))
+    return pd.DataFrame(rows)
+
+
+def paired_speed_effect(W: pd.DataFrame, lo, hi, col: str = "vrms", n_boot: int = 500, seed: int = 0) -> dict:
+    """Effet de la vitesse a lieu egal, sans modele : pour chaque (troncon, sens, capteur)
+    traverse tantot dans la plage de vitesse lo, tantot dans la plage hi, rapport des medianes.
+    Resume : rapport median, intervalle de confiance a 95 % (bootstrap par troncon), nombre de
+    troncons. Les chocs sont exclus."""
+    W = W[~W["shock"]]
+    rows = []
+    for (sg_, dr, ps), g in W.groupby(["seg", "direction", "position"]):
+        a = g.loc[g["speed_kmh"].between(*lo), col]
+        b = g.loc[g["speed_kmh"].between(*hi), col]
+        if len(a) and len(b):
+            rows.append((sg_, dr, np.log(b.median() / a.median())))
+    out = {"vitesses comparées": f"{lo[0]}–{lo[1]} → {hi[0]}–{hi[1]} km/h", "bande": col}
+    if len(rows) < 3:
+        return {**out, "tronçons": len(rows), "rapport": np.nan, "IC95 bas": np.nan, "IC95 haut": np.nan,
+                "sens est (part)": np.nan, "hausse (part)": np.nan}
+    p = pd.DataFrame(rows, columns=["seg", "direction", "r"])
+    segs = p["seg"].unique()
+    rng = np.random.default_rng(seed)
+    pi = p.set_index("seg")["r"]
+    bs = [np.median(pi.loc[rng.choice(segs, len(segs))]) for _ in range(n_boot)]
+    return {**out, "tronçons": len(segs), "rapport": float(np.exp(p["r"].median())),
+            "IC95 bas": float(np.exp(np.quantile(bs, .025))), "IC95 haut": float(np.exp(np.quantile(bs, .975))),
+            "sens est (part)": float((p["direction"] > 0).mean()), "hausse (part)": float((p["r"] > 0).mean())}
+
+
+def campbell_frames(samples_list: list[pd.DataFrame], frame_s: float = 2.0, nperseg: int = 200):
+    """Spectres sur des trames de frame_s secondes en marche (signal filtre, somme des 3 axes),
+    avec la vitesse moyenne de chaque trame : materiau du diagramme de Campbell."""
+    n = int(frame_s * FS)
+    f, P, meta = None, [], []
+    for i, sm in enumerate(samples_list):
+        ok = (~sm["edge"].to_numpy()) & np.isfinite(sm["speed_kmh"].to_numpy()) & (sm["run"].to_numpy() >= 0)
+        ch = sm["chunk"].to_numpy()
+        a = sm[["ax", "ay", "az"]].to_numpy(np.float64)
+        v = sm["speed_kmh"].to_numpy()
+        idx = np.flatnonzero(ok)
+        if len(idx) < n:
+            continue
+        br = np.r_[0, np.flatnonzero((np.diff(idx) != 1) | (np.diff(ch[idx]) != 0)) + 1, len(idx)]
+        for b0, b1 in zip(br[:-1], br[1:]):
+            seg = idx[b0:b1]
+            for k in range(0, len(seg) - n + 1, n):
+                j = seg[k:k + n]
+                f, p = signal.welch(a[j], fs=FS, nperseg=nperseg, axis=0)
+                P.append(p.sum(axis=1).astype(np.float32))
+                meta.append((i, float(np.nanmean(v[j]))))
+    return f, np.vstack(P), pd.DataFrame(meta, columns=["file_id", "speed_kmh"])
+
+
+def campbell_map(f, P, speed, v_edges, min_frames: int = 3) -> np.ndarray:
+    """Matrice log10(DSP mediane) [frequence x classe de vitesse]."""
+    img = np.full((len(f), len(v_edges) - 1), np.nan)
+    for j in range(len(v_edges) - 1):
+        m = (speed >= v_edges[j]) & (speed < v_edges[j + 1])
+        if m.sum() >= min_frames:
+            img[:, j] = np.log10(np.median(P[m], axis=0))
+    return img
+
+
+def speed_order(f, P, speed, v_min: float = 40.0, ratio_range=(0.55, 1.0)) -> dict:
+    """Raie proportionnelle a la vitesse (ordre de rotation) : pour chaque trame au-dessus de
+    v_min, frequence du maximum spectral dans [ratio_range] x vitesse ; pente par regression
+    a l'origine (Hz par km/h) et periode spatiale correspondante."""
+    m = speed >= v_min
+    fr = []
+    for p_, v_ in zip(P[m], speed[m]):
+        band = (f >= ratio_range[0] * v_) & (f <= ratio_range[1] * v_) & (f < 0.49 * FS)
+        if band.sum() >= 3:
+            fr.append((v_, f[band][np.argmax(p_[band])]))
+    fr = np.array(fr)
+    slope = float(np.median(fr[:, 1] / fr[:, 0]))
+    resid = fr[:, 1] - slope * fr[:, 0]
+    return dict(hz_per_kmh=slope, spatial_period_m=float(1 / (slope * 3.6)),
+                frac_within_2hz=float((np.abs(resid) <= 2).mean()), n_frames=len(fr))
+
+
+def zones_by_session(W: pd.DataFrame, session: pd.Series) -> pd.DataFrame:
+    """Zones de choc recalculees separement pour chaque journee (ou session) : un defaut de voie
+    reel doit reapparaitre d'un jour a l'autre."""
+    rows = []
+    for s, g in W.groupby(session.to_numpy()):
+        z = shock_zones(g)
+        for r in z.itertuples():
+            rows.append(dict(session=str(s), pk_min=r.pk_min, pk_max=r.pk_max, type=r.type,
+                             passages=f"{r.n_trips_shock}/{r.n_trips}", apeak_max=r.apeak_max))
+    return pd.DataFrame(rows)

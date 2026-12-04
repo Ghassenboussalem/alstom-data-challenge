@@ -1,0 +1,8 @@
+- **Données** : 3 fichiers, 2.1 M échantillons, 21 passages du train, 6,566 fenêtres de 20 m valides, ligne de référence de 7.07 km.
+- **Qualité** : 4,933 points GPS contredits par l'accéléromètre, 110 PK corrigés et 2,276 PK comblés par consensus entre capteurs.
+- **Chocs** : seuil a_peak ≥ 1.01 g et crête ≥ 4 ; 2 zone(s) de choc habituel : PK 5360–5420 (6/9 passages, 2.9 g, 48 km/h); PK 5560–5620 (2/2 passages, 2.4 g, 37 km/h).
+- **Jumeau numérique (Random Forest)** : validation R² = 0.46 / MAE = 0.030 g ; exemple PK 2400–3600 : R² = 0.67 / MAE = 0.026 g (référence vitesse seule : MAE = 0.036 g).
+- **Test spatial de référence (6 portions de 1,2 km retirées tour à tour)** : R² moyen = 0.50 (pire portion 0.09), MAE = 0.029 g ; référence vitesse seule R² = 0.02 ; le modèle gagne sur 6/6 portions.
+- **Sensibilité** : les 2 zones de choc habituel sont retrouvées dans 18/19 configurations de paramètres.
+- **Vitesse** : raie de rotation à 0.772 Hz par km/h (période 0.36 m) ; à lieu égal, 64-72 → 76-84 km/h : ×1.42 (IC 95 % 1.30–1.89) mais sur 6 tronçons seulement.
+- **Comparaison** : ρ(stat, IA) = 0.59 ; Accord : normal : 608, Explique par l'exploitation (stat seule) : 63, Point chaud confirme (stat + IA) : 9, Anomalie masquee (IA seule) : 7.

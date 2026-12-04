@@ -1,0 +1,55 @@
+{
+  "cfg": {
+    "hp_cut_hz": 2.0,
+    "hp_order": 4,
+    "bands_hz": [
+      [
+        2,
+        10
+      ],
+      [
+        10,
+        30
+      ],
+      [
+        30,
+        60
+      ],
+      [
+        60,
+        95
+      ]
+    ],
+    "edge_s": 0.5,
+    "chunk_max_gap_s": 1.0,
+    "chunk_max_missing": 5,
+    "seg_len_m": 20.0,
+    "line_min_speed_kmh": 20.0,
+    "line_bin_m": 5.0,
+    "line_max_mad_m": 8.0,
+    "line_smooth_m": 75.0,
+    "max_lateral_m": 20.0,
+    "moving_kmh": 3.0,
+    "min_speed_kmh": 5.0,
+    "min_coverage": 0.75,
+    "vmax_kmh": 120.0,
+    "stop_vib_g": 0.012,
+    "max_accel_ms2": 1.5,
+    "max_lateral_dev_m": 15.0,
+    "max_jump_m": 10.0,
+    "interp_max_s": 3.0
+  },
+  "seuils_chocs": {
+    "apeak_thr": 1.0146651099513462,
+    "crest_thr": 4.0,
+    "k": 4.0,
+    "apeak_median": 0.36871836406441116,
+    "apeak_quantile_of_thr": 0.9926896131586963,
+    "crest_median": 2.3801234663718707
+  },
+  "test_pk": [
+    2400,
+    3600
+  ],
+  "modele": "Random Forest"
+}

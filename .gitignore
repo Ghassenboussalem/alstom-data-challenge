@@ -1,0 +1,11 @@
+# Raw data: confidential (Alstom) and too large for GitHub. Each member puts the zips in data/ locally.
+data/
+*.zip
+*.mp4
+*.pdf
+# Python / Jupyter
+__pycache__/
+.ipynb_checkpoints/
+*.pyc
+.venv/
+venv/
