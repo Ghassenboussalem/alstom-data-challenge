@@ -1,5 +1,7 @@
 # Data Challenge IA PAU 2026 – ALSTOM : vibrations des moteurs du métro de Pau
 
+**Commencer par `GUIDE_EQUIPE.html`** (à ouvrir dans un navigateur) : explication du sujet, des données, des méthodes, des résultats, des livrables et du plan d'équipe.
+
 Pipeline complet et reproductible :
 
 1. collecte et nettoyage des données des DataLoggers ;
