@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Team guide – Alstom Data Challenge IA PAU 2026</title>
+<title>Guide d'équipe – Data Challenge IA PAU 2026, sujet Alstom</title>
 <style>
   :root {
     --ink: #1d2430; --muted: #5b6573; --line: #e3e7ee; --bg: #f6f8fb; --card: #ffffff;
@@ -12,19 +12,18 @@
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
-  body { margin: 0; font: 15px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--ink); background: var(--bg); }
-  nav { position: fixed; top: 0; left: 0; bottom: 0; width: 250px; background: #13233d; color: #cfd8e6; padding: 22px 16px; overflow-y: auto; }
+  body { margin: 0; font: 15px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--ink); background: var(--bg); overflow-x: hidden; }
+  nav { position: fixed; top: 0; left: 0; bottom: 0; width: 260px; background: #13233d; color: #cfd8e6; padding: 22px 16px; overflow-y: auto; }
   nav .brand { color: #fff; font-weight: 700; font-size: 15px; line-height: 1.3; margin-bottom: 4px; }
   nav .sub { font-size: 12px; color: #8fa0b8; margin-bottom: 18px; }
   nav a { display: block; color: #cfd8e6; text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 14px; }
   nav a:hover, nav a.active { background: #22385c; color: #fff; }
   nav .num { display: inline-block; width: 22px; color: #7f93b2; }
-  main { margin-left: 250px; padding: 32px 48px 80px; max-width: 1150px; }
+  main { margin-left: 260px; padding: 32px 48px 80px; max-width: 1160px; }
   h1 { font-size: 28px; margin: 0 0 6px; }
   h2 { font-size: 22px; margin: 0 0 14px; padding-top: 8px; }
   h3 { font-size: 16px; margin: 22px 0 8px; }
   section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 26px 30px; margin: 22px 0; scroll-margin-top: 16px; overflow-x: auto; }
-  body { overflow-x: hidden; }
   .lead { color: var(--muted); font-size: 16px; margin: 0 0 8px; }
   .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); margin-right: 6px; }
   table { border-collapse: collapse; width: 100%; margin: 10px 0 6px; font-size: 14px; }
@@ -68,379 +67,384 @@
 
 <nav>
   <div class="brand">Alstom · Data Challenge<br>IA PAU 2026</div>
-  <div class="sub">Team guide — Friday dataset</div>
-  <a href="#overview"><span class="num">0</span>Overview</a>
-  <a href="#brief"><span class="num">1</span>What they ask</a>
-  <a href="#data"><span class="num">2</span>Input data &amp; traps</a>
-  <a href="#stats"><span class="num">3</span>Method A: statistics</a>
-  <a href="#twin"><span class="num">4</span>Method B: digital twin</a>
-  <a href="#results"><span class="num">5</span>Results</a>
-  <a href="#answer"><span class="num">6</span>Stats vs AI answer</a>
-  <a href="#robust"><span class="num">7</span>Robustness &amp; physics</a>
-  <a href="#deliv"><span class="num">8</span>Deliverables &amp; outputs</a>
-  <a href="#limits"><span class="num">9</span>Limits &amp; open questions</a>
-  <a href="#team"><span class="num">10</span>Team plan</a>
-  <a href="#jury"><span class="num">11</span>Likely jury questions</a>
+  <div class="sub">Guide d'équipe — dataset du vendredi</div>
+  <a href="#overview"><span class="num">0</span>Vue d'ensemble</a>
+  <a href="#brief"><span class="num">1</span>Ce que demande le sujet</a>
+  <a href="#data"><span class="num">2</span>Données et pièges</a>
+  <a href="#stats"><span class="num">3</span>Méthode A : statistique</a>
+  <a href="#twin"><span class="num">4</span>Méthode B : jumeau numérique</a>
+  <a href="#results"><span class="num">5</span>Résultats</a>
+  <a href="#answer"><span class="num">6</span>Réponse stat vs IA</a>
+  <a href="#robust"><span class="num">7</span>Robustesse et physique</a>
+  <a href="#deliv"><span class="num">8</span>Livrables et fichiers</a>
+  <a href="#limits"><span class="num">9</span>Limites et questions</a>
+  <a href="#team"><span class="num">10</span>Plan d'équipe</a>
+  <a href="#jury"><span class="num">11</span>Questions du jury</a>
+  <a href="GUIDE_EQUIPE_EN.html" style="margin-top:14px;font-size:12px;color:#8fa0b8">English version</a>
 </nav>
 
 <main>
 
 <!-- 0 ─────────────────────────────────────────── -->
 <section id="overview">
-  <span class="tag">Read this first</span>
-  <h1>Alstom subject: where on the line do the metro motors suffer?</h1>
-  <p class="lead">This page explains what the challenge asks, what the data is, what our pipeline does, what it found, and what is left to do. All numbers come from the <b>Friday dataset</b> only; they will be regenerated when the second dataset arrives.</p>
+  <span class="tag">À lire en premier</span>
+  <h1>Sujet Alstom : où, sur la ligne, les moteurs du métro souffrent-ils ?</h1>
+  <p class="lead">Cette page explique ce que demande le challenge, ce que contiennent les données, ce que fait notre pipeline, ce qu'il a trouvé et ce qu'il reste à faire. Tous les chiffres viennent du <b>dataset du vendredi</b> uniquement ; ils seront recalculés à l'arrivée du second dataset.</p>
 
   <div class="flow">
-    <div class="step"><b>Input</b>3 CSV files, 2.1 M vibration samples, GPS + accelerometer</div>
+    <div class="step"><b>Entrée</b>3 fichiers CSV, 2,1 M d'échantillons de vibration, GPS + accéléromètre</div>
     <div class="arrow">→</div>
-    <div class="step"><b>Clean</b>Fix clock, GPS glitches, gaps; place every sample on the line (PK)</div>
+    <div class="step"><b>Nettoyage</b>Horloge, glitchs GPS, trous ; chaque mesure est placée sur la ligne (PK)</div>
     <div class="arrow">→</div>
-    <div class="step"><b>Method A — Statistics</b>20 m sections: Vrms, a_peak, shocks, Drel, ranking</div>
+    <div class="step"><b>Méthode A — Statistique</b>Tronçons de 20 m : Vrms, a_peak, chocs, Drel, classement</div>
     <div class="arrow">→</div>
-    <div class="step"><b>Method B — Digital twin</b>AI predicts the <i>normal</i> vibration; big gap = anomaly</div>
+    <div class="step"><b>Méthode B — Jumeau numérique</b>L'IA prédit la vibration <i>normale</i> ; gros écart = anomalie</div>
     <div class="arrow">→</div>
-    <div class="step"><b>Output</b>Interactive map, summary note, answer “stats vs AI”</div>
+    <div class="step"><b>Sortie</b>Carte interactive, note de synthèse, réponse « stat vs IA »</div>
   </div>
 
   <div class="grid">
-    <div class="kpi"><div class="v">2</div><div class="l">zones of <b>habitual shocks</b> (real track defects): PK 5 360–5 420 and 5 560–5 620</div></div>
-    <div class="kpi"><div class="v">R² 0.50</div><div class="l">AI on track stretches it never saw (vs 0.02 for “speed only”)</div></div>
-    <div class="kpi"><div class="v">63</div><div class="l">sections the statistics call “critical” that the AI says are just driven fast</div></div>
-    <div class="kpi"><div class="v">18 / 19</div><div class="l">parameter settings that find the same 2 shock zones (results are robust)</div></div>
+    <div class="kpi"><div class="v">2</div><div class="l">zones de <b>chocs habituels</b> (vrais défauts de voie) : PK 5 360–5 420 et 5 560–5 620</div></div>
+    <div class="kpi"><div class="v">R² 0,50</div><div class="l">IA sur des portions de ligne jamais vues (contre 0,02 pour « vitesse seule »)</div></div>
+    <div class="kpi"><div class="v">63</div><div class="l">tronçons jugés « critiques » par la statistique, mais seulement parcourus vite selon l'IA</div></div>
+    <div class="kpi"><div class="v">18 / 19</div><div class="l">réglages de paramètres qui retrouvent les 2 mêmes zones de choc (résultats robustes)</div></div>
   </div>
 
-  <a class="btn" href="outputs/carte_vibrations_metro_pau.html" target="_blank">Open the interactive map</a>
-  <a class="btn alt" href="NOTE_DE_SYNTHESE.md" target="_blank">Summary note (FR)</a>
+  <a class="btn" href="outputs/carte_vibrations_metro_pau.html" target="_blank">Ouvrir la carte interactive</a>
+  <a class="btn alt" href="NOTE_DE_SYNTHESE.md" target="_blank">Note de synthèse</a>
   <a class="btn alt" href="DataChallenge_Alstom_Vibrations.ipynb" target="_blank">Notebook</a>
 </section>
 
 <!-- 1 ─────────────────────────────────────────── -->
 <section id="brief">
-  <h2>1. What the challenge asks</h2>
-  <p><b>The story.</b> A metro runs on a track. Where the track is damaged (worn rail, bad joint, switch), the train's <b>motors</b> get shaken and hit. Over time this wears the motors out. Alstom wants to know <b>where on the line the motors suffer most</b>, to target track maintenance.</p>
-  <p><b>The equipment.</b> A box called a <i>DataLogger</i> is fixed on a motor. It records <b>GPS</b> (position, speed) 10 times per second and an <b>accelerometer</b> (vibration on X, Y, Z) 200 times per second, plus temperatures.</p>
+  <h2>1. Ce que demande le sujet</h2>
+  <p><b>L'histoire.</b> Un métro roule sur une voie. Là où la voie est abîmée (rail usé, joint mal aligné, aiguillage), les <b>moteurs</b> du train sont secoués et encaissent des chocs. À la longue, cela les fatigue. Alstom veut savoir <b>où, sur la ligne, les moteurs souffrent le plus</b>, pour cibler la maintenance des voies.</p>
+  <p><b>Le matériel.</b> Un boîtier appelé <i>DataLogger</i> est fixé sur un moteur. Il enregistre le <b>GPS</b> (position, vitesse) 10 fois par seconde et un <b>accéléromètre</b> (vibrations sur X, Y, Z) 200 fois par seconde, ainsi que des températures.</p>
 
-  <h3>The mission (brief, page 4)</h3>
+  <h3>La mission (sujet, page 4)</h3>
   <table>
-    <tr><th>#</th><th>Step</th><th>In plain words</th></tr>
-    <tr><td>1</td><td><i>Collect – Combine – Complete</i></td><td>Load the data, clean it, fix wrong dates, find missing parts</td></tr>
-    <tr><td>2</td><td><b>Statistical method</b></td><td>Cut the line into <b>20 m sections</b>; per section compute Vrms, a_peak, Drel; rank sections from calm to critical</td></tr>
-    <tr><td>3</td><td><b>Digital twin (AI)</b></td><td>Learn the <i>normal</i> vibration from driving conditions; where measured ≫ predicted → anomaly, probably the track</td></tr>
-    <tr><td>4</td><td>Conclusions</td><td>(a) <b>Map</b> of the most stressed zones. (b) <b>When does the AI bring information the statistics don't, and when are statistics more reliable?</b></td></tr>
+    <tr><th>#</th><th>Étape</th><th>En clair</th></tr>
+    <tr><td>1</td><td><i>Collect – Combine – Complete</i></td><td>Charger les données, les nettoyer, corriger les dates fausses, repérer les portions manquantes</td></tr>
+    <tr><td>2</td><td><b>Méthode statistique</b></td><td>Découper la ligne en <b>tronçons de 20 m</b> ; pour chacun, calculer Vrms, a_peak, Drel ; classer les tronçons du plus calme au plus critique</td></tr>
+    <tr><td>3</td><td><b>Jumeau numérique (IA)</b></td><td>Apprendre la vibration <i>normale</i> à partir des conditions de circulation ; là où mesuré ≫ prédit → anomalie, probablement liée à la voie</td></tr>
+    <tr><td>4</td><td>Conclusions</td><td>(a) Une <b>carte</b> des zones les plus sollicitées. (b) <b>Dans quels cas l'IA apporte-t-elle une information que la statistique ne donne pas, et dans quels cas la statistique est-elle plus fiable ?</b></td></tr>
   </table>
 
-  <h3>Rules that matter</h3>
+  <h3>Les règles importantes</h3>
   <ul>
-    <li>Prove the model works on <b>parts of the trip it never saw</b>. A <b>random split of CSV rows is forbidden</b>.</li>
-    <li>Report <b>MAE, RMSE, R²</b>, with validation and final test <b>separately</b>; show real vs predicted, error distribution, MAE/RMSE comparison.</li>
-    <li>Data comes in <b>two batches</b> (Friday + later in the weekend). Final results must use <b>both</b>.</li>
-    <li>Variables marked <b>Oui*</b> (gyroscopes, external thermocouples) are for exploration only — <b>not</b> model inputs.</li>
-    <li>Drel is a <b>relative</b> index, never a motor lifetime.</li>
-    <li>“No mechanical knowledge needed” — and <i>“Surprenez-nous !”</i></li>
+    <li>Prouver que le modèle fonctionne sur des <b>parties du trajet qu'il n'a jamais vues</b>. Une <b>séparation aléatoire des lignes du CSV est interdite</b> (voir section 4).</li>
+    <li>Donner <b>MAE, RMSE et R²</b>, avec la validation et le test final <b>présentés séparément</b> ; montrer réel vs prédit, la distribution des erreurs et la comparaison MAE/RMSE.</li>
+    <li>Les données arrivent en <b>deux fois</b> (vendredi + plus tard dans le week-end). Les résultats finaux doivent utiliser <b>les deux</b>.</li>
+    <li>Les variables notées <b>Oui*</b> (gyromètres, thermocouples externes) servent à l'exploration uniquement : <b>jamais</b> comme entrées du modèle.</li>
+    <li>Drel est un indice <b>relatif</b>, jamais une durée de vie du moteur.</li>
+    <li>« Aucune connaissance mécanique n'est nécessaire » — et <i>« Surprenez-nous ! »</i></li>
   </ul>
-  <div class="box key"><p><b>The core idea in one line:</b> statistics say <i>“this section shakes a lot”</i>; the AI says <i>“this section shakes more than it should, given how fast the train was going”</i>. The jury wants us to explain the difference.</p></div>
+  <div class="box key"><p><b>L'idée centrale en une ligne :</b> la statistique dit <i>« ce tronçon vibre beaucoup »</i> ; l'IA dit <i>« ce tronçon vibre plus qu'il ne devrait, compte tenu de la vitesse du train »</i>. Le jury veut qu'on explique la différence.</p></div>
 </section>
 
 <!-- 2 ─────────────────────────────────────────── -->
 <section id="data">
-  <h2>2. Input data and the traps in it</h2>
-  <h3>What we received on Friday</h3>
-  <p>Three files, all <b>train 2</b>, all on the <b>same car (M1)</b>, on <b>3 different motors</b>, recorded <b>at the same time</b> (night of 24–25 Aug 2026, 22:40 → 00:33).</p>
+  <h2>2. Les données d'entrée et leurs pièges</h2>
+  <h3>Ce que nous avons reçu vendredi</h3>
+  <p>Trois fichiers, tous de la <b>rame 2</b>, tous sur la <b>même voiture (M1)</b>, sur <b>3 moteurs différents</b>, enregistrés <b>en même temps</b> (nuit du 24 au 25 août 2026, de 22 h 40 à 0 h 33).</p>
   <table>
-    <tr><th>File</th><th>Position</th><th class="num">Duration</th><th class="num">Samples</th></tr>
-    <tr><td><code>Metro de Pau 1970-01-01 2 M1-B1-TM2</code></td><td>front bogie B1, motor 2</td><td class="num">93 min</td><td class="num">1.12 M</td></tr>
-    <tr><td><code>Metro de Pau 2026-08-25 2 M1-B2-TM1</code></td><td>rear bogie B2, motor 1</td><td class="num">39 min</td><td class="num">0.47 M</td></tr>
-    <tr><td><code>Metro de Pau 2026-08-25 2 M1-B2-TM2</code></td><td>rear bogie B2, motor 2</td><td class="num">40 min</td><td class="num">0.47 M</td></tr>
+    <tr><th>Fichier</th><th>Position</th><th class="num">Durée</th><th class="num">Échantillons</th></tr>
+    <tr><td><code>Metro de Pau 1970-01-01 2 M1-B1-TM2</code></td><td>bogie avant B1, moteur 2</td><td class="num">93 min</td><td class="num">1,12 M</td></tr>
+    <tr><td><code>Metro de Pau 2026-08-25 2 M1-B2-TM1</code></td><td>bogie arrière B2, moteur 1</td><td class="num">39 min</td><td class="num">0,47 M</td></tr>
+    <tr><td><code>Metro de Pau 2026-08-25 2 M1-B2-TM2</code></td><td>bogie arrière B2, moteur 2</td><td class="num">40 min</td><td class="num">0,47 M</td></tr>
   </table>
-  <p><b>What the train did:</b> left the depot, made <b>4 round trips</b> on a ~7 km line (stops near PK 0, 2 843, 5 454 and the depot), returned to the depot → <b>21 passes</b>, each spot seen 3–4 times per direction. Repetition is what lets us separate a real defect from chance.</p>
-  <p><b>Columns used:</b> <code>time, latitude, longitude, speed, accx1, accy1, accz1</code> (+ <code>sync_point</code> for the clock). Not used: battery, second accelerometer, error code (“Non”), gyroscopes and thermocouples (“Oui*”), altitude (unreliable).</p>
+  <p><b>Ce qu'a fait le train :</b> sortie du dépôt, <b>4 allers-retours</b> sur une ligne d'environ 7 km (arrêts vers les PK 0, 2 843 et 5 454, plus le dépôt), puis retour au dépôt → <b>21 passages</b> ; chaque endroit est vu 3 à 4 fois par sens. C'est cette répétition qui permet de distinguer un vrai défaut d'un hasard.</p>
+  <p><b>Colonnes utilisées :</b> <code>time, latitude, longitude, speed, accx1, accy1, accz1</code> (+ <code>sync_point</code> pour l'horloge). Non utilisées : tension batterie, second accéléromètre, code erreur (« Non »), gyromètres et thermocouples (« Oui* »), altitude (peu fiable).</p>
 
-  <figure><img src="outputs/figures/01_deroule_essai.png" alt="Position and speed over time"><figcaption>The night of tests: position along the line (top) and speed (bottom) for the 3 sensors.</figcaption></figure>
+  <figure><img src="outputs/figures/01_deroule_essai.png" alt="Position et vitesse au cours du temps"><figcaption>La nuit d'essais : position sur la ligne (en haut) et vitesse (en bas) pour les 3 capteurs.</figcaption></figure>
 
-  <h3>The traps we found and fixed</h3>
+  <h3>Les pièges trouvés et corrigés</h3>
   <table>
-    <tr><th>#</th><th>Trap</th><th>Fix</th></tr>
-    <tr><td>1</td><td>File named <b>“1970-01-01”</b></td><td>Timestamps inside are valid (same night). Only the name is wrong.</td></tr>
-    <tr><td>2</td><td><b>Clock goes backwards</b> by 0.1 s at times</td><td>Rebuilt a clean 200 Hz timeline from the <code>sync_point</code> counter (1 GPS point = 20 samples)</td></tr>
-    <tr><td>3</td><td><b>Speed spikes</b> up to 320 km/h</td><td>Spike filter (Hampel)</td></tr>
-    <tr><td>4</td><td><b>Ghost movement</b>: GPS says 124 km/h while stopped</td><td>Accelerometer as lie detector (stopped train &lt; 0.012 g). <b>4 933 GPS points rejected</b></td></tr>
-    <tr><td>5</td><td>One box's GPS <b>8 m sideways</b></td><td>Per-box bias measured and removed</td></tr>
-    <tr><td>6</td><td><b>GPS gaps</b></td><td>Other boxes are at known distances → <b>110 positions corrected, 2 276 filled</b> by consensus</td></tr>
-    <tr><td>7</td><td>Axes Y and Z at <b>−1 g</b> on average (calibration)</td><td>Removed by the 2 Hz high-pass filter</td></tr>
-    <tr><td>8</td><td><b>Altitude</b> differs 6–12 m between boxes</td><td>Not used (slope ignored — stated as a limit)</td></tr>
-    <tr><td>9</td><td>Rear boxes (B2) record only <b>above ~15 km/h</b></td><td>Known coverage gap at stations</td></tr>
-    <tr><td>10</td><td><b>GPS coordinates are relocated</b>: the line crosses buildings in Pau, no railway on OpenStreetMap</td><td>Distances along the line (PK) remain valid; the map cannot confirm what is physically there</td></tr>
+    <tr><th>#</th><th>Piège</th><th>Correction</th></tr>
+    <tr><td>1</td><td>Fichier nommé <b>« 1970-01-01 »</b></td><td>Les horodatages à l'intérieur sont valides (même nuit). Seul le nom est faux.</td></tr>
+    <tr><td>2</td><td><b>L'horloge recule</b> parfois de 0,1 s</td><td>Base de temps propre à 200 Hz reconstruite à partir du compteur <code>sync_point</code> (1 point GPS = 20 échantillons)</td></tr>
+    <tr><td>3</td><td><b>Pics de vitesse</b> jusqu'à 320 km/h</td><td>Filtre anti-pics (Hampel)</td></tr>
+    <tr><td>4</td><td><b>Mouvement fantôme</b> : le GPS annonce 124 km/h train à l'arrêt</td><td>L'accéléromètre sert de détecteur de mensonge (train à l'arrêt &lt; 0,012 g). <b>4 933 points GPS rejetés</b></td></tr>
+    <tr><td>5</td><td>GPS d'un boîtier décalé de <b>8 m</b> sur le côté</td><td>Biais propre à chaque boîtier mesuré et retiré</td></tr>
+    <tr><td>6</td><td><b>Trous GPS</b></td><td>Les autres boîtiers sont à distance connue → <b>110 positions corrigées, 2 276 comblées</b> par consensus</td></tr>
+    <tr><td>7</td><td>Axes Y et Z à <b>−1 g</b> en moyenne (étalonnage)</td><td>Supprimé par le filtre passe-haut à 2 Hz</td></tr>
+    <tr><td>8</td><td><b>Altitude</b> différente de 6 à 12 m selon les boîtiers</td><td>Non utilisée (pente ignorée, indiqué dans les limites)</td></tr>
+    <tr><td>9</td><td>Les boîtiers arrière (B2) n'enregistrent <b>qu'au-dessus de ~15 km/h</b></td><td>Trou de couverture connu près des stations</td></tr>
+    <tr><td>10</td><td><b>Coordonnées GPS déplacées</b> : la ligne traverse des bâtiments à Pau, aucune voie ferrée sur OpenStreetMap</td><td>Les distances le long de la ligne (PK) restent valables ; la carte ne permet pas de voir ce qu'il y a physiquement</td></tr>
   </table>
-  <figure><img src="outputs/figures/02_glitch_gps.png" alt="GPS glitch"><figcaption>Trap 4: GPS reports high speed (top) while the accelerometer shows the train is stopped (bottom).</figcaption></figure>
+  <figure><img src="outputs/figures/02_glitch_gps.png" alt="Glitch GPS"><figcaption>Piège 4 : le GPS annonce une vitesse élevée (en haut) alors que l'accéléromètre montre le train à l'arrêt (en bas).</figcaption></figure>
 
-  <div class="box ok"><p><b>Proof the data is good:</b> the 3 boxes are on the same car, so the rear bogie must feel the front bogie's bumps <b>11 m later</b>. Cross-correlating the vibrations finds exactly <b>11.0 m</b>, matching the GPS. So the sensors are synchronised, the positioning is accurate to about a metre, and the vibrations really come from the track.</p></div>
-  <p><b>Final clean data:</b> <b>6 566 valid windows</b> (99 %). A window = one sensor × one pass × one 20 m section.</p>
+  <div class="box ok"><p><b>Preuve que les données sont bonnes :</b> les 3 boîtiers sont sur la même voiture, donc le bogie arrière doit ressentir les bosses du bogie avant <b>11 m plus tard</b>. La corrélation des vibrations retrouve exactement <b>11,0 m</b>, comme le GPS. Les capteurs sont donc synchronisés, le positionnement est précis au mètre près, et les vibrations viennent bien de la voie.</p></div>
+  <p><b>Données finales :</b> <b>6 566 fenêtres valides</b> (99 %). Une fenêtre = un capteur × un passage × un tronçon de 20 m.</p>
 </section>
 
 <!-- 3 ─────────────────────────────────────────── -->
 <section id="stats">
-  <h2>3. Method A — statistics on 20 m sections</h2>
-  <h3>Step 1 · Cut the line into 20 m sections</h3>
-  <p>The line is 7 070 m long → about <b>354 sections</b>. GPS gives latitude/longitude, not “metres along the track”, so we draw the line from all GPS points and project every measurement on it to get its <b>PK</b> (distance from the start). Every pass over the same spot lands in the same section. At 80 km/h, crossing 20 m takes ~0.9 s ≈ 180 samples.</p>
+  <h2>3. Méthode A — statistique sur des tronçons de 20 m</h2>
+  <h3>Étape 1 · Découper la ligne en tronçons de 20 m</h3>
+  <p>La ligne fait 7 070 m → environ <b>354 tronçons</b>. Le GPS donne une latitude et une longitude, pas des « mètres le long de la voie » : on trace donc la ligne à partir de tous les points GPS, puis on projette chaque mesure dessus pour obtenir son <b>PK</b> (point kilométrique, distance depuis le début de la ligne). Chaque passage au même endroit tombe dans le même tronçon. À 80 km/h, traverser 20 m prend ~0,9 s ≈ 180 échantillons.</p>
 
-  <h3>Step 2 · Clean the vibration signal</h3>
-  <p>The raw accelerometer also sees gravity, braking/acceleration and car-body sway (all below ~1 Hz). The brief wants the vibration <b>the motor</b> feels, so we keep only what is faster than <b>2 Hz</b> (Butterworth high-pass, order 4, zero phase). The choice is justified by the spectra:</p>
-  <figure><img src="outputs/figures/04_spectres.png" alt="Spectra"><figcaption>Vibration spectra. The red line is the 2 Hz cut: slow movements on the left, motor and bogie vibration on the right.</figcaption></figure>
+  <h3>Étape 2 · Nettoyer le signal de vibration</h3>
+  <p>L'accéléromètre brut mesure aussi la gravité, les accélérations et freinages, et le balancement de la caisse (tout cela sous ~1 Hz). Le sujet veut la vibration <b>subie par le moteur</b> : on garde donc uniquement ce qui est plus rapide que <b>2 Hz</b> (passe-haut de Butterworth, ordre 4, phase nulle). Ce choix est justifié par les spectres :</p>
+  <figure><img src="outputs/figures/04_spectres.png" alt="Spectres"><figcaption>Spectres des vibrations. Le trait rouge marque la coupure à 2 Hz : mouvements lents à gauche, vibrations du moteur et du bogie à droite.</figcaption></figure>
 
-  <h3>Step 3 · Three numbers per window</h3>
+  <h3>Étape 3 · Trois indicateurs par fenêtre</h3>
   <table>
-    <tr><th>Indicator</th><th>Formula</th><th>Meaning</th><th>Typical value</th></tr>
-    <tr><td><b>Vrms</b></td><td>√(RMSx² + RMSy² + RMSz²)</td><td>Average shaking strength</td><td>~0.16 g at 80 km/h</td></tr>
-    <tr><td><b>a_peak</b></td><td>max of √(ax² + ay² + az²)</td><td>The biggest single hit</td><td>median 0.37 g; up to 2.9 g</td></tr>
-    <tr><td><b>Crest factor</b></td><td>a_peak ÷ Vrms</td><td>Hit or just strong shaking?</td><td>median 2.4; &gt; 4 = impact</td></tr>
+    <tr><th>Indicateur</th><th>Formule</th><th>Signification</th><th>Valeur typique</th></tr>
+    <tr><td><b>Vrms</b></td><td>√(RMSx² + RMSy² + RMSz²)</td><td>Niveau moyen de vibration</td><td>~0,16 g à 80 km/h</td></tr>
+    <tr><td><b>a_peak</b></td><td>max de √(ax² + ay² + az²)</td><td>Le plus gros choc</td><td>médiane 0,37 g ; jusqu'à 2,9 g</td></tr>
+    <tr><td><b>Facteur de crête</b></td><td>a_peak ÷ Vrms</td><td>Choc ou simple vibration forte ?</td><td>médiane 2,4 ; &gt; 4 = impact</td></tr>
   </table>
-  <div class="box key"><p>Quiet road with one pothole: <b>Vrms</b> says “smooth on average”, <b>a_peak</b> says “one big bang”. We need both.</p></div>
+  <div class="box key"><p>Une route calme avec un seul nid-de-poule : le <b>Vrms</b> dit « trajet calme en moyenne », l'<b>a_peak</b> dit « un gros choc ». Il faut les deux.</p></div>
 
-  <h3>Step 4 · Shock detection</h3>
-  <p>A window is a <b>shock</b> if it is <b>strong</b> (a_peak ≥ <b>1.01 g</b> = median + 4 robust standard deviations; &lt; 1 % of windows) <b>and impulsive</b> (crest factor ≥ <b>4</b>). Result: <b>30 shock windows</b> out of 6 566.</p>
-  <figure><img src="outputs/figures/05_seuils_chocs.png" alt="Shock thresholds"><figcaption>Shock thresholds: amplitude AND impulsiveness. Red dots = shocks.</figcaption></figure>
+  <h3>Étape 4 · Détection des chocs</h3>
+  <p>Une fenêtre est un <b>choc</b> si elle est à la fois <b>forte</b> (a_peak ≥ <b>1,01 g</b> = médiane + 4 écarts-types robustes ; moins de 1 % des fenêtres) <b>et impulsive</b> (facteur de crête ≥ <b>4</b>). Résultat : <b>30 fenêtres de choc</b> sur 6 566.</p>
+  <figure><img src="outputs/figures/05_seuils_chocs.png" alt="Seuils de choc"><figcaption>Seuils de choc : amplitude ET impulsivité. Points rouges = chocs.</figcaption></figure>
 
-  <h3>Step 5 · Habitual or one-off?</h3>
+  <h3>Étape 5 · Choc habituel ou ponctuel ?</h3>
   <ul>
-    <li><b>Habitual shock</b> — happens on <b>≥ 50 % of the passes</b> through the zone → a <b>real track defect</b>.</li>
-    <li><b>One-off shock</b> — happened once (stone, chance).</li>
-    <li><b>Confirmed</b> — seen by <b>2 sensors</b> on the same pass (both bogies hit it) → origin is the track.</li>
+    <li><b>Choc habituel</b> — présent dans <b>au moins 50 % des passages</b> de la zone → <b>vrai défaut de voie</b>.</li>
+    <li><b>Choc ponctuel</b> — survenu une fois (caillou, hasard).</li>
+    <li><b>Confirmé</b> — vu par <b>2 capteurs</b> lors du même passage (les deux bogies l'ont heurté) → l'origine est la voie.</li>
   </ul>
 
-  <h3>Step 6 · Drel, the fatigue index</h3>
-  <p><code>Drel = Σ R × (Vrms/g)² × duration</code>. Strong shaking counts much more (squared), longer exposure counts more, and <b>R = 1/(1+CV)</b> (repeatability between passes) gives more weight to sections that shake the same way every time. <span class="pill-amber">Relative index — never a lifetime.</span></p>
+  <h3>Étape 6 · Drel, l'indice de fatigue</h3>
+  <p><code>Drel = Σ R × (Vrms/g)² × durée</code>. Une vibration forte compte beaucoup plus (au carré), une exposition longue compte plus, et <b>R = 1/(1+CV)</b> (répétabilité entre passages) donne plus de poids aux tronçons qui vibrent de la même façon à chaque passage. <span class="pill-amber">Indice relatif — jamais une durée de vie.</span></p>
 
-  <h3>Step 7 · Ranking</h3>
-  <p>Score per section and direction = average of the percentile ranks of median Vrms, P90 a_peak and Drel → <b>0 = calmest, 1 = most stressed</b>. Habitual-shock zones are “Critique” automatically. This is what the map colours green → red.</p>
-  <h3>Operating regimes (asked by the brief)</h3>
-  <p>Every window gets a regime: habitual shock, one-off shock, rare behaviour (isolation forest, 1 %), strong vibration (top 10 %), acceleration, braking, or normal running.</p>
-  <figure><img src="outputs/figures/06_regimes.png" alt="Regimes"><figcaption>Operating regimes in the speed / vibration plane.</figcaption></figure>
+  <h3>Étape 7 · Classement</h3>
+  <p>Score par tronçon et par sens = moyenne des rangs centiles du Vrms médian, de l'a_peak P90 et du Drel → <b>0 = le plus calme, 1 = le plus sollicité</b>. Les zones de choc habituel sont classées « Critique » d'office. C'est ce que la carte colore du vert au rouge.</p>
+  <h3>Régimes de fonctionnement (demandés par le sujet)</h3>
+  <p>Chaque fenêtre reçoit un régime : choc habituel, choc ponctuel, comportement rare (forêt d'isolement, 1 %), fortes vibrations (10 % les plus fortes), démarrage / accélération, freinage, ou fonctionnement courant.</p>
+  <figure><img src="outputs/figures/06_regimes.png" alt="Régimes"><figcaption>Régimes de fonctionnement dans le plan vitesse / niveau vibratoire.</figcaption></figure>
 </section>
 
 <!-- 4 ─────────────────────────────────────────── -->
 <section id="twin">
-  <h2>4. Method B — the digital twin (AI)</h2>
-  <p><b>Idea:</b> learn what the vibration <b>should</b> be in normal operation, then compare with what is measured. Example: at 80 km/h it naturally shakes more than at 20 km/h — the raw statistics would call that “critical”, the model knows it is normal. Conversely, a moderate vibration at low speed can be abnormal.</p>
+  <h2>4. Méthode B — le jumeau numérique (IA)</h2>
+  <p><b>Principe :</b> apprendre ce que la vibration <b>devrait être</b> en fonctionnement normal, puis comparer avec la mesure. Exemple : à 80 km/h, ça vibre forcément plus qu'à 20 km/h — la statistique brute dirait « critique », le modèle sait que c'est normal. À l'inverse, une vibration modérée à basse vitesse peut être anormale.</p>
 
   <table>
-    <tr><th>Item</th><th>Choice</th><th>Why</th></tr>
-    <tr><td>Target</td><td>log(Vrms) per window, back to g with a bias correction</td><td>Vrms is skewed; log makes errors relative</td></tr>
-    <tr><td>Inputs</td><td>speed, longitudinal acceleration (and its absolute value), direction, sensor position (bogie, motor, train), track curvature</td><td>Driving conditions + where the sensor is mounted (the brief warns sensors differ)</td></tr>
-    <tr><td><b>Not</b> used</td><td><b>No position</b> (no PK, no coordinates, no section id); nothing computed from the vibration; no “Oui*” variables</td><td>If the model knew the place, it would learn the defects as “normal” and stop detecting them. No leakage.</td></tr>
-    <tr><td>Models compared</td><td>speed-only power law (baseline), linear splines, <b>Random Forest</b>, Gradient Boosting</td><td>Random Forest has the best validation MAE → chosen</td></tr>
-    <tr><td>Anomaly score</td><td>z = robust-standardised log(measured / predicted), per section, out-of-sample</td><td>z ≥ 2 = anomaly, z ≥ 3 = strong anomaly</td></tr>
+    <tr><th>Élément</th><th>Choix</th><th>Pourquoi</th></tr>
+    <tr><td>Cible</td><td>log(Vrms) par fenêtre, ramené en g avec une correction de biais</td><td>Le Vrms est asymétrique ; le log rend les erreurs relatives</td></tr>
+    <tr><td>Entrées</td><td>vitesse, accélération longitudinale (et sa valeur absolue), sens de marche, position du capteur (bogie, moteur, rame), courbure de la voie</td><td>Conditions de circulation + emplacement du capteur (le sujet rappelle que les capteurs ne sont pas tous placés au même endroit)</td></tr>
+    <tr><td><b>Non</b> utilisé</td><td><b>Aucune position</b> (ni PK, ni coordonnées, ni numéro de tronçon) ; rien de calculé à partir de la vibration ; aucune variable « Oui* »</td><td>Si le modèle connaissait l'endroit, il apprendrait les défauts comme « normaux » et ne les détecterait plus. Aucune fuite de données.</td></tr>
+    <tr><td>Modèles comparés</td><td>loi puissance de la vitesse seule (référence), régression à splines, <b>Random Forest</b>, Gradient Boosting</td><td>Le Random Forest a la meilleure MAE de validation → retenu</td></tr>
+    <tr><td>Score d'anomalie</td><td>z = log(mesuré / prédit) standardisé de façon robuste, par tronçon, hors échantillon</td><td>z ≥ 2 = anomalie, z ≥ 3 = anomalie forte</td></tr>
   </table>
 
-  <h3>How we prove it generalises (no random split)</h3>
+  <h3>Pourquoi une séparation aléatoire est interdite</h3>
+  <p>Mélanger toutes les lignes du CSV et en tirer 20 % au hasard pour le test serait <b>truqué</b> : deux mesures voisines (à 0,1 s ou à 20 m d'écart) se ressemblent énormément, et le train passe 4 fois au même endroit. Le modèle verrait le tronçon PK 3 000 au passage n° 1 en entraînement, puis serait testé sur ce <b>même tronçon</b> au passage n° 2 : il le « reconnaîtrait » au lieu de le prédire. Le score paraîtrait excellent, mais ce serait une <b>fuite de données</b>.</p>
+  <div class="box key"><p><b>Analogie :</b> faire réviser un élève sur les exercices du livre, puis l'interroger sur <b>les mêmes exercices</b> avec un chiffre changé. Il aura 18/20, mais cela ne prouve pas qu'il sait résoudre un <b>nouvel</b> exercice. La bonne méthode : cacher au modèle <b>un morceau entier</b> (de ligne ou de temps), l'entraîner sur le reste, puis le tester sur ce morceau.</p></div>
+
+  <h3>Ce que nous avons fait</h3>
   <table>
-    <tr><th>Test</th><th class="num">R²</th><th class="num">MAE</th><th>Speed-only baseline</th></tr>
-    <tr><td>Validation, 5 spatial blocks (used to choose the model)</td><td class="num">0.46</td><td class="num">0.030 g</td><td>R² ≈ 0</td></tr>
-    <tr><td><b>Main test: each of the 6 stretches of 1.2 km held out in turn (mean)</b></td><td class="num"><b>0.50</b><br><span class="muted">worst 0.09</span></td><td class="num"><b>0.029 g</b></td><td>R² 0.02, MAE 0.042 g — model wins on <b>6 / 6</b></td></tr>
-    <tr><td>Example stretch PK 2 400–3 600</td><td class="num">0.67</td><td class="num">0.026 g</td><td>R² 0.37</td></tr>
-    <tr><td>Time test: last quarter of the night (unseen passes)</td><td class="num">0.66</td><td class="num">0.025 g</td><td>R² 0.31</td></tr>
+    <tr><th>Test</th><th>Ce qui est caché au modèle</th><th class="num">R²</th><th class="num">MAE</th><th>Référence vitesse seule</th></tr>
+    <tr><td>Validation (choix du modèle)</td><td>5 blocs de ligne contigus, hors portion d'exemple</td><td class="num">0,46</td><td class="num">0,030 g</td><td>R² ≈ 0</td></tr>
+    <tr><td><b>Test spatial principal</b></td><td>La ligne est coupée en <b>6 portions de 1,2 km</b> ; chacune est cachée à tour de rôle, le modèle est entraîné sur les 5 autres</td><td class="num"><b>0,50</b><br><span class="muted">pire 0,09</span></td><td class="num"><b>0,029 g</b></td><td>R² 0,02, MAE 0,042 g — le modèle gagne sur <b>6 / 6</b></td></tr>
+    <tr><td>Exemple détaillé</td><td>La portion PK 2 400–3 600</td><td class="num">0,67</td><td class="num">0,026 g</td><td>R² 0,37</td></tr>
+    <tr><td>Test temporel</td><td>Le dernier quart de la nuit (passages jamais vus)</td><td class="num">0,66</td><td class="num">0,025 g</td><td>R² 0,31</td></tr>
+    <tr><td>Test par journée</td><td>Toute la 2ᵉ journée (entraînement vendredi, test samedi)</td><td class="num" colspan="2">automatique avec le 2ᵉ dataset</td><td>—</td></tr>
   </table>
-  <div class="box warn"><p><b>Be transparent:</b> the PK 2 400–3 600 stretch was picked after looking at the per-stretch results, so it is only an <i>example</i>. The honest headline is the <b>mean over the 6 held-out stretches</b>. The worst stretch (PK 4 800–6 000) is the one containing the shocks — that is expected: defects should <i>not</i> be predictable by a model of normal behaviour.</p>
-  <p>With the second dataset, the notebook automatically trains on day 1 and tests on day 2.</p></div>
-  <figure><img src="outputs/figures/08_performance_modeles.png" alt="Model performance"><figcaption>The three plots the brief asks for: real vs predicted, error distribution, MAE/RMSE validation vs test.</figcaption></figure>
-  <figure><img src="outputs/figures/09_facteurs.png" alt="Factors"><figcaption>What drives vibration: speed first. Right: expected Vrms vs speed for each sensor and direction.</figcaption></figure>
-  <p><b>Sensor installations are not identical:</b> on the same pass and section, B2-TM1 reads <b>+11 %</b> and B2-TM2 <b>+7 %</b> compared with B1-TM2. That is why the sensor position is a model input.</p>
+  <div class="box warn"><p><b>Transparence :</b> la portion PK 2 400–3 600 a été retenue après avoir regardé les résultats par portion ; ce n'est qu'un <i>exemple</i>. Le résultat qui fait foi est la <b>moyenne sur les 6 portions</b>. La pire portion (PK 4 800–6 000) est celle qui contient les chocs : c'est attendu, car le modèle décrit le fonctionnement <b>normal</b> et les défauts ne doivent <i>pas</i> être prévisibles. Ils ressortent comme des écarts, et c'est précisément ce qui permet de les détecter.</p></div>
+  <figure><img src="outputs/figures/08_performance_modeles.png" alt="Performance des modèles"><figcaption>Les trois graphiques demandés par le sujet : réel vs prédit, distribution des erreurs, MAE/RMSE en validation et en test.</figcaption></figure>
+  <figure><img src="outputs/figures/09_facteurs.png" alt="Facteurs"><figcaption>Ce qui fait varier la vibration : la vitesse d'abord. À droite : Vrms attendu en fonction de la vitesse, par capteur et par sens.</figcaption></figure>
+  <p><b>Les installations des capteurs ne sont pas identiques :</b> au même passage et au même tronçon, B2-TM1 mesure <b>+11 %</b> et B2-TM2 <b>+7 %</b> par rapport à B1-TM2. C'est pourquoi la position du capteur est une entrée du modèle.</p>
 </section>
 
 <!-- 5 ─────────────────────────────────────────── -->
 <section id="results">
-  <h2>5. Results</h2>
-  <h3>Shock zones</h3>
+  <h2>5. Résultats</h2>
+  <h3>Zones de choc</h3>
   <table>
-    <tr><th>Zone (PK, m)</th><th>Type</th><th class="num">Passes with shock</th><th class="num">a_peak max</th><th class="num">Crest max</th><th class="num">Speed</th><th>Seen by</th></tr>
-    <tr><td><b>5 360 – 5 420</b></td><td class="pill-red">Habitual</td><td class="num">6 / 9 (5 confirmed)</td><td class="num">2.9 g</td><td class="num">7.5</td><td class="num">48 km/h</td><td>3 sensors, both directions — just before the east station (PK 5 454)</td></tr>
-    <tr><td><b>5 560 – 5 620</b></td><td class="pill-red">Habitual</td><td class="num">2 / 2</td><td class="num">2.4 g</td><td class="num">7.9</td><td class="num">37 km/h</td><td>3 sensors, both directions — link to the depot</td></tr>
-    <tr><td>1 800 – 1 820</td><td class="pill-amber">One-off</td><td class="num">2 / 8</td><td class="num">1.3 g</td><td class="num">4.8</td><td class="num">83 km/h</td><td>2 sensors (rear bogie)</td></tr>
-    <tr><td>60 – 80</td><td class="pill-amber">One-off</td><td class="num">1 / 8</td><td class="num">1.1 g</td><td class="num">4.5</td><td class="num">49 km/h</td><td>1 sensor</td></tr>
-    <tr><td>3 980 – 4 000</td><td class="pill-amber">One-off</td><td class="num">1 / 8</td><td class="num">1.0 g</td><td class="num">4.1</td><td class="num">85 km/h</td><td>1 sensor</td></tr>
-    <tr><td>4 180 – 4 200</td><td class="pill-amber">One-off</td><td class="num">1 / 8</td><td class="num">1.0 g</td><td class="num">4.6</td><td class="num">79 km/h</td><td>1 sensor</td></tr>
+    <tr><th>Zone (PK, m)</th><th>Type</th><th class="num">Passages avec choc</th><th class="num">a_peak max</th><th class="num">Crête max</th><th class="num">Vitesse</th><th>Vu par</th></tr>
+    <tr><td><b>5 360 – 5 420</b></td><td class="pill-red">Habituel</td><td class="num">6 / 9 (5 confirmés)</td><td class="num">2,9 g</td><td class="num">7,5</td><td class="num">48 km/h</td><td>3 capteurs, les deux sens — juste avant la station est (PK 5 454)</td></tr>
+    <tr><td><b>5 560 – 5 620</b></td><td class="pill-red">Habituel</td><td class="num">2 / 2</td><td class="num">2,4 g</td><td class="num">7,9</td><td class="num">37 km/h</td><td>3 capteurs, les deux sens — liaison vers le dépôt</td></tr>
+    <tr><td>1 800 – 1 820</td><td class="pill-amber">Ponctuel</td><td class="num">2 / 8</td><td class="num">1,3 g</td><td class="num">4,8</td><td class="num">83 km/h</td><td>2 capteurs (bogie arrière)</td></tr>
+    <tr><td>60 – 80</td><td class="pill-amber">Ponctuel</td><td class="num">1 / 8</td><td class="num">1,1 g</td><td class="num">4,5</td><td class="num">49 km/h</td><td>1 capteur</td></tr>
+    <tr><td>3 980 – 4 000</td><td class="pill-amber">Ponctuel</td><td class="num">1 / 8</td><td class="num">1,0 g</td><td class="num">4,1</td><td class="num">85 km/h</td><td>1 capteur</td></tr>
+    <tr><td>4 180 – 4 200</td><td class="pill-amber">Ponctuel</td><td class="num">1 / 8</td><td class="num">1,0 g</td><td class="num">4,6</td><td class="num">79 km/h</td><td>1 capteur</td></tr>
   </table>
-  <figure><img src="outputs/figures/07_profils_ligne.png" alt="Profiles along the line"><figcaption>Vibration along the line, both directions. Red bands = habitual shocks, orange = one-off, dotted = stops.</figcaption></figure>
+  <figure><img src="outputs/figures/07_profils_ligne.png" alt="Profils le long de la ligne"><figcaption>Vibration le long de la ligne, dans les deux sens. Bandes rouges = chocs habituels, orange = ponctuels, pointillés = arrêts.</figcaption></figure>
 
-  <h3>Statistics vs AI, section by section (20 m × direction)</h3>
+  <h3>Statistique vs IA, tronçon par tronçon (20 m × sens)</h3>
   <table>
-    <tr><th>Category</th><th class="num">Sections</th><th>Meaning</th></tr>
-    <tr><td><b>Confirmed hot spot</b> (stats + AI)</td><td class="num">9</td><td>Shakes a lot <i>and</i> abnormal for the conditions → the shock zones</td></tr>
-    <tr><td><b>Explained by operations</b> (stats only)</td><td class="num">63</td><td>Strong vibration but normal for 78–85 km/h → no track maintenance needed <span class="muted">(caveat in §7)</span></td></tr>
-    <tr><td><b>Hidden anomaly</b> (AI only)</td><td class="num">7</td><td>Moderate absolute level but too high for the speed, e.g. PK 6 960 at 16 km/h, PK 1 060 and 1 820 westbound</td></tr>
-    <tr><td>Agreement: normal</td><td class="num">608</td><td>—</td></tr>
+    <tr><th>Catégorie</th><th class="num">Tronçons</th><th>Signification</th></tr>
+    <tr><td><b>Point chaud confirmé</b> (stat + IA)</td><td class="num">9</td><td>Vibre beaucoup <i>et</i> anormal pour les conditions → les zones de choc</td></tr>
+    <tr><td><b>Expliqué par l'exploitation</b> (stat seule)</td><td class="num">63</td><td>Vibration forte mais normale à 78–85 km/h → pas besoin de maintenance voie <span class="muted">(réserve en section 7)</span></td></tr>
+    <tr><td><b>Anomalie masquée</b> (IA seule)</td><td class="num">7</td><td>Niveau absolu modéré mais trop élevé pour la vitesse, ex. PK 6 960 à 16 km/h, PK 1 060 et 1 820 sens ouest</td></tr>
+    <tr><td>Accord : normal</td><td class="num">608</td><td>—</td></tr>
   </table>
-  <p>Rank correlation between the two methods: <b>ρ = 0.59</b> — related but clearly not the same information.</p>
-  <figure><img src="outputs/figures/10_comparaison_stat_ia.png" alt="Stats vs AI"><figcaption>Left: statistical score vs AI anomaly z. Right: the “explained by operations” sections are the fast ones; “hidden anomalies” shake too much for their speed.</figcaption></figure>
+  <p>Corrélation de rang entre les deux méthodes : <b>ρ = 0,59</b> — liées, mais clairement pas la même information.</p>
+  <figure><img src="outputs/figures/10_comparaison_stat_ia.png" alt="Stat vs IA"><figcaption>À gauche : score statistique vs anomalie IA (z). À droite : les tronçons « expliqués par l'exploitation » sont les tronçons rapides ; les « anomalies masquées » vibrent trop pour leur vitesse.</figcaption></figure>
 </section>
 
 <!-- 6 ─────────────────────────────────────────── -->
 <section id="answer">
-  <h2>6. Answer to the data-science question</h2>
+  <h2>6. Réponse à la question data science</h2>
   <div class="grid">
-    <div class="box ok" style="margin:0"><p><b>The AI (digital twin) brings:</b></p>
+    <div class="box ok" style="margin:0"><p><b>L'IA (jumeau numérique) apporte :</b></p>
       <ul>
-        <li><b>Speed normalisation</b>: stops sending maintenance to sections that are just driven fast (63 sections).</li>
-        <li><b>Low-speed anomalies</b> that statistics under-rank (7 sections).</li>
-        <li><b>A verdict from the first pass</b> — compatible with on-board, real-time use.</li>
-        <li><b>Different sensors on one scale</b> (installations differ by up to 11 %).</li>
+        <li><b>La normalisation par la vitesse</b> : on n'envoie plus la maintenance sur des tronçons simplement parcourus vite (63 tronçons).</li>
+        <li><b>Les anomalies à basse vitesse</b>, que la statistique sous-classe (7 tronçons).</li>
+        <li><b>Un jugement dès le premier passage</b> — compatible avec un usage embarqué en temps réel.</li>
+        <li><b>Des capteurs différents sur une même échelle</b> (installations qui diffèrent jusqu'à 11 %).</li>
       </ul></div>
-    <div class="box key" style="margin:0"><p><b>Statistics are more reliable for:</b></p>
+    <div class="box key" style="margin:0"><p><b>La statistique est plus fiable pour :</b></p>
       <ul>
-        <li><b>Shocks</b>: a model of average vibration smooths out short hits; a_peak + crest + recurrence catch them directly.</li>
-        <li><b>Motor fatigue</b>: the motor feels the absolute level, “normal” or not.</li>
-        <li><b>Many comparable passes</b>: medians are robust and auditable.</li>
-        <li><b>Outside the training domain</b> (new train, unseen speeds).</li>
+        <li><b>Les chocs</b> : un modèle de vibration moyenne lisse les impacts brefs ; a_peak + crête + récurrence les détectent directement.</li>
+        <li><b>La fatigue des moteurs</b> : le moteur subit le niveau absolu, « normal » ou non.</li>
+        <li><b>Beaucoup de passages comparables</b> : les médianes sont robustes et vérifiables.</li>
+        <li><b>Hors du domaine d'apprentissage</b> (nouvelle rame, vitesses jamais vues).</li>
       </ul></div>
   </div>
-  <div class="box key"><p><b>Conclusion:</b> an on-board AI cannot replace the statistical study on its own; the two are complementary. <b>Statistics</b> for shock alerts and exposure; the <b>digital twin</b> to prioritise track interventions and detect drift over time.</p></div>
+  <div class="box key"><p><b>Conclusion :</b> une IA embarquée ne peut pas remplacer à elle seule l'étude statistique ; les deux sont complémentaires. La <b>statistique</b> pour les alertes de choc et l'exposition ; le <b>jumeau numérique</b> pour hiérarchiser les interventions sur la voie et détecter les dérives dans le temps.</p></div>
 </section>
 
 <!-- 7 ─────────────────────────────────────────── -->
 <section id="robust">
-  <h2>7. Robustness checks and physics (what makes us different)</h2>
-  <h3>Do the results depend on our parameter choices?</h3>
-  <p>We changed one setting at a time: filter cut 1 / 2 / 3 / 5 Hz, amplitude threshold 3σ → 5σ, crest threshold 3 → 5, recurrence 30 % → 70 %.</p>
+  <h2>7. Robustesse et physique (ce qui nous distingue)</h2>
+  <h3>Les résultats dépendent-ils de nos réglages ?</h3>
+  <p>On a changé un réglage à la fois : coupure du filtre 1 / 2 / 3 / 5 Hz, seuil d'amplitude 3σ → 5σ, seuil de crête 3 → 5, récurrence 30 % → 70 %.</p>
   <ul>
-    <li>The <b>2 habitual zones are found in 18 of 19 settings</b>. Only a strict 70 % recurrence drops PK 5 360 (6/9 = 67 %).</li>
-    <li>The <b>top 20 sections</b> stay the same (19–20 / 20) whatever the filter cut.</li>
-    <li>Drel with or without the R weighting: <b>18 / 20</b> sections in common.</li>
+    <li>Les <b>2 zones habituelles sont retrouvées dans 18 réglages sur 19</b>. Seule une récurrence stricte de 70 % fait sortir PK 5 360 (6/9 = 67 %).</li>
+    <li>Le <b>top 20 des tronçons</b> reste le même (19–20 / 20) quelle que soit la coupure du filtre.</li>
+    <li>Drel avec ou sans la pondération R : <b>18 / 20</b> tronçons en commun.</li>
   </ul>
-  <p class="muted">Full table: <code>outputs/sensibilite_parametres.csv</code></p>
+  <p class="muted">Tableau complet : <code>outputs/sensibilite_parametres.csv</code></p>
 
-  <h3>Is the speed effect real? — honest answer</h3>
+  <h3>L'effet de la vitesse est-il réel ? — réponse honnête</h3>
   <div class="box warn">
-    <p><b>At the same spot</b>, going from 64–72 to 76–84 km/h multiplies Vrms by <b>×1.42</b> (95 % CI 1.30–1.89) — but only <b>6 sections</b> can be compared that way, all eastbound, because the train almost always runs at the same speed at a given place. Between 66–70 and 70–74 km/h (66 sections) there is <b>no jump</b>.</p>
-    <p>So “speed” and “place” are partly mixed in Friday's data. The “63 explained by operations” category needs confirmation with more passes at varied speeds.</p>
+    <p><b>Au même endroit</b>, passer de 64–72 à 76–84 km/h multiplie le Vrms par <b>×1,42</b> (IC 95 % 1,30–1,89) — mais seuls <b>6 tronçons</b> permettent cette comparaison, tous dans le sens est, car le train roule presque toujours à la même vitesse à un endroit donné. Entre 66–70 et 70–74 km/h (66 tronçons), il n'y a <b>aucun saut</b>.</p>
+    <p>« Vitesse » et « lieu » sont donc en partie confondus dans les données du vendredi. La catégorie « 63 expliqués par l'exploitation » reste à confirmer avec plus de passages à des vitesses variées.</p>
   </div>
-  <h3>Campbell diagram: physics behind the speed effect</h3>
-  <p>Spectrum vs speed. A <b>slanted line</b> (frequency ∝ speed) comes from a <b>rotating part</b>; a <b>horizontal line</b> is a fixed <b>resonance</b>. Where they cross, vibration is amplified.</p>
-  <figure><img src="outputs/figures/11_campbell.png" alt="Campbell diagram"><figcaption>Campbell diagram per sensor. Right: energy of the rotating line vs speed — a sharp jump around 74 km/h.</figcaption></figure>
+  <h3>Diagramme de Campbell : la physique derrière l'effet de la vitesse</h3>
+  <p>Spectre en fonction de la vitesse. Une <b>raie oblique</b> (fréquence proportionnelle à la vitesse) vient d'une <b>pièce en rotation</b> ; une <b>raie horizontale</b> est une <b>résonance</b> fixe. Là où elles se croisent, la vibration est amplifiée.</p>
+  <figure><img src="outputs/figures/11_campbell.png" alt="Diagramme de Campbell"><figcaption>Diagramme de Campbell par capteur. À droite : énergie de la raie de rotation en fonction de la vitesse — un saut brutal vers 74 km/h.</figcaption></figure>
   <ul>
-    <li>A line at <b>0.77 Hz per km/h</b> on all 3 sensors, everywhere on the line → rolling-stock origin, not track. That is ~7 cycles per wheel turn, the order of a <b>motor → axle gear ratio</b> <span class="muted">(hypothesis to confirm with Alstom)</span>.</li>
-    <li>Its energy jumps <b>×25</b> between 64–70 and 76–82 km/h, steepest around <b>74 km/h</b>, when the line passes <b>≈ 57 Hz</b> → signature of a <b>resonance being crossed</b>.</li>
-    <li>A line “coming down” from 100 Hz is <b>aliasing</b> (energy above 100 Hz folded back at 200 Hz sampling).</li>
+    <li>Une raie à <b>0,77 Hz par km/h</b> sur les 3 capteurs, partout sur la ligne → origine matériel roulant, pas voie. Cela fait ~7 cycles par tour de roue, l'ordre de grandeur d'un <b>rapport de réduction moteur → essieu</b> <span class="muted">(hypothèse à confirmer par Alstom)</span>.</li>
+    <li>Son énergie fait un saut de <b>×25</b> entre 64–70 et 76–82 km/h, le plus raide vers <b>74 km/h</b>, quand la raie passe par <b>≈ 57 Hz</b> → signature d'une <b>résonance traversée</b>.</li>
+    <li>Une raie qui « redescend » depuis 100 Hz est un <b>repliement spectral</b> (énergie au-dessus de 100 Hz repliée, l'échantillonnage étant à 200 Hz).</li>
   </ul>
 </section>
 
 <!-- 8 ─────────────────────────────────────────── -->
 <section id="deliv">
-  <h2>8. Deliverables and output files</h2>
-  <h3>What the brief requires (page 6) → what we have</h3>
+  <h2>8. Livrables et fichiers produits</h2>
+  <h3>Ce que demande le sujet (page 6) → ce que nous avons</h3>
   <table>
-    <tr><th>Required deliverable</th><th>Our file</th><th>Status</th></tr>
-    <tr><td>Runnable Jupyter notebook with instructions</td><td><code>DataChallenge_Alstom_Vibrations.ipynb</code> + <code>README.md</code></td><td class="pill-green">Done (Friday)</td></tr>
-    <tr><td>Source code and dependencies</td><td><code>alstom_vib.py</code>, <code>requirements.txt</code></td><td class="pill-green">Done</td></tr>
-    <tr><td>Trained models and artefacts</td><td><code>outputs/jumeau_numerique.joblib</code>, <code>outputs/parametres.json</code></td><td class="pill-green">Done</td></tr>
-    <tr><td>Interactive visualisation of zones and shocks</td><td><code>outputs/carte_vibrations_metro_pau.html</code></td><td class="pill-green">Done</td></tr>
-    <tr><td>Short summary note (target, variables, results, limits, maintenance recommendations)</td><td><code>NOTE_DE_SYNTHESE.md</code></td><td class="pill-amber">Done for Friday — rewrite after dataset 2</td></tr>
-    <tr><td>Results on the <b>full</b> dataset (both batches)</td><td>re-run when batch 2 arrives</td><td class="pill-red">To do</td></tr>
-    <tr><td>Presentation / slides</td><td>—</td><td class="pill-red">To do</td></tr>
+    <tr><th>Livrable demandé</th><th>Notre fichier</th><th>État</th></tr>
+    <tr><td>Notebook Jupyter exécutable, avec instructions</td><td><code>DataChallenge_Alstom_Vibrations.ipynb</code> + <code>README.md</code></td><td class="pill-green">Fait (vendredi)</td></tr>
+    <tr><td>Code source et dépendances</td><td><code>alstom_vib.py</code>, <code>requirements.txt</code></td><td class="pill-green">Fait</td></tr>
+    <tr><td>Modèles entraînés et artefacts</td><td><code>outputs/jumeau_numerique.joblib</code>, <code>outputs/parametres.json</code></td><td class="pill-green">Fait</td></tr>
+    <tr><td>Visualisation interactive des zones et des chocs</td><td><code>outputs/carte_vibrations_metro_pau.html</code></td><td class="pill-green">Fait</td></tr>
+    <tr><td>Note de synthèse (cible, variables, résultats, limites, recommandations de maintenance)</td><td><code>NOTE_DE_SYNTHESE.md</code></td><td class="pill-amber">Fait pour vendredi — à réécrire après le dataset 2</td></tr>
+    <tr><td>Résultats sur le dataset <b>complet</b> (les deux envois)</td><td>relancer à l'arrivée du 2ᵉ envoi</td><td class="pill-red">À faire</td></tr>
+    <tr><td>Présentation / diapositives</td><td>—</td><td class="pill-red">À faire</td></tr>
   </table>
 
-  <h3>All output files</h3>
+  <h3>Tous les fichiers produits</h3>
   <table>
-    <tr><th>File (in <code>outputs/</code>)</th><th>Content</th></tr>
-    <tr><td><code>carte_vibrations_metro_pau.html</code></td><td>Interactive map: 6 switchable layers (Vrms, AI anomaly z, criticality, Drel, stats vs AI, shock zones), stops, PK markers, tooltips</td></tr>
-    <tr><td><code>troncons_20m.csv</code></td><td>One row per 20 m section × direction: all statistical indicators, AI score, categories</td></tr>
-    <tr><td><code>zones_de_choc.csv</code></td><td>Shock zones: habitual / one-off, recurrence, confirmations, a_peak, speed</td></tr>
-    <tr><td><code>fenetres_20m.csv.gz</code></td><td>One row per window (sensor × pass × section) with indicators and model residuals</td></tr>
-    <tr><td><code>jumeau_numerique.joblib</code></td><td>Trained Random Forest + feature list + residual parameters</td></tr>
-    <tr><td><code>metriques_modeles.csv</code></td><td>MAE / RMSE / R² for all models, validation and test</td></tr>
-    <tr><td><code>sensibilite_parametres.csv</code></td><td>Robustness table (§7)</td></tr>
-    <tr><td><code>rapport_qualite_capteurs.csv</code></td><td>Data-quality report per sensor (clock fixes, GPS rejections, gaps…)</td></tr>
-    <tr><td><code>ligne_reference.csv</code>, <code>arrets_detectes.csv</code></td><td>Reference line (PK ↔ lat/lon, curvature) and detected stops</td></tr>
-    <tr><td><code>synthese_chiffree.md</code>, <code>parametres.json</code></td><td>Auto-generated key numbers; all settings and thresholds used</td></tr>
-    <tr><td><code>figures/01 … 11</code></td><td>All notebook figures (PNG)</td></tr>
+    <tr><th>Fichier (dans <code>outputs/</code>)</th><th>Contenu</th></tr>
+    <tr><td><code>carte_vibrations_metro_pau.html</code></td><td>Carte interactive : 6 couches commutables (Vrms, anomalie IA z, criticité, Drel, stat vs IA, zones de choc), arrêts, repères PK, infobulles</td></tr>
+    <tr><td><code>troncons_20m.csv</code></td><td>Une ligne par tronçon de 20 m × sens : tous les indicateurs statistiques, score IA, catégories</td></tr>
+    <tr><td><code>zones_de_choc.csv</code></td><td>Zones de choc : habituel / ponctuel, récurrence, confirmations, a_peak, vitesse</td></tr>
+    <tr><td><code>fenetres_20m.csv.gz</code></td><td>Une ligne par fenêtre (capteur × passage × tronçon) avec indicateurs et résidus du modèle</td></tr>
+    <tr><td><code>jumeau_numerique.joblib</code></td><td>Random Forest entraîné + liste des variables + paramètres des résidus</td></tr>
+    <tr><td><code>metriques_modeles.csv</code></td><td>MAE / RMSE / R² de tous les modèles, en validation et en test</td></tr>
+    <tr><td><code>sensibilite_parametres.csv</code></td><td>Tableau de robustesse (section 7)</td></tr>
+    <tr><td><code>rapport_qualite_capteurs.csv</code></td><td>Bilan qualité par capteur (corrections d'horloge, rejets GPS, trous…)</td></tr>
+    <tr><td><code>ligne_reference.csv</code>, <code>arrets_detectes.csv</code></td><td>Ligne de référence (PK ↔ lat/lon, courbure) et arrêts détectés</td></tr>
+    <tr><td><code>synthese_chiffree.md</code>, <code>parametres.json</code></td><td>Chiffres clés générés automatiquement ; tous les réglages et seuils utilisés</td></tr>
+    <tr><td><code>figures/01 … 11</code></td><td>Toutes les figures du notebook (PNG)</td></tr>
   </table>
 
-  <h3>Maintenance recommendations (from the note)</h3>
+  <h3>Recommandations de maintenance (tirées de la note)</h3>
   <ol>
-    <li><b>Priority 1 — PK 5 360–5 420</b> (east station entrance): habitual shocks, both bogies, stable under all settings → inspect switch/joints/rail, geometry survey.</li>
-    <li><b>Priority 1 — PK 5 560–5 620</b> (depot link): shock on every pass → same inspection, confirm with more passes.</li>
-    <li><b>Priority 2</b> — one-off shocks PK 1 800–1 820 (2 sensors, 83 km/h, AI anomaly next to it), then PK 60, 3 980, 4 180: increased monitoring.</li>
-    <li><b>Priority 3</b> — AI-only anomalies (PK 6 960, 1 060, 680, 140): visual check at next patrol.</li>
-    <li><b>Rolling stock</b> — resonance near 57 Hz crossed above ~74 km/h: check with Alstom motor data (fatigue).</li>
-    <li><b>Continuous monitoring</b> — track each section's residual z over time; keep statistical thresholds for shock alerts.</li>
+    <li><b>Priorité 1 — PK 5 360–5 420</b> (entrée de la station est) : chocs habituels, deux bogies, stables quels que soient les réglages → inspecter l'éventuel appareil de voie, les joints et le rail, relevé de géométrie.</li>
+    <li><b>Priorité 1 — PK 5 560–5 620</b> (liaison vers le dépôt) : choc à chaque passage → même inspection, à confirmer sur plus de passages.</li>
+    <li><b>Priorité 2</b> — chocs ponctuels PK 1 800–1 820 (2 capteurs, 83 km/h, anomalie IA juste à côté), puis PK 60, 3 980, 4 180 : surveillance renforcée.</li>
+    <li><b>Priorité 3</b> — anomalies IA seules (PK 6 960, 1 060, 680, 140) : contrôle visuel lors de la prochaine tournée.</li>
+    <li><b>Matériel roulant</b> — résonance vers 57 Hz traversée au-delà de ~74 km/h : à vérifier avec les données moteur d'Alstom (fatigue).</li>
+    <li><b>Surveillance continue</b> — suivre dans le temps le résidu z de chaque tronçon ; garder des seuils statistiques pour les alertes de choc.</li>
   </ol>
 </section>
 
 <!-- 9 ─────────────────────────────────────────── -->
 <section id="limits">
-  <h2>9. Limits and open questions</h2>
+  <h2>9. Limites et questions ouvertes</h2>
   <ul>
-    <li><b>One night, one train</b> (Friday): 3–4 passes per direction, 1 pass to the depot.</li>
-    <li><b>GPS coordinates relocated</b>: cannot check on a map whether shock zones are switches — “switch” is a hypothesis.</li>
-    <li><b>Speed vs place</b> partly confounded (§7).</li>
-    <li>GPS accuracy ±5 m (1–2 sections), improved by sensor consensus; altitude unusable; axis orientation unknown (we use vector norms only); stations under-covered by B2 sensors; aliasing above 60 Hz.</li>
+    <li><b>Une seule nuit, une seule rame</b> (vendredi) : 3 à 4 passages par sens, 1 seul passage vers le dépôt.</li>
+    <li><b>Coordonnées GPS déplacées</b> : impossible de vérifier sur une carte si les zones de choc sont des aiguillages — « aiguillage » reste une hypothèse.</li>
+    <li><b>Vitesse et lieu</b> en partie confondus (section 7).</li>
+    <li>Précision GPS ±5 m (1 à 2 tronçons), améliorée par le consensus entre capteurs ; altitude inutilisable ; orientation des axes inconnue (on n'utilise que des normes vectorielles) ; stations peu couvertes par les capteurs B2 ; repliement spectral au-delà de 60 Hz.</li>
   </ul>
-  <h3>Questions for the organisers (Discord)</h3>
+  <h3>Questions pour les organisateurs (Discord)</h3>
   <ol>
-    <li>The PDF says train 2 is instrumented on car <b>DM2</b>, but the files say <b>M1</b> — which is right?</li>
-    <li>Are timestamps UTC? The PDF mentions morning/afternoon runs; Friday's data looks like a night run.</li>
-    <li>Can we get the real track plan (switches, joints)?</li>
-    <li>What are the rules on using AI tools?</li>
+    <li>Le PDF indique que la rame 2 est instrumentée sur la voiture <b>DM2</b>, mais les fichiers indiquent <b>M1</b> — lequel est juste ?</li>
+    <li>Les horodatages sont-ils en UTC ? Le PDF parle de circulations le matin et l'après-midi ; les données du vendredi ressemblent à une circulation de nuit.</li>
+    <li>Peut-on obtenir le vrai plan de voie (aiguillages, joints) ?</li>
+    <li>Quelles sont les règles sur l'utilisation des outils d'IA ?</li>
   </ol>
 </section>
 
 <!-- 10 ─────────────────────────────────────────── -->
 <section id="team">
-  <h2>10. Team plan</h2>
-  <h3>How to run it</h3>
+  <h2>10. Plan d'équipe</h2>
+  <h3>Comment lancer le projet</h3>
 <pre>git clone https://github.com/Ghassenboussalem/alstom-data-challenge.git
 cd alstom-data-challenge
 pip install -r requirements.txt
-# create a data/ folder and copy "Dataset Vendredi.zip" into it (zips can stay zipped)
-python -m jupyter notebook DataChallenge_Alstom_Vibrations.ipynb   # then Run All (~2 min)</pre>
-  <p>When the second dataset arrives: drop it into <code>data/</code> next to the first and Run All. Day-1-train / day-2-test and the day-by-day shock comparison run automatically. <b>Then re-read all hand-written text</b> (notebook markdown + note): it describes Friday only.</p>
+# créer un dossier data/ et y copier "Dataset Vendredi.zip" (les zips peuvent rester zippés)
+python -m jupyter notebook DataChallenge_Alstom_Vibrations.ipynb   # puis Run All (~2 min)</pre>
+  <p>À l'arrivée du second dataset : le déposer dans <code>data/</code> à côté du premier et relancer <i>Run All</i>. Le test « entraînement jour 1 / test jour 2 » et la comparaison des zones de choc jour par jour se font automatiquement. <b>Ensuite, relire tous les textes rédigés à la main</b> (cellules markdown du notebook + note) : ils décrivent uniquement le vendredi.</p>
 
-  <h3>Who owns what</h3>
+  <h3>Qui s'occupe de quoi</h3>
   <table>
-    <tr><th>Role</th><th>Owns</th><th>Weekend task</th><th>Must be able to answer</th></tr>
-    <tr><td><b>A · Data &amp; signal</b></td><td>Notebook §1–3</td><td>Re-check the traps; own the Campbell diagram</td><td>Why 2 Hz? How was GPS fixed? How do we know positions are right?</td></tr>
-    <tr><td><b>B · Statistics</b></td><td>Notebook §4</td><td>Check shock zones on day 2; own the sensitivity table</td><td>Why these thresholds? Habitual vs one-off? What is R?</td></tr>
-    <tr><td><b>C · AI</b></td><td>Notebook §5–6</td><td>Day 1 → day 2 test; try a tiny on-board model (table of normal Vrms by speed)</td><td>Why no position input? Why R² ≈ 0.5? How was it validated?</td></tr>
-    <tr><td><b>D · Story</b></td><td>Map, note, slides</td><td>Slides, jury Q&amp;A list, rehearsals</td><td>The whole story, start to finish</td></tr>
+    <tr><th>Rôle</th><th>Responsable de</th><th>Tâche du week-end</th><th>Doit savoir répondre à</th></tr>
+    <tr><td><b>A · Données et signal</b></td><td>Notebook §1–3</td><td>Revérifier les pièges ; s'approprier le diagramme de Campbell</td><td>Pourquoi 2 Hz ? Comment le GPS a-t-il été corrigé ? Comment sait-on que les positions sont justes ?</td></tr>
+    <tr><td><b>B · Statistique</b></td><td>Notebook §4</td><td>Vérifier les zones de choc sur le jour 2 ; s'approprier le tableau de sensibilité</td><td>Pourquoi ces seuils ? Habituel vs ponctuel ? Qu'est-ce que R ?</td></tr>
+    <tr><td><b>C · IA</b></td><td>Notebook §5–6</td><td>Test jour 1 → jour 2 ; essayer un mini-modèle embarqué (table du Vrms normal par vitesse)</td><td>Pourquoi pas de position en entrée ? Pourquoi R² ≈ 0,5 ? Comment a-t-on validé ?</td></tr>
+    <tr><td><b>D · Récit</b></td><td>Carte, note, diapositives</td><td>Diapositives, liste de questions du jury, répétitions</td><td>Toute l'histoire, du début à la fin</td></tr>
   </table>
-  <div class="box warn"><p><b>Git rule:</b> one person edits the notebook at a time (or each on their own branch). Two people changing the notebook in parallel will conflict.</p></div>
-  <h3>Timeline</h3>
+  <div class="box warn"><p><b>Règle Git :</b> une seule personne modifie le notebook à la fois (ou chacun sur sa propre branche). Deux personnes qui modifient le notebook en parallèle créeront des conflits.</p></div>
+  <h3>Calendrier</h3>
   <ul>
-    <li><b>Now:</b> everyone runs the notebook and reads their own section.</li>
-    <li><b>Dataset 2:</b> re-run, check what changed, update texts.</li>
-    <li><b>Last day:</b> freeze results early; two full rehearsals with questions.</li>
+    <li><b>Maintenant :</b> chacun lance le notebook et lit sa propre partie.</li>
+    <li><b>Dataset 2 :</b> relancer, voir ce qui change, mettre les textes à jour.</li>
+    <li><b>Dernier jour :</b> figer les résultats tôt ; deux répétitions complètes avec questions.</li>
   </ul>
 </section>
 
 <!-- 11 ─────────────────────────────────────────── -->
 <section id="jury">
-  <h2>11. Likely jury questions (click to see a short answer)</h2>
-  <details><summary>Why doesn't your AI model use the position on the line?</summary>
-    <p>Because the model must describe <b>normal</b> behaviour. If it knew the place, it would learn the track defects as “normal for this place” and the gap measured − predicted would no longer reveal them. Position is used only <i>after</i> the model, to map the anomalies.</p></details>
-  <details><summary>R² = 0.5 is low. Is the model any good?</summary>
-    <p>It explains half the variation using only driving conditions; the other half is, by design, specific to the track (defects, joints). It beats the speed-only model on all 6 held-out stretches (R² 0.50 vs 0.02). Its R² is lowest exactly on the stretch with the shocks — that is the point.</p></details>
-  <details><summary>How did you avoid a random split?</summary>
-    <p>We hold out entire stretches of the line (6 × 1.2 km, each in turn), plus a time test on later passes; with dataset 2 we train on day 1 and test on day 2. The model is chosen on spatial validation, never on the test.</p></details>
-  <details><summary>Why a 2 Hz filter?</summary>
-    <p>The spectra show traction, braking and body sway below ~1 Hz and bogie/motor vibration above ~5 Hz. 2 Hz separates them. We also tested 1, 3 and 5 Hz: same conclusions.</p></details>
-  <details><summary>How did you choose the shock thresholds?</summary>
-    <p>Strong = above median + 4 robust standard deviations (&lt; 1 % of windows). Impulsive = crest factor ≥ 4 (steady vibration stays around 2.5–3). Habitual = on ≥ 50 % of passes. All varied: the 2 zones survive 18 of 19 settings.</p></details>
-  <details><summary>How do you know the vibrations come from the track and not the train?</summary>
-    <p>The rear bogie feels the same bumps 11 m after the front bogie (cross-correlation finds 11.0 m, as the GPS does), and the sign flips with the direction of travel.</p></details>
-  <details><summary>Are the shock zones switches?</summary>
-    <p>Possibly, but we cannot confirm: the GPS coordinates have been relocated (the line crosses buildings on OpenStreetMap). We present it as a hypothesis and ask for the real track plan.</p></details>
-  <details><summary>Is “63 sections explained by speed” solid?</summary>
-    <p>Partly. The physics supports a strong speed effect (Campbell diagram: resonance crossed near 74 km/h), but at the same spot we can compare speeds on only 6 sections in Friday's data. It needs confirmation with more passes at varied speeds.</p></details>
-  <details><summary>Could this run on board the train?</summary>
-    <p>Yes in principle: the inputs (speed, acceleration, direction, sensor) are available live, and a verdict is possible from the first pass. A simple table of normal Vrms by speed and sensor could replace the Random Forest on an embedded device.</p></details>
-  <details><summary>What is Drel exactly?</summary>
-    <p>A relative exposure index: squared vibration × duration, weighted by repeatability. It ranks sections; it is <b>not</b> a lifetime. Removing the R weighting barely changes the ranking (18/20 in common).</p></details>
+  <h2>11. Questions probables du jury (cliquer pour voir une réponse courte)</h2>
+  <details><summary>Pourquoi votre modèle n'utilise-t-il pas la position sur la ligne ?</summary>
+    <p>Parce que le modèle doit décrire le fonctionnement <b>normal</b>. S'il connaissait l'endroit, il apprendrait les défauts de voie comme « normaux pour cet endroit », et l'écart mesuré − prédit ne les révélerait plus. La position n'est utilisée qu'<i>après</i> le modèle, pour placer les anomalies sur la carte.</p></details>
+  <details><summary>Un R² de 0,5, c'est faible. Votre modèle est-il bon ?</summary>
+    <p>Il explique la moitié de la variation avec seulement les conditions de circulation ; l'autre moitié est, volontairement, propre à la voie (défauts, joints). Il bat le modèle « vitesse seule » sur les 6 portions cachées (R² 0,50 contre 0,02). Son R² est le plus faible justement sur la portion qui contient les chocs — c'est le but.</p></details>
+  <details><summary>Comment avez-vous évité une séparation aléatoire ?</summary>
+    <p>On cache au modèle des portions entières de ligne (6 × 1,2 km, chacune à son tour) et des passages ultérieurs ; avec le dataset 2, on entraîne sur un jour et on teste sur l'autre. Le modèle est choisi sur une validation spatiale, jamais sur le test.</p></details>
+  <details><summary>Pourquoi un filtre à 2 Hz ?</summary>
+    <p>Les spectres montrent la traction, le freinage et le balancement de caisse sous ~1 Hz, et les vibrations de bogie et de moteur au-dessus de ~5 Hz. 2 Hz les sépare. On a aussi testé 1, 3 et 5 Hz : mêmes conclusions.</p></details>
+  <details><summary>Comment avez-vous choisi les seuils de choc ?</summary>
+    <p>Fort = au-dessus de la médiane + 4 écarts-types robustes (moins de 1 % des fenêtres). Impulsif = facteur de crête ≥ 4 (une vibration régulière reste vers 2,5–3). Habituel = présent dans au moins 50 % des passages. Tous ont été variés : les 2 zones résistent dans 18 réglages sur 19.</p></details>
+  <details><summary>Comment savez-vous que les vibrations viennent de la voie et non du train ?</summary>
+    <p>Le bogie arrière ressent les mêmes bosses 11 m après le bogie avant (la corrélation trouve 11,0 m, comme le GPS), et le signe s'inverse avec le sens de marche.</p></details>
+  <details><summary>Les zones de choc sont-elles des aiguillages ?</summary>
+    <p>Peut-être, mais on ne peut pas le confirmer : les coordonnées GPS ont été déplacées (la ligne traverse des bâtiments sur OpenStreetMap). On le présente comme une hypothèse et on demande le vrai plan de voie.</p></details>
+  <details><summary>Les « 63 tronçons expliqués par la vitesse », c'est solide ?</summary>
+    <p>En partie. La physique soutient un fort effet de la vitesse (diagramme de Campbell : résonance traversée vers 74 km/h), mais au même endroit on ne peut comparer les vitesses que sur 6 tronçons dans les données du vendredi. À confirmer avec plus de passages à vitesses variées.</p></details>
+  <details><summary>Est-ce que cela pourrait tourner à bord du train ?</summary>
+    <p>Oui en principe : les entrées (vitesse, accélération, sens, capteur) sont disponibles en direct, et un jugement est possible dès le premier passage. Une simple table du Vrms normal par vitesse et par capteur pourrait remplacer le Random Forest sur un calculateur embarqué.</p></details>
+  <details><summary>Qu'est-ce que Drel exactement ?</summary>
+    <p>Un indice relatif d'exposition : vibration au carré × durée, pondérée par la répétabilité. Il classe les tronçons ; ce n'est <b>pas</b> une durée de vie. Retirer la pondération R change à peine le classement (18/20 en commun).</p></details>
 </section>
 
-<p class="muted" style="text-align:center;margin-top:30px">Alstom Data Challenge IA PAU 2026 · internal team guide · results from the Friday dataset · data confidential</p>
+<p class="muted" style="text-align:center;margin-top:30px">Data Challenge IA PAU 2026, sujet Alstom · guide interne d'équipe · résultats du dataset du vendredi · données confidentielles</p>
 </main>
 
 <script>
-  // highlight the current section in the side menu
+  // surligne la section courante dans le menu
   const links = [...document.querySelectorAll('nav a')];
   const obs = new IntersectionObserver(es => es.forEach(e => {
     if (e.isIntersecting) links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + e.target.id));
