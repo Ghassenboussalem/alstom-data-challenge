@@ -2726,3 +2726,143 @@ def plot_site_heatmap(W: pd.DataFrame, sites: pd.DataFrame, thr: dict, stops: pd
     if path:
         fig.savefig(path, dpi=130, bbox_inches="tight")
     return fig
+
+
+# ================================================================================================
+# 18. Explicabilite SHAP du jumeau numerique
+# ================================================================================================
+SHAP_LABELS = {"vitesse_kmh": "vitesse", "acceleration_ms2": "accélération (signée)", "abs_acceleration": "|accélération|",
+               "sens_est": "sens de circulation", "bogie_B2": "capteur sur le bogie B2", "motor_TM2": "capteur sur le moteur TM2"}
+SHAP_GROUPS = {"vitesse": ["vitesse_kmh"], "traction / freinage": ["acceleration_ms2", "abs_acceleration"],
+               "sens de circulation": ["sens_est"], "position du capteur": ["bogie_B2", "motor_TM2"]}
+
+
+def twin_shap(model, X: pd.DataFrame):
+    """Valeurs SHAP exactes (TreeSHAP) du jumeau, en unites de log Vrms : pour chaque fenetre,
+    log(Vrms attendu) = valeur de base + somme des contributions des variables.
+    Une contribution phi vaut un facteur multiplicatif exp(phi) sur le niveau attendu."""
+    import shap
+    est = model.est if hasattr(model, "est") else model
+    ex = shap.TreeExplainer(est)
+    sv = ex(np.asarray(X, float))
+    sv.feature_names = list(X.columns)
+    base = float(np.ravel(ex.expected_value)[0])
+    err = float(np.abs(sv.values.sum(1) + base - est.predict(np.asarray(X, float))).max())
+    return sv, base, err
+
+
+def plot_shap_global(sv, X: pd.DataFrame, path: str | None = None, max_points: int = 4000, seed: int = 0):
+    """Gauche : effet moyen de chaque variable (|SHAP| moyen, en % du niveau attendu).
+    Droite : nuage SHAP (beeswarm), une fenetre = un point, couleur = valeur de la variable."""
+    import matplotlib.pyplot as plt
+    V = sv.values
+    cols = list(X.columns)
+    order = np.argsort(np.abs(V).mean(0))
+    eff = (np.exp(np.abs(V).mean(0)) - 1) * 100
+    rng = np.random.default_rng(seed)
+    idx = rng.choice(len(V), min(max_points, len(V)), replace=False)
+    fig, axes = plt.subplots(1, 2, figsize=(15, 4.6), gridspec_kw=dict(width_ratios=[1, 1.6]))
+    ax = axes[0]
+    ax.barh([SHAP_LABELS.get(cols[j], cols[j]) for j in order], eff[order], color="#1565c0")
+    for k, j in enumerate(order):
+        ax.text(eff[j], k, f"  {eff[j]:.0f} %", va="center", fontsize=9)
+    ax.set_xlabel("effet moyen sur le niveau attendu (± %)"); ax.set_title("Ce qui fait varier le niveau nominal (|SHAP| moyen)")
+    ax.set_xlim(0, eff.max() * 1.25)
+    ax = axes[1]
+    for k, j in enumerate(order):
+        x = X.iloc[idx, j].to_numpy(float)
+        lo, hi = np.nanpercentile(x, [2, 98])
+        c = np.clip((x - lo) / (hi - lo if hi > lo else 1), 0, 1)
+        ax.scatter((np.exp(V[idx, j]) - 1) * 100, k + rng.uniform(-.28, .28, len(idx)), c=c, cmap="coolwarm", s=5, alpha=.6, lw=0)
+    ax.axvline(0, color="#555", lw=.8)
+    ax.set_yticks(range(len(order)), [SHAP_LABELS.get(cols[j], cols[j]) for j in order])
+    ax.set_xlabel("contribution au niveau attendu de la fenêtre (%)")
+    ax.set_title("Une fenêtre = un point · bleu = valeur basse, rouge = valeur haute")
+    fig.tight_layout()
+    if path:
+        fig.savefig(path, dpi=130, bbox_inches="tight")
+    return fig
+
+
+def shap_site_breakdown(W: pd.DataFrame, sv, base: float, sites: pd.DataFrame) -> pd.DataFrame:
+    """Pour chaque site, sur son troncon de 20 m le plus anormal (z median le plus fort, celui qui
+    sert de preuve) : niveau de reference du jumeau, facteur apporte par chaque groupe de variables
+    (moyenne des SHAP sur les fenetres du troncon), niveau attendu, niveau mesure, et l'ecart que
+    les conditions de circulation n'expliquent pas (moyennes geometriques)."""
+    L = CFG["seg_len_m"]
+    cols = list(sv.feature_names)
+    V = pd.DataFrame(sv.values, columns=cols, index=W.index)
+    rows = []
+    for rk, s in sites.iterrows():
+        ms = (W["seg"] >= int(s.pk_min // L)) & (W["seg"] < int(np.ceil(s.pk_max / L)) + (s.pk_max == s.pk_min))
+        if not ms.any():
+            continue
+        worst = int(W[ms].groupby("seg")["z"].median().idxmax())
+        m = W["seg"] == worst
+        phi = V[m].mean()
+        r = {"rang": rk, "site": f"PK {s.pk_min:.0f}–{s.pk_max:.0f}", "troncon": f"PK {worst * L:.0f}–{(worst + 1) * L:.0f}",
+             "decision": s.get("decision", ""), "passages_choc": int(s.get("passages_choc", 0)),
+             "fenetres": int(m.sum()), "reference_g": float(np.exp(base))}
+        for g, cs in SHAP_GROUPS.items():
+            r[f"facteur {g}"] = float(np.exp(phi[[c for c in cs if c in cols]].sum()))
+        r["attendu_g"] = float(np.exp(base + phi.sum()))
+        r["mesure_g"] = float(np.exp(np.log(W.loc[m, "vrms"]).mean()))
+        r["ecart_non_explique"] = r["mesure_g"] / r["attendu_g"]
+        r["vitesse_moy_kmh"] = float(W.loc[m, "speed_kmh"].mean())
+        rows.append(r)
+    return pd.DataFrame(rows).set_index("rang")
+
+
+def shap_site_sentence(r) -> str:
+    fac = {g: r[f"facteur {g}"] for g in SHAP_GROUPS}
+    main = max(fac, key=lambda g: abs(np.log(fac[g])))
+    pct = lambda f: f"{(f - 1) * 100:+.0f} %"
+    verdict = ("les conditions de circulation n'expliquent pas cet excès : la cause est à chercher sur la voie"
+               if r["ecart_non_explique"] >= 1.5 else
+               "l'excès reste modéré : à confirmer sur d'autres passages" if r["ecart_non_explique"] >= 1.15 else
+               "le niveau s'explique par les conditions de circulation")
+    if r.get("passages_choc", 0) and r["ecart_non_explique"] < 1.5:
+        verdict += (f" ; la preuve d'inspection est ici le choc (vu sur {r['passages_choc']} passage(s)), "
+                    "une impulsion brève que le niveau moyen sur 20 m dilue")
+    return (f"**{r['site']}** (tronçon {r['troncon'][3:]}) : le jumeau attend {r['attendu_g']:.3f} g (référence {r['reference_g']:.3f} g ; {main} {pct(fac[main])}, "
+            + ", ".join(f"{g} {pct(f)}" for g, f in fac.items() if g != main)
+            + f") ; mesuré {r['mesure_g']:.3f} g, soit **×{r['ecart_non_explique']:.1f}** : {verdict}.")
+
+
+def plot_shap_sites(B: pd.DataFrame, path: str | None = None):
+    """Cascade par site : reference -> facteurs des conditions de circulation -> attendu -> mesure.
+    Echelle logarithmique : chaque barre est un facteur multiplicatif."""
+    import matplotlib.pyplot as plt
+    n = len(B)
+    fig, axes = plt.subplots(1, n, figsize=(4.2 * n, 4.6), sharey=True, squeeze=False)
+    groups = list(SHAP_GROUPS)
+    for ax, (rk, r) in zip(axes[0], B.iterrows()):
+        lv = r["reference_g"]
+        labels, xs = ["référence"], 0
+        ax.bar(0, lv, color="#9e9e9e", width=.6)
+        for k, g in enumerate(groups, start=1):
+            f = r[f"facteur {g}"]
+            new = lv * f
+            ax.bar(k, new - lv, bottom=lv, color="#e53935" if f > 1 else "#1e88e5", width=.6)
+            ax.text(k, max(lv, new), f"{(f - 1) * 100:+.0f}%", ha="center", va="bottom", fontsize=8)
+            labels.append({"traction / freinage": "traction\nfreinage", "sens de circulation": "sens",
+                           "position du capteur": "capteur"}.get(g, g))
+            lv = new
+        k = len(groups) + 1
+        ax.bar(k, r["attendu_g"], color="#43a047", width=.6); labels.append("attendu\n(jumeau)")
+        ax.bar(k + 1, r["mesure_g"], color="#212121", width=.6); labels.append("mesuré")
+        ax.annotate("", xy=(k + 1, r["mesure_g"]), xytext=(k + 1, r["attendu_g"]),
+                    arrowprops=dict(arrowstyle="->", color="#ff6f00", lw=2))
+        ax.text(k + 1, r["mesure_g"] * 1.06, f"×{r['ecart_non_explique']:.1f}\nnon expliqué", ha="center", va="bottom",
+                fontsize=9, color="#e65100", fontweight="bold")
+        ax.set_yscale("log"); ax.set_xticks(range(len(labels)), labels, fontsize=7.5)
+        ax.set_title(f"{rk}. {r['troncon']} ({r['vitesse_moy_kmh']:.0f} km/h)", fontsize=10)
+        ax.grid(axis="y", alpha=.3)
+    axes[0][0].set_ylabel("Vrms (g, échelle log)")
+    ymax = max(B["mesure_g"].max(), B["attendu_g"].max()) * 1.8
+    axes[0][0].set_ylim(B[["reference_g", "attendu_g", "mesure_g"]].min().min() * 0.5, ymax)
+    fig.suptitle("Pourquoi inspecter ces sites ? Le jumeau explique le niveau attendu (SHAP) ; l'écart restant pointe vers la voie", fontsize=11)
+    fig.tight_layout()
+    if path:
+        fig.savefig(path, dpi=130, bbox_inches="tight")
+    return fig

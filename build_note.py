@@ -102,6 +102,8 @@ def load(out_dir):
     D["T10"] = pd.read_csv(p("top10_sites.csv")) if os.path.exists(p("top10_sites.csv")) else None
     fig = p(os.path.join("figures", "14_top10_sites.png"))
     D["fig14"] = base64.b64encode(open(fig, "rb").read()).decode() if os.path.exists(fig) else None
+    fig = p(os.path.join("figures", "15_shap_sites.png"))
+    D["fig15"] = base64.b64encode(open(fig, "rb").read()).decode() if os.path.exists(fig) else None
     return D
 
 
@@ -119,6 +121,11 @@ def top10_html(D):
     tbl = table(["rang", "site", "décision", "problème et preuves", "confiance", "action proposée", "agents"], rows, scroll=False)
     fig = (f'<details class="data" open><summary>Carte de chaleur : position sur la ligne × passage du train (un défaut de voie forme une bande verticale)</summary>'
            f'<img src="data:image/png;base64,{D["fig14"]}" alt="Carte de chaleur PK × passage avec les 10 sites encadrés" style="width:100%;border-radius:10px;background:#fff"></details>') if D.get("fig14") else ""
+    if D.get("fig15"):
+        fig += (f'<details class="data" open><summary>Pourquoi ces sites ? Explication SHAP du jumeau : niveau attendu selon la vitesse, '
+                f'la traction, le sens et le capteur, comparé au niveau mesuré (tronçon le plus anormal de chaque site)</summary>'
+                f'<img src="data:image/png;base64,{D["fig15"]}" alt="Décomposition SHAP du niveau attendu et écart au niveau mesuré pour les sites à inspecter" '
+                f'style="width:100%;border-radius:10px;background:#fff"></details>')
     n_cand = int(T["n_sites_candidats"].iloc[0]) if "n_sites_candidats" in T else len(T)
     html = f"""
 <section id="top10">

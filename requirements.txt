@@ -8,3 +8,4 @@ joblib>=1.3
 jupyter
 pyarrow>=12
 codecarbon>=2.3   # mesure de l'énergie (section 12), facultatif
+shap>=0.45        # explicabilité du jumeau (TreeSHAP, sections 7 et 11)

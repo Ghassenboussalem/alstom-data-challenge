@@ -32,6 +32,7 @@ Pipeline complet et reproductible :
 | `build_dashboard.py`, `dashboard_template.html` | Génèrent le tableau de bord à partir de `outputs/` (dernière cellule du notebook, ou seul : `python build_dashboard.py`) |
 | `carte_template.html` | Gabarit HTML/CSS/JS de la carte de présentation (rempli par `alstom_vib.build_presentation_map`) |
 | `outputs/top10_sites.csv`, `outputs/figures/14_top10_sites.png` | **Top 10 des sites à inspecter** (section 11) : tronçons voisins regroupés en sites, classés sur 4 critères à poids égaux (sévérité, anomalie pour la vitesse, répétition, confirmation par les 2 bogies), avec problème, preuves, confiance, action et décision ; carte de chaleur PK × passage |
+| `outputs/explication_shap_sites.csv`, `outputs/figures/09b_shap.png`, `outputs/figures/15_shap_sites.png` | **Explicabilité SHAP** (TreeSHAP, exact) : contribution de chaque variable au niveau attendu, pour chaque fenêtre (section 7), et décomposition niveau attendu / niveau mesuré pour chaque site du top 10 (section 11) |
 | `outputs/troncons_20m.csv` | Indicateurs par tronçon de 20 m et par sens (statistique et IA) |
 | `outputs/zones_de_choc.csv` | Zones de choc habituel ou ponctuel, avec récurrence et confirmation multi-capteurs |
 | `outputs/fenetres_20m.csv.gz` | Une ligne par (capteur × passage × tronçon), avec les résidus du jumeau numérique |
