@@ -8,10 +8,21 @@
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <!-- Gabarit de la carte de presentation : rempli par alstom_vib.build_presentation_map -->
 <style>
-:root{--bg:#0d1420;--panel:#131c2b;--panel2:#1a2537;--panel3:#223049;--line:#26334a;--text:#e8edf5;--muted:#8a97ad;
-  --accent:#4f8cff;--accent2:#7b5cff;--red:#ff4d4f;--ok:#2bd17e;--casing:#05080d;--shadow:0 8px 28px rgba(0,0,0,.45)}
-body.light{--bg:#eef2f7;--panel:#ffffff;--panel2:#f2f5fa;--panel3:#e6ebf3;--line:#dde3ec;--text:#18212f;--muted:#5f6b80;
-  --casing:#ffffff;--shadow:0 8px 24px rgba(20,30,50,.15)}
+/* meme palette que le tableau de bord (tableau_de_bord.html) */
+:root{--bg:#0b0b0b;--panel:#191919;--panel2:#141414;--panel3:#232323;--line:rgba(255,255,255,.10);--text:#efefef;--muted:#a3a3a3;
+  --accent:#338ced;--accent2:#6a4ce2;--red:#e04b4c;--ok:#0aac23;--casing:#05080d;--shadow:0 8px 28px rgba(0,0,0,.45);
+  --suite-bg:#141414;--suite-line:rgba(255,255,255,.10);--suite-ink:#a3a3a3;--suite-on:#efefef;--suite-acc:#338ced}
+body.light{--bg:#f2f3f5;--panel:#ffffff;--panel2:#f7f8f9;--panel3:#eceef1;--line:rgba(11,11,11,.10);--text:#191919;--muted:#5f6368;
+  --casing:#ffffff;--shadow:0 1px 2px rgba(16,24,40,.05),0 6px 18px rgba(16,24,40,.06);
+  --suite-bg:#f7f8f9;--suite-line:rgba(11,11,11,.10);--suite-ink:#5f6368;--suite-on:#191919;--suite-acc:#257de0}
+/* navigation commune aux trois livrables (note, carte, tableau de bord) */
+.suite{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:var(--suite-bg);border:1px solid var(--suite-line)}
+.suite a{font:600 12px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--suite-ink);text-decoration:none;padding:6px 11px;border-radius:999px;white-space:nowrap}
+.suite a:hover{color:var(--suite-on)}
+.suite a[aria-current]{background:var(--suite-acc);color:#fff}
+#suitebar{padding:10px 18px;border-bottom:1px solid var(--line)}
+.mk-ldr{position:absolute;left:50%;width:2px;margin-left:-1px;background:var(--c,#fff);opacity:.75;pointer-events:none}
+.mk-dot{position:absolute;left:50%;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:var(--c,#fff);border:1px solid #fff;pointer-events:none}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text)}
 button{font:inherit;color:inherit}
@@ -24,7 +35,7 @@ button{font:inherit;color:inherit}
 .logo svg{width:24px;height:24px;fill:#fff}
 #brand h1{font-size:15.5px;margin:0;font-weight:650;line-height:1.25}
 #brand p{margin:3px 0 0;font-size:12px;color:var(--muted)}
-#tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:10px 12px;border-bottom:1px solid var(--line)}
+#tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:10px 12px;border-bottom:1px solid var(--line)}
 .tab{background:none;border:0;color:var(--muted);padding:8px 2px 7px;border-radius:10px;cursor:pointer;font-size:11.5px;display:flex;flex-direction:column;align-items:center;gap:5px;transition:.15s}
 .tab:hover{background:var(--panel2);color:var(--text)}
 .tab svg{width:21px;height:21px}
@@ -187,6 +198,22 @@ body.light .station{border-color:#18212f}
 #help{position:absolute;right:14px;top:62px;z-index:800}
 @media (max-width:900px){#side{width:310px;min-width:310px}}
 </style>
+<style>.embedded .suite,.embedded #suitebar{display:none!important}</style>
+<style>:root[data-aud="metier"] .aud-ia,:root[data-aud="ia"] .aud-metier{display:none!important}</style>
+<script>
+/* bouton « Expert métier / Expert IA » de la page unique : chaque public voit ses propres éléments */
+document.documentElement.dataset.aud = 'metier';
+addEventListener('message', e => { const a = e.data && e.data.metroAud; if (a !== 'metier' && a !== 'ia') return;
+  document.documentElement.dataset.aud = a; if (window.onAud) window.onAud(a); });
+addEventListener('keydown', e => {   // les raccourcis D, C, M, I marchent aussi quand la vue a le focus
+  if (window === window.parent || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.closest && e.target.closest('input,textarea,select')) return;
+  const k = (e.key || '').toLowerCase();
+  if (k === 'd' || k === 'c') parent.postMessage({metroView: k === 'd' ? 'direct' : 'carte'}, '*');
+  if (k === 'm' || k === 'i') parent.postMessage({metroKey: k === 'm' ? 'metier' : 'ia'}, '*');
+});
+</script>
+<script>if (window !== window.parent) document.documentElement.classList.add('embedded');   // dans la page unique : la barre du haut remplace ces liens</script>
 </head>
 <body>
 <div id="app">
@@ -195,15 +222,16 @@ body.light .station{border-color:#18212f}
       <div class="logo" id="logo"></div>
       <div><h1 id="ttl"></h1><p id="subttl"></p></div>
     </div>
+    <div id="suitebar"><nav class="suite" aria-label="Livrables"><a href="../NOTE_DE_SYNTHESE.html">Note</a><a href="carte_vibrations_metro_pau.html" aria-current="page">Carte</a><a href="tableau_de_bord.html">Tableau de bord</a></nav></div>
     <nav id="tabs">
-      <button class="tab on" data-v="synth"><span data-ic="overview"></span>Synthèse</button>
+      <button class="tab on aud-metier" data-v="synth"><span data-ic="overview"></span>Synthèse</button>
       <button class="tab" data-v="stat"><span data-ic="stat"></span>Statistique</button>
-      <button class="tab" data-v="ia"><span data-ic="ia"></span>Jumeau IA</button>
+      <button class="tab aud-ia" data-v="ia"><span data-ic="ia"></span>Jumeau IA</button>
       <button class="tab" data-v="agents"><span data-ic="agents"></span>Agents live</button>
     </nav>
     <div id="content">
       <section class="view on" id="v-synth">
-        <p class="lead">Un train instrumenté (3 capteurs sur les moteurs) a roulé toute la nuit. Voici <b>où la voie sollicite les moteurs</b> et <b>quelles zones traiter en premier</b>.</p>
+        <p class="lead">Des rames instrumentées (capteurs sur les moteurs) ont parcouru la ligne pendant les essais. Voici <b>où la voie sollicite les moteurs</b> et <b>quelles zones traiter en premier</b>.</p>
         <div class="kpis" id="kpis"></div>
         <div id="top10wrap" style="display:none"><h3>Top 10 des sites à inspecter</h3>
         <p class="lead" style="font-size:11.5px;margin:-2px 0 6px">Classés sur 4 preuves à poids égaux : sévérité, anomalie pour la vitesse (jumeau), répétition d'un passage à l'autre, confirmation par les 2 bogies.</p>
@@ -230,7 +258,7 @@ body.light .station{border-color:#18212f}
         <p class="lead"><b>Système multi-agent embarqué</b> : chaque capteur surveille seul ; un coordinateur recoupe leurs alertes passage après passage, comme il le ferait à bord en temps réel.</p>
         <div class="flow"><div class="col" id="sensors"></div><div class="arrow">→</div>
           <div class="coord">Coordinateur<small>2 bogies au même endroit → voie<br>toujours le même capteur → matériel</small></div></div>
-        <button class="bigbtn" id="bigplay"><span data-ic="play"></span><span id="bigplaytxt">Rejouer la nuit</span></button>
+        <button class="bigbtn" id="bigplay"><span data-ic="play"></span><span id="bigplaytxt">Rejouer les essais</span></button>
         <div class="live"><div><b id="c-ev">0</b><span>évènements</span></div><div><b id="c-p1" style="color:var(--red)">0</b><span>zones priorité 1</span></div><div><b id="c-trip">–</b><span>passage (aller / retour)</span></div></div>
         <h3>Fil des alertes</h3>
         <div id="feed"><div class="empty">Lancez le rejeu : les alertes apparaîtront ici au passage de la rame.</div></div>
@@ -245,7 +273,7 @@ body.light .station{border-color:#18212f}
     <div id="toast" class="floating"><div class="badge" id="toastic"></div><div><div class="t" id="toastt"></div><div class="s" id="toasts"></div></div></div>
     <div id="timeline" class="floating">
       <button id="play" title="Lecture / pause (barre d'espace)"></button>
-      <div id="clock">--:--:--<small>heure de la nuit</small></div>
+      <div id="clock">--:--:--<small>heure des essais</small></div>
       <div id="track"><div id="ticks"></div><div id="bar"><div></div></div><input id="slider" type="range" min="0" max="1000" value="0"></div>
       <div class="tl-opts">
         <div class="seg" id="speeds"><button data-s="20">×20</button><button data-s="60" class="on">×60</button><button data-s="150">×150</button><button data-s="400">×400</button></div>
@@ -283,7 +311,11 @@ document.getElementById('logo').innerHTML = IC.train;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmtN = (v, d=0, u='') => (v === null || v === undefined) ? '–' : (Number(v).toLocaleString('fr-FR', {minimumFractionDigits:d, maximumFractionDigits:d}) + u);
-const hhmm = t => new Date(t*1000).toLocaleTimeString('fr-FR', {timeZone:'Europe/Paris'});
+const GAPS = (D && D.gaps) || [];   // temps morts retires du rejeu : [t_rejeu, secondes retirees]
+const realT = t => { let s = 0; for (const [r, d] of GAPS) { if (t > r) s += d; else break; } return t + s; };
+const hhmm = t => GAPS.length
+  ? new Date(realT(t)*1000).toLocaleString('fr-FR', {timeZone:'Europe/Paris', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit', second:'2-digit'})
+  : new Date(t*1000).toLocaleTimeString('fr-FR', {timeZone:'Europe/Paris'});
 const dateFR = t => new Date(t*1000).toLocaleDateString('fr-FR', {timeZone:'Europe/Paris', weekday:'long', day:'numeric', month:'long', year:'numeric'});
 function hex2rgb(h){h=h.replace('#','');return [0,2,4].map(i=>parseInt(h.substr(i,2),16));}
 function rgb2hex(c){return '#'+c.map(x=>Math.round(x).toString(16).padStart(2,'0')).join('');}
@@ -380,7 +412,7 @@ const SITES = D.sites || [];
 const siteMarkers = SITES.map(t => L.marker([t.lat, t.lon], {zIndexOffset:2000 - t.rank,
     icon:L.divIcon({className:'', html:`<div class="rk ${t.decision === 'Inspecter' ? '' : 'watch'}">${t.rank}</div>`, iconSize:[26,26], iconAnchor:[13,13]})})
   .bindPopup(`<div class="site-pop"><b>${t.rank}. PK ${fmtN(t.pk0)} – ${fmtN(t.pk1)} m</b><br><span class="dec ${t.decision === 'Inspecter' ? '' : 'watch'}">${esc(t.decision)}</span>${esc(t.prob)} · confiance ${esc(t.conf)}
-     <div class="s">${esc(t.preuves)}</div><div class="s"><b>Action</b> : ${esc(t.action)}</div></div>`, {maxWidth:340})
+     <div class="s">${esc(t.preuves)}</div><div class="s aud-metier"><b>Action</b> : ${esc(t.action)}</div></div>`, {maxWidth:340})
   .addTo(finalLayer));
 // zones de choc (statistique)
 const shockLayer = L.layerGroup();
@@ -391,11 +423,13 @@ D.shock.forEach(z => { const c = z.type === 'Choc habituel' ? '#ff4d4f' : '#ff9f
 
 /* ================= textes de la barre laterale ================= */
 $('ttl').textContent = D.title;
-$('subttl').textContent = (D.frames.length ? 'Nuit du ' + dateFR(D.frames[0][0]) : '') + ' · ' + fmtN(D.kpi.length_km,1) + ' km';
+$('subttl').textContent = (!D.frames.length ? '' : !(D.gaps || []).length ? 'Nuit du ' + dateFR(D.frames[0][0])
+  : [D.frames[0][0], ...D.gaps.map(g => g[0] + 1)].map(t => new Date(realT(t)*1000).toLocaleDateString('fr-FR', {timeZone:'Europe/Paris', day:'numeric', month:'long'})).join(' et ')
+    + ' ' + new Date(realT(D.frames[D.frames.length-1][0])*1000).getFullYear() + ' · ' + (D.gaps.length + 1) + ' journées') + ' · ' + fmtN(D.kpi.length_km,1) + ' km';
 const K = D.kpi;
 $('kpis').innerHTML = [
   [fmtN(K.length_km,1)+' km', 'de ligne, en '+K.n_seg+' tronçons de 20 m'],
-  [K.n_pass, 'passages de la rame (allers ou retours)'],
+  [K.n_pass, ((D.gaps || []).length ? 'passages des rames' : 'passages de la rame') + ' (allers ou retours)'],
   [K.n_alerts !== null ? K.n_alerts+' → '+K.n_events : K.n_events, K.n_alerts !== null ? 'alertes capteurs → évènements' : 'évènements'],
   SITES.length ? [K.n_inspect + ' / ' + SITES.length, 'sites du top 10 à inspecter (les autres : surveiller)', 'hot'] : [K.n_p1, 'zones de priorité 1 (voie)', 'hot'],
 ].map(([b,s,c]) => `<div class="kpi ${c||''}"><b>${b}</b><span>${s}</span></div>`).join('');
@@ -521,6 +555,33 @@ function setView(v){
 }
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => setView(t.dataset.v));
 
+/* ================= desencombrement des pictogrammes =================
+   Les zones proches se chevauchent a l'echelle de la ligne : chaque pictogramme garde sa place si elle est libre,
+   sinon il est decale au-dessus ou au-dessous de la voie, relie a sa vraie position par un trait et un point. */
+let declutterPending = false;
+function declutterSoon(){ if (declutterPending) return; declutterPending = true; requestAnimationFrame(() => { declutterPending = false; declutter(); }); }
+function declutter(){
+  const items = [];
+  map.eachLayer(l => { if (!(l instanceof L.Marker) || !l._icon) return; const el = l._icon.querySelector('.mk:not(.old), .rk'); if (!el) return;
+    items.push({l, el, p: map.latLngToLayerPoint(l.getLatLng()), z: l.options.zIndexOffset || 0, w: el.offsetWidth + 10, h: el.offsetHeight + 8}); });
+  items.sort((a, b) => b.z - a.z);
+  const placed = [];
+  const free = (x, y, w, h) => placed.every(q => Math.abs(q.x - x) * 2 >= q.w + w || Math.abs(q.y - y) * 2 >= q.h + h);
+  for (const it of items){
+    let dy = 0;
+    for (let k = 0; k <= 8; k++){ const c = k === 0 ? 0 : (k % 2 ? -1 : 1) * Math.ceil(k / 2) * (it.h + 2); if (free(it.p.x, it.p.y + c, it.w, it.h)){ dy = c; break; } if (k === 8) dy = 0; }
+    placed.push({x: it.p.x, y: it.p.y + dy, w: it.w, h: it.h});
+    it.el.style.translate = dy ? `0 ${dy}px` : '';
+    const box = it.l._icon; let ld = box.querySelector('.mk-ldr'), dt = box.querySelector('.mk-dot');
+    if (!dy){ if (ld) ld.remove(); if (dt) dt.remove(); continue; }
+    const c = getComputedStyle(it.el).getPropertyValue('--c') || '#fff', hh = box.offsetHeight / 2;
+    if (!ld){ ld = document.createElement('i'); ld.className = 'mk-ldr'; box.prepend(ld); dt = document.createElement('i'); dt.className = 'mk-dot'; box.prepend(dt); }
+    const reach = Math.abs(dy) - it.el.offsetHeight / 2;
+    ld.style.setProperty('--c', c); dt.style.setProperty('--c', c);
+    ld.style.height = Math.max(0, reach) + 'px'; ld.style.top = (dy < 0 ? hh - reach : hh) + 'px'; dt.style.top = (hh - 3.5) + 'px';
+  }
+}
+
 /* ================= rejeu de la nuit ================= */
 const FR = D.frames, EV = D.events, DEC = D.decisions;
 const ITEMS = [...EV.map(e => ({t:e.t, type:'ev', e})), ...DEC.map(d => ({t:d.t + 0.01, type:'dec', d}))].sort((a,b) => a.t-b.t);
@@ -576,7 +637,7 @@ function draw(force){
   const tl = $('tlbl'); if (tl) tl.innerHTML = `Passage ${p.ps}/${K.n_pass} · <span>${Math.round(p.v)} km/h</span> ${p.dir>0?'→':'←'}`;
   // trainee : 40 s simulees derriere la rame
   const tr = []; for (let k = 40; k >= 0; k -= 2){ const q = trainAt(t-k); if (q.trip === p.trip) tr.push(posAt(q.s)); } trailLine.setLatLngs(tr);
-  $('clock').innerHTML = hhmm(t) + '<small>heure de la nuit</small>';
+  $('clock').innerHTML = hhmm(t) + '<small>heure des essais</small>';
   const frac = (t-t0)/(t1-t0); $('slider').value = Math.round(1000*frac); $('bar').firstChild.style.width = (100*frac)+'%';
   $('c-trip').textContent = p.ps + ' / ' + K.n_pass;
   if ($('follow').checked) map.panTo(ll, {animate:false});
@@ -609,7 +670,7 @@ function draw(force){
     EV.forEach((e,i) => { if (e.t <= t && t - e.t > 30 && !evMarkers[i]._old){ evMarkers[i].setIcon(mkIcon(EVC[e.cls][0], e.kinds.includes('choc') ? IC.choc : IC.anom, 18, {old:true})); evMarkers[i]._old = true; } });
   }
 }
-function setPlayIcon(){ $('play').innerHTML = playing ? IC.pause : IC.play; $('bigplay').querySelector('[data-ic]').innerHTML = playing ? IC.pause : IC.play; $('bigplaytxt').textContent = playing ? 'Pause' : (t > t0 ? 'Reprendre le rejeu' : 'Rejouer la nuit'); }
+function setPlayIcon(){ $('play').innerHTML = playing ? IC.pause : IC.play; $('bigplay').querySelector('[data-ic]').innerHTML = playing ? IC.pause : IC.play; $('bigplaytxt').textContent = playing ? 'Pause' : (t > t0 ? 'Reprendre le rejeu' : 'Rejouer les essais'); }
 function loop(ts){ if (!playing) return; if (prevTs !== null){ t += (ts-prevTs)/1000*speed; if (t >= t1){ t = t1; playing = false; setPlayIcon(); } draw(); } prevTs = ts; requestAnimationFrame(loop); }
 function play(){ if (view !== 'agents') setView('agents'); if (t >= t1){ t = t0; lastN = -2; } playing = true; prevTs = null; setPlayIcon(); requestAnimationFrame(loop); }
 function pause(){ playing = false; setPlayIcon(); }
@@ -617,9 +678,15 @@ $('play').onclick = $('bigplay').onclick = () => playing ? pause() : play();
 $('slider').oninput = function(){ t = t0 + (t1-t0)*this.value/1000; draw(true); };
 document.querySelectorAll('#speeds button').forEach(b => b.onclick = () => { speed = +b.dataset.s; document.querySelectorAll('#speeds button').forEach(x => x.classList.toggle('on', x===b)); });
 document.addEventListener('keydown', e => { if (e.code === 'Space' && view === 'agents' && e.target.tagName !== 'INPUT'){ e.preventDefault(); playing ? pause() : play(); } });
-map.on('zoomend', () => { if (view === 'agents') draw(); });
+map.on('zoomend', () => { if (view === 'agents') draw(); declutterSoon(); });
+map.on('layeradd layerremove', declutterSoon);
 setPlayIcon();
 setView('synth');
+window.onAud = a => {   // chaque public a sa vue d'accueil ; on y bascule si l'onglet courant lui est masqué
+  const tab = document.querySelector(`.tab[data-v="${view}"]`);
+  if (tab && getComputedStyle(tab).display === 'none') setView(a === 'ia' ? 'ia' : 'synth');
+};
+window.onAud(document.documentElement.dataset.aud);
 </script>
 </body>
 </html>

@@ -26,10 +26,10 @@ Pipeline complet et reproductible :
 | `NOTE_DE_SYNTHESE.html` | **Note de synthèse** : cible, variables, résultats, limites, recommandations de maintenance. Page autonome (aucune ressource externe), graphiques interactifs, mode sombre, imprimable |
 | `NOTE_DE_SYNTHESE.md` | La même note en texte brut |
 | `build_note.py` | Génère les deux notes à partir de `outputs/` (appelé par la dernière cellule du notebook, ou seul : `python build_note.py`) |
-| `outputs/carte_vibrations_metro_pau.html` | **Carte de présentation** autonome (connexion internet requise pour les fonds de carte). 4 onglets : Synthèse, Statistique, Jumeau IA, Agents live (rejeu animé de la rame, alertes illustrées par type) |
+| `outputs/carte_donnees.json` | Données de la carte détaillée (gardées pour relancer `build_dashboard.py` seul) |
 | `outputs/carte_technique.html` | Carte d'analyse : toutes les couches superposables, chaque sens tracé séparément |
-| `outputs/tableau_de_bord.html` | **Tableau de bord en direct** (présentation) : rejeu de la nuit avec interrupteur carte 2D / voie 3D, indicateurs en temps réel (alertes, évènements, chocs, zones P1), « pouls » des 3 capteurs moteur façon électrocardiogramme, lecture guidée. Connexion internet requise (Leaflet, three.js, fonds de carte) |
-| `build_dashboard.py`, `dashboard_template.html` | Génèrent le tableau de bord à partir de `outputs/` (dernière cellule du notebook, ou seul : `python build_dashboard.py`) |
+| `outputs/tableau_de_bord.html` | **Tableau de bord et carte, en une seule page** (présentation), deux onglets (touches D et C) : **Tableau de bord en direct** (rejeu des essais, temps morts entre journées sautés, carte 2D / voie 3D, indicateurs en temps réel, « pouls » des capteurs façon électrocardiogramme, lecture guidée) et **Carte détaillée** (Synthèse avec le top 10, Statistique, Jumeau IA, Agents live). Liens vers la note de synthèse. Connexion internet requise (Leaflet, three.js, fonds de carte) |
+| `build_dashboard.py`, `dashboard_template.html`, `carte_template.html` | Génèrent la page unique (tableau de bord + carte) à partir de `outputs/` (dernière cellule du notebook, ou seul : `python build_dashboard.py`) |
 | `carte_template.html` | Gabarit HTML/CSS/JS de la carte de présentation (rempli par `alstom_vib.build_presentation_map`) |
 | `outputs/top10_sites.csv`, `outputs/figures/14_top10_sites.png` | **Top 10 des sites à inspecter** (section 11) : tronçons voisins regroupés en sites, classés sur 4 critères à poids égaux (sévérité, anomalie pour la vitesse, répétition, confirmation par les 2 bogies), avec problème, preuves, confiance, action et décision ; carte de chaleur PK × passage |
 | `outputs/explication_shap_sites.csv`, `outputs/figures/09b_shap.png`, `outputs/figures/15_shap_sites.png` | **Explicabilité SHAP** (TreeSHAP, exact) : contribution de chaque variable au niveau attendu, pour chaque fenêtre (section 7), et décomposition niveau attendu / niveau mesuré pour chaque site du top 10 (section 11) |
@@ -40,7 +40,7 @@ Pipeline complet et reproductible :
 | `outputs/metriques_modeles.csv` | MAE / RMSE / R² : validation, exemple, test temporel, passages jamais vus |
 | `outputs/test_portions_1200m.csv`, `outputs/controle_fuite_courbure.csv` | Test sur les 6 portions de 1,2 km ; contrôle de fuite (avec ou sans courbure GPS) |
 | `outputs/calibration_alertes.csv`, `outputs/fidelite_test_retest.csv` | Fausses alertes par seuil et régime de vitesse ; fidélité test-retest des indicateurs |
-| `outputs/passages_de_la_nuit.csv` | Les 8 passages (allers ou retours) de la nuit |
+| `outputs/passages_de_la_nuit.csv` | Les passages (allers ou retours) des essais, toutes rames (38 sur le dataset complet) |
 | `outputs/resultats_cles.json`, `outputs/agents_evenements.csv` | Tous les chiffres clés et les évènements du coordinateur (lus par `build_note.py`) |
 | `outputs/rapport_qualite_capteurs.csv` | Bilan qualité par boîtier |
 | `outputs/agents_zones.csv`, `outputs/agents_journal.csv` | Système multi-agent : verdict par zone (priorité, destinataire, passage de décision) et journal du coordinateur |
@@ -77,6 +77,7 @@ jupyter notebook DataChallenge_Alstom_Vibrations.ipynb   # puis "Run All"
 * Sous Windows, si `jupyter` n'est pas reconnu : `python -m jupyter notebook`.
 * La mesure d'énergie (section 12) utilise CodeCarbon hors ligne. Sans CodeCarbon, le notebook tourne quand même et ne mesure que la durée.
 * **Ajout du second dataset** : déposer la nouvelle archive dans `data/` et relancer *Run All*. Tous les CSV présents sont traités ensemble. La ligne de référence, les seuils et les modèles sont recalculés. Avec plusieurs journées, le test temporel devient automatiquement « dernière journée ».
+* **Données sur un autre disque** (le dataset du samedi pèse environ 5 Go une fois décompressé) : définir la variable d'environnement `ALSTOM_DATA_DIR` vers le dossier qui contient les archives (par exemple `D:\alstom_data`) avant de lancer Jupyter. Sans elle, le notebook lit `data/`.
 * Les chiffres du texte généré (sections « Synthèse chiffrée », commentaires produits par le code, note de synthèse) se mettent à jour automatiquement. Les commentaires rédigés à la main, dans les cellules de texte, ont été écrits sur le dataset du vendredi.
 
 ## Choix méthodologiques clés
@@ -96,10 +97,10 @@ jupyter notebook DataChallenge_Alstom_Vibrations.ipynb   # puis "Run All"
   * **aucune variable de position**, pour ne pas apprendre les défauts de la voie ; la **courbure GPS est exclue** : le contrôle de fuite montre qu'elle sert d'empreinte de position (elle améliore les tests sur des endroits déjà vus et dégrade les endroits jamais vus) ;
   * choix du modèle par validation sur 5 blocs spatiaux ;
   * **test spatial de référence : les 6 portions de 1,2 km retirées tour à tour** (moyenne et pire cas). La portion PK 2 400–3 600 n'est qu'un exemple détaillé, retenu après avoir vu les résultats ;
-  * test temporel : la dernière journée quand il y en a plusieurs (sinon le dernier quart de la nuit) ; test « passage jamais vu » : chacun des 8 passages retiré tour à tour ;
+  * test temporel : la dernière journée quand il y en a plusieurs (sinon le dernier quart de la nuit) ; test « passage jamais vu » : chacun des passages retiré tour à tour ;
   * scores d'anomalie hors échantillon par validation croisée sur 10 blocs spatiaux ;
   * **calibration** : taux de fausses alertes au seuil des agents (z ≥ 2,5) sur les fenêtres normales, par régime de vitesse ;
-  * **fidélité test-retest** : chaque indicateur (Vrms, a_peak, écart au jumeau) est recalculé sur deux moitiés indépendantes de la nuit (passages pairs et impairs de chaque sens) ; on compare les classements (ρ de Spearman, top 20 commun).
+  * **fidélité test-retest** : chaque indicateur (Vrms, a_peak, écart au jumeau) est recalculé sur deux moitiés indépendantes des passages (passages pairs et impairs de chaque sens) ; on compare les classements (ρ de Spearman, top 20 commun).
 * **Robustesse et physique** :
   * sensibilité des zones de choc et du classement à la coupure du filtre et aux seuils (`outputs/sensibilite_parametres.csv`) ;
   * effet de la vitesse mesuré à lieu égal, sans modèle ;

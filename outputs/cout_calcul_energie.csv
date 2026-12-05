@@ -1,14 +1,14 @@
 ,valeur
-durée des sections 1 à 11 (s),217.07605810000678
-énergie des sections 1 à 11 (Wh),2.5967083031560008
-"émissions des sections 1 à 11 (g CO₂e, mix français)",0.14551693660055914
-puissance moyenne mesurée (W),43.063937926562666
-apprentissage du jumeau sur toutes les fenêtres (s),0.7221816000092076
-"énergie de l'apprentissage (Wh, durée × puissance moyenne)",0.008638884331806174
-"prédiction par fenêtre, en lot (µs)",11.632813737449375
-"prédiction d'une fenêtre isolée, cas embarqué (ms)",5.553511500038439
+durée des sections 1 à 11 (s),1322.1824837000022
+énergie des sections 1 à 11 (Wh),19.142654397135292
+"émissions des sections 1 à 11 (g CO₂e, mix français)",1.0727352097610647
+puissance moyenne mesurée (W),52.12106247001473
+apprentissage du jumeau sur toutes les fenêtres (s),1.8199920000042766
+"énergie de l'apprentissage (Wh, durée × puissance moyenne)",0.026349976868652765
+"prédiction par fenêtre, en lot (µs)",5.167618056644681
+"prédiction d'une fenêtre isolée, cas embarqué (ms)",4.803606999994372
 durée de traversée d'un tronçon de 20 m à 80 km/h (ms),900.0
-taille du modèle (ko),395.538
-signal brut accéléromètre 1 de la campagne (Mo),12.37572
-alertes des agents capteurs (ko),5.92
-réduction du volume à transmettre (×),2090.4932432432433
+taille du modèle (ko),402.047
+signal brut accéléromètre 1 de la campagne (Mo),144.98532
+alertes des agents capteurs (ko),82.84
+réduction du volume à transmettre (×),1750.1849348140995

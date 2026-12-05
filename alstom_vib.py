@@ -2105,6 +2105,34 @@ def _jv(v, nd=None):
     return v if not (isinstance(v, float) and np.isnan(v)) else None
 
 
+def replay_gaps(times, max_gap: float = 1800.0, keep: float = 60.0):
+    """Temps morts du rejeu : chaque trou de plus de max_gap s entre deux mesures est ramene a keep s.
+    Renvoie [[t_rejeu, secondes_retirees], ...], t_rejeu etant exprime en temps deja compresse."""
+    t = np.sort(np.asarray([x for x in times if x is not None and np.isfinite(x)], dtype=float))
+    gaps, removed = [], 0.0
+    for a, b in zip(t[:-1], t[1:]):
+        if b - a > max_gap:   # retrait multiple de 10 min : les graduations de l'horloge restent rondes
+            d = float(np.floor((b - a - keep) / 600.0) * 600.0)
+            gaps.append([round(float(a) + keep / 2 - removed, 1), d])
+            removed += d
+    return gaps
+
+
+def replay_time(t, gaps):
+    """Temps absolu -> temps du rejeu (les trous de replay_gaps retires)."""
+    if t is None:
+        return None
+    s = 0.0
+    for r, d in gaps:
+        if t - s >= r + d:
+            s += d
+        elif t - s >= r:
+            return round(r, 1)
+        else:
+            break
+    return round(float(t) - s, 1)
+
+
 def build_presentation_map(st: pd.DataFrame, line: pd.DataFrame, zones: pd.DataFrame, stops: pd.DataFrame,
                            agents: dict, frames: pd.DataFrame, out_html: str, n_alerts: int | None = None,
                            title: str = "Métro de Pau · Surveillance vibratoire des moteurs",
@@ -2198,8 +2226,15 @@ def build_presentation_map(st: pd.DataFrame, line: pd.DataFrame, zones: pd.DataF
                    isolated=_jv(h["alertes_isolees"]), q=_jv(h["trajets_en_quarantaine"]))
               for s, h in H.iterrows()]
 
+    gaps = replay_gaps([f[0] for f in fr])
+    if gaps:   # plusieurs journees : le rejeu saute les temps morts, l'horloge reste vraie (gaps dans les donnees)
+        fr = [[replay_time(f[0], gaps)] + f[1:] for f in fr]
+        for e in events + decisions:
+            e["t"] = replay_time(e["t"], gaps)
+        for z in azones:
+            z["states"] = [[replay_time(t_, gaps), v] for t_, v in z["states"]]
     data = dict(
-        title=title, line=line_pts, line_step=step, segs=segs, shock=shock, stops=stp, zones=azones,
+        title=title, line=line_pts, line_step=step, segs=segs, shock=shock, stops=stp, zones=azones, gaps=gaps,
         sites=[dict(rank=int(rk), pk0=_jv(r["pk_min"]), pk1=_jv(r["pk_max"]), lat=_jv(r["lat"], 6), lon=_jv(r["lon"], 6),
                     decision=str(r["decision"]), prob=str(r["probleme"]), conf=str(r["confiance"]), preuves=str(r["preuves"]),
                     action=str(r["action"]), n_al=_jv(r["passages_alerte"]), n_pass=_jv(r["passages"]))
@@ -2380,13 +2415,13 @@ def score_reliability(W: pd.DataFrame, k: int = 20) -> pd.DataFrame:
 # ----------------------------------------------------------------------------------------
 # 15. Experiences sur le jumeau : apprentissage sans chocs, portions difficiles, variables
 # ----------------------------------------------------------------------------------------
-TWIN_PROTOCOLS = ("6 portions de 1,2 km", "10 blocs spatiaux", "passages jamais vus")
+TWIN_PROTOCOLS = ("portions de 1,2 km", "10 blocs spatiaux", "passages jamais vus")
 
 
 def twin_groups(W: pd.DataFrame, portion_m: float = 1200.0) -> dict:
     """Les trois decoupages de validation du jumeau (jamais de decoupage aleatoire)."""
     s = (W["seg"].to_numpy() + 0.5) * CFG["seg_len_m"]
-    return {"6 portions de 1,2 km": (s // portion_m).astype(int),
+    return {"portions de 1,2 km": (s // portion_m).astype(int),
             "10 blocs spatiaux": spatial_blocks(W, 10),
             "passages jamais vus": W["pass_id"].to_numpy()}
 
@@ -2417,13 +2452,13 @@ def twin_oof(est, X, y, groups: dict, train_mask=None) -> dict:
 
 
 def twin_summary(y, oof: dict, groups: dict, mask=None) -> dict:
-    """R2 / MAE par protocole sur les fenetres `mask`. Pour les 6 portions : R2 moyen par portion
+    """R2 / MAE par protocole sur les fenetres `mask`. Pour les portions : R2 moyen par portion
     (le resultat de reference du notebook) et pire portion ; ailleurs : R2 global hors echantillon."""
     y = np.asarray(y, float)
     m = np.ones(len(y), bool) if mask is None else np.asarray(mask, bool)
     out = {}
     for name, p in oof.items():
-        if name.startswith("6 portions"):
+        if name.startswith("portions"):
             r = [metrics(y[m & (groups[name] == g)], p[m & (groups[name] == g)]) for g in np.unique(groups[name][m])]
             r = [x for x in r if x["n"] >= 50]
             out[f"{name} : R² moyen"] = float(np.mean([x["R2"] for x in r]))
@@ -2862,6 +2897,98 @@ def plot_shap_sites(B: pd.DataFrame, path: str | None = None):
     ymax = max(B["mesure_g"].max(), B["attendu_g"].max()) * 1.8
     axes[0][0].set_ylim(B[["reference_g", "attendu_g", "mesure_g"]].min().min() * 0.5, ymax)
     fig.suptitle("Pourquoi inspecter ces sites ? Le jumeau explique le niveau attendu (SHAP) ; l'écart restant pointe vers la voie", fontsize=11)
+    fig.tight_layout()
+    if path:
+        fig.savefig(path, dpi=130, bbox_inches="tight")
+    return fig
+
+
+# ================================================================================================
+# 19. Generalisation a une nouvelle rame (dataset du samedi) et comparaison des rames
+# ================================================================================================
+def _sensor_id(W: pd.DataFrame) -> pd.Series:
+    return "T" + W["train"].astype(str) + "-" + W["bogie"].astype(str) + "-" + W["motor"].astype(str)
+
+
+def new_train_test(W: pd.DataFrame, est, train_ref, cal_s: float = 3600.0, seed: int = 0) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Le jumeau appris sur une rame (train_ref) predit-il une autre rame ?
+    1. transfert direct : modele appris sur la rame de reference seule, applique tel quel ;
+    2. + calibration : un seul facteur par capteur, estime sur la 1re heure de la nouvelle rame
+       (mediane du rapport mesure / predit), puis evaluation sur le reste de la journee ;
+    3. plafond : jumeau appris sur la nouvelle rame elle-meme (validation sur 5 blocs spatiaux).
+    Retourne (tableau global, R2 par capteur)."""
+    ref = (W["train"] == train_ref).to_numpy(); new = ~ref
+    sid = _sensor_id(W)
+    X_ref, lv = make_features(W[ref])
+    X = make_features(W, lv)[0].to_numpy(float)
+    y = W["vrms"].to_numpy()
+    m = LogTargetModel(est).fit(X[ref], y[ref])
+    p = m.predict(X)
+    t = W["t_start"].to_numpy(); t0 = t[new].min()
+    cal = new & (t < t0 + cal_s); ev = new & (t >= t0 + cal_s)
+    r = pd.Series(np.log(y / p), index=W.index)
+    off = r[cal].groupby(sid[cal]).median()
+    pc = p * np.exp(sid.map(off).fillna(0).to_numpy())
+    Xn_, _ = make_features(W[new])
+    g = spatial_blocks(W[new], 5)
+    _, oof = cross_validate(est, Xn_.to_numpy(float), y[new], g)
+    p_ceil = np.full(len(W), np.nan); p_ceil[new] = oof
+    rows, per = [], {}
+    for lab, pp in [("transfert direct (rame de référence seule)", p),
+                    ("+ calibration : 1 facteur par capteur, estimé sur la 1re heure", pc),
+                    ("plafond : jumeau appris sur la nouvelle rame (5 blocs spatiaux)", p_ceil)]:
+        rows.append(dict(methode=lab, **metrics(y[ev], pp[ev])))
+        per[lab] = {s: metrics(y[ev & (sid == s).to_numpy()], pp[ev & (sid == s).to_numpy()])["R2"] for s in sorted(sid[new].unique())}
+    T = pd.DataFrame(rows).set_index("methode")
+    T.attrs.update(facteurs=np.exp(off).to_dict(), n_cal=int(cal.sum()), n_eval=int(ev.sum()))
+    return T, pd.DataFrame(per).T
+
+
+def train_comparison(W: pd.DataFrame, v_lo: float = 60.0, v_hi: float = 85.0) -> pd.DataFrame:
+    """Meme troncon, meme plage de vitesse : rapport des Vrms medians entre les rames, capteur par
+    capteur (meme bogie et meme moteur ; B1-TM1, absent de la rame de reference, compare a B1-TM2).
+    La voie etant la meme, un rapport eloigne de 1 vient du materiel roulant (ou du montage du capteur)."""
+    sid = _sensor_id(W)
+    f = W.assign(sid=sid)[W["speed_kmh"].between(v_lo, v_hi)]
+    trains = sorted(f["train"].unique())
+    pv = f.pivot_table(index="seg", columns="sid", values="vrms", aggfunc="median")
+    rows = []
+    if len(trains) < 2:
+        return pd.DataFrame()
+    ref_t = trains[-1] if (W["train"] == trains[-1]).sum() < (W["train"] == trains[0]).sum() else trains[0]
+    for s in [c for c in pv.columns if not c.startswith(f"T{ref_t}-")]:
+        pos = s.split("-", 1)[1]
+        ref = f"T{ref_t}-{pos}" if f"T{ref_t}-{pos}" in pv.columns else f"T{ref_t}-{pos.split('-')[0]}-TM2"
+        if ref not in pv.columns:
+            ref = next(c for c in pv.columns if c.startswith(f"T{ref_t}-"))
+        q = (pv[s] / pv[ref]).dropna()
+        if len(q) < 10:
+            continue
+        rows.append({"capteur": s, "comparé à": ref, "rapport médian": q.median(), "IQR bas": q.quantile(.25),
+                     "IQR haut": q.quantile(.75), "tronçons communs": len(q)})
+    return pd.DataFrame(rows).set_index("capteur")
+
+
+def plot_train_speed_curves(W: pd.DataFrame, path: str | None = None):
+    """Vrms median par plage de vitesse, un trait par capteur, les deux rames superposees."""
+    import matplotlib.pyplot as plt
+    sid = _sensor_id(W)
+    edges = np.arange(10, 100, 5)
+    mid = (edges[:-1] + edges[1:]) / 2
+    fig, ax = plt.subplots(figsize=(10, 4.8))
+    cols = {"B1-TM1": "#1b9e77", "B1-TM2": "#7570b3", "B2-TM1": "#d95f02", "B2-TM2": "#e7298a"}
+    for s in sorted(sid.unique()):
+        g = W[sid == s]
+        b = pd.cut(g["speed_kmh"], edges)
+        med = g.groupby(b, observed=False)["vrms"].median().to_numpy()
+        n = g.groupby(b, observed=False).size().to_numpy()
+        med[n < 30] = np.nan
+        pos = s.split("-", 1)[1]
+        ax.plot(mid, med, "-" if s.startswith("T1") else "--", color=cols.get(pos, "#555"), lw=2 if s.startswith("T1") else 1.4,
+                marker="o" if s.startswith("T1") else None, ms=3, label=s)
+    ax.set_xlabel("vitesse (km/h)"); ax.set_ylabel("Vrms médian (g)")
+    ax.set_title("Même ligne, deux rames : niveau vibratoire selon la vitesse, capteur par capteur (trait plein = rame 1, pointillé = rame 2)")
+    ax.legend(ncol=2, fontsize=8); ax.grid(alpha=.3)
     fig.tight_layout()
     if path:
         fig.savefig(path, dpi=130, bbox_inches="tight")

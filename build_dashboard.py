@@ -24,7 +24,9 @@ import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE = os.path.join(HERE, "dashboard_template.html")
-MAP_HTML = "carte_vibrations_metro_pau.html"
+MAP_HTML = "carte_vibrations_metro_pau.html"      # ecrite par le notebook (section 10), fusionnee ici puis retiree
+MAP_JSON = "carte_donnees.json"                   # donnees de la carte, gardees pour relancer ce script seul
+MAP_TEMPLATE = os.path.join(HERE, "carte_template.html")
 Z_ALERT = 2.5   # seuil des agents capteurs (z >= 2,5), comme dans le notebook
 TITLE = "Métro de Pau · Tableau de bord vibratoire en direct"
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
@@ -33,14 +35,112 @@ MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août
 
 def _map_data(out_dir: str) -> dict:
     """Donnees du rejeu telles que la carte de presentation les embarque (meme source, memes chiffres)."""
-    path = os.path.join(out_dir, MAP_HTML)
+    path, jpath = os.path.join(out_dir, MAP_HTML), os.path.join(out_dir, MAP_JSON)
+    if not os.path.exists(path):
+        if os.path.exists(jpath):
+            return json.load(open(jpath, encoding="utf-8"))
+        raise RuntimeError(f"{path} introuvable ; relancer la section 10 du notebook.")
     html = open(path, encoding="utf-8").read()
     key = "const D = "
     i = html.find(key)
     if i < 0:
-        raise RuntimeError(f"{path} : donnees du rejeu introuvables ; relancer la section 7 du notebook.")
+        raise RuntimeError(f"{path} : donnees du rejeu introuvables ; relancer la section 10 du notebook.")
     data, _ = json.JSONDecoder().raw_decode(html, i + len(key))
+    with open(jpath, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     return data
+
+
+def _map_page(M: dict) -> str:
+    """Page de la carte detaillee, regeneree a partir de ses donnees (meme gabarit que le notebook)."""
+    html = open(MAP_TEMPLATE, encoding="utf-8").read()
+    return html.replace("__TITLE__", M.get("title", "Carte")).replace(
+        "/*__DATA__*/null", json.dumps(M, ensure_ascii=False, separators=(",", ":")))
+
+
+SHELL = """<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root{--bg:#0b0b0b;--bar:#191919;--line:rgba(255,255,255,.10);--ink:#efefef;--ink2:#a3a3a3;--acc:#338ced}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+body{display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:14px;padding:6px 14px;background:var(--bar);border-bottom:1px solid var(--line);flex:none}
+.bar b{font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:#141414;border:1px solid var(--line)}
+.tabs button,.tabs a{font-family:inherit;font-size:12.5px;font-weight:600;line-height:1;color:var(--ink2);background:none;border:0;cursor:pointer;text-decoration:none;padding:7px 13px;border-radius:999px;white-space:nowrap}
+.tabs button:hover,.tabs a:hover{color:var(--ink)}
+.tabs button[aria-selected=true]{background:var(--acc);color:#fff}
+.sp{flex:1}
+.aud{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--ink2)}
+.aud .seg{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:#141414;border:1px solid var(--line)}
+.aud button{font-family:inherit;font-size:12.5px;font-weight:600;line-height:1;color:var(--ink2);background:none;border:0;cursor:pointer;padding:7px 13px;border-radius:999px;white-space:nowrap}
+.aud button:hover{color:var(--ink)}
+.aud button[aria-checked=true]{background:#efefef;color:#111}
+.hint{font-size:11.5px;color:var(--ink2);white-space:nowrap}
+main{flex:1;position:relative;min-height:0}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:none;background:var(--bg)}
+iframe.on{display:block}
+@media (max-width:1100px){.hint{display:none}}
+@media (max-width:760px){.bar b{display:none}}
+</style></head><body>
+<div class="bar">
+ <b>Métro de Pau · vibrations des moteurs</b>
+ <nav class="tabs" role="tablist" aria-label="Vues">
+  <button role="tab" data-v="direct" aria-selected="true" aria-keyshortcuts="D">Tableau de bord en direct</button>
+  <button role="tab" data-v="carte" aria-selected="false" aria-keyshortcuts="C">Carte détaillée</button>
+  <a href="../NOTE_DE_SYNTHESE.html" title="Note de synthèse">Note de synthèse ↗</a>
+ </nav>
+ <span class="sp"></span><span class="hint" id="hint"></span>
+ <div class="aud"><span>Je suis</span><div class="seg" role="radiogroup" aria-label="Public">
+  <button role="radio" data-a="metier" aria-checked="true" aria-keyshortcuts="M">Expert métier</button>
+  <button role="radio" data-a="ia" aria-checked="false" aria-keyshortcuts="I">Expert IA</button></div></div>
+</div>
+<main><iframe id="f-direct" class="on" title="Tableau de bord en direct"></iframe><iframe id="f-carte" title="Carte détaillée"></iframe></main>
+<script>
+const PAGES = {direct: __DIRECT__, carte: __CARTE__};
+const loaded = {};
+const HINT = {metier: 'Vue métier : où intervenir et qui fait quoi · touches M et I', ia: 'Vue IA : le jumeau, sa validation, ses limites · touches M et I'};
+let AUD = 'metier';
+try { AUD = localStorage.getItem('metroAud') || (/[?&]public=ia/.test(location.search) ? 'ia' : 'metier'); } catch (e) {}
+function sendAud(f){ try { f.contentWindow.postMessage({metroAud: AUD}, '*'); } catch (e) {} }
+function setAud(a){
+  AUD = a === 'ia' ? 'ia' : 'metier';
+  try { localStorage.setItem('metroAud', AUD); } catch (e) {}
+  document.querySelectorAll('[data-a]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.a === AUD)));
+  document.getElementById('hint').textContent = HINT[AUD];
+  document.querySelectorAll('iframe').forEach(sendAud);
+}
+function show(v){
+  if (!PAGES[v]) v = 'direct';
+  for (const k of Object.keys(PAGES)){
+    const f = document.getElementById('f-' + k), on = k === v;
+    if (on && !loaded[k]){ f.onload = () => sendAud(f); f.srcdoc = PAGES[k]; loaded[k] = true; }   // chaque vue n'est chargee qu'a sa premiere ouverture
+    f.classList.toggle('on', on);
+    document.querySelector(`[data-v="${k}"]`).setAttribute('aria-selected', on);
+  }
+  if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v);
+  document.getElementById('f-' + v).focus();
+}
+document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => show(b.dataset.v));
+document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => setAud(b.dataset.a));
+addEventListener('keydown', e => { if (e.target.closest && e.target.closest('input,textarea')) return;
+  if (e.key === 'c' || e.key === 'C') show('carte'); if (e.key === 'd' || e.key === 'D') show('direct');
+  if (e.key === 'm' || e.key === 'M') setAud('metier'); if (e.key === 'i' || e.key === 'I') setAud('ia'); });
+addEventListener('message', e => { if (e.data && e.data.metroView) show(e.data.metroView); if (e.data && e.data.metroKey) setAud(e.data.metroKey); });
+addEventListener('hashchange', () => show(location.hash.slice(1)));
+setAud(AUD);
+show(location.hash.slice(1) || 'direct');
+</script>
+</body></html>
+"""
+
+
+def _shell(pages: dict, title: str) -> str:
+    BS = chr(92)   # barre oblique inverse : echappe "</" et "<!--" dans le JSON place dans un <script>
+    js = lambda h: json.dumps(h, ensure_ascii=False).replace("</", "<" + BS + "/").replace("<!--", "<" + BS + "u0021--")
+    return (SHELL.replace("__TITLE__", title)
+            .replace("__DIRECT__", js(pages["direct"])).replace("__CARTE__", js(pages["carte"])))
 
 
 def _r(x, nd: int):
@@ -54,6 +154,53 @@ def _get(d: dict, *keys):
             return None
         d = d[k]
     return d
+
+
+SHAP_LBL = {"vitesse_kmh": "vitesse", "bogie_B2": "bogie B2", "train_2": "rame 2", "motor_TM2": "moteur TM2",
+            "abs_acceleration": "|accélération|", "acceleration_ms2": "accélération", "sens_est": "sens est", "car_M1": "voiture M1"}
+
+
+def _fr(x, nd=0):
+    return f"{x:.{nd}f}".replace(".", ",")
+
+
+def _audience(K: dict, sites: list, rel: dict) -> dict:
+    """Contenu propre a chaque public du bouton « Expert métier / Expert IA » (aucun chiffre recopie a la main)."""
+    ins = [str(t["rank"]) for t in sites if t.get("decision") == "Inspecter"]
+    wat = [str(t["rank"]) for t in sites if t.get("decision") != "Inspecter"]
+    metier = []
+    if ins:
+        metier.append(["Maintenance voie", f"Inspecter les sites {', '.join(ins)} : joints, appareils de voie, état du rail. Remesurer après intervention.", "crit"])
+    b2 = [v["rapport médian"] for k, v in (_get(K, "nouvelle_rame", "comparaison") or {}).items() if "-B2-" in k]
+    if b2:
+        metier.append(["Matériel roulant", f"Bogie B2 de la rame 1 : il vibre ×{_fr(min(b2), 1)} à ×{_fr(max(b2), 1)} plus que celui de la rame 2 aux mêmes endroits. "
+                       "Vérifier la fixation des boîtiers, puis roulements et suspension moteur.", "mat"])
+    raie = K.get("raie") or {}
+    if raie.get("v_saut"):
+        metier.append(["Exploitation", f"Éviter de rouler en vitesse stabilisée entre {_fr(raie['v_saut'])} et 80 km/h : "
+                       f"une résonance vers {_fr(raie.get('f_saut', 0))} Hz y multiplie l’énergie vibratoire par {_fr(raie.get('saut', 0))}.", "warn"])
+    if wat:
+        metier.append(["Surveillance", f"Sites {', '.join(wat)} : suivre au fil des passages, pas d’intervention immédiate.", "surv"])
+
+    mod, ref = K.get("modele"), K.get("reference")
+    V, P = K.get("validation") or {}, K.get("portions") or {}
+    tests = []
+    if mod in V:
+        tests.append(["Endroits jamais vus (validation croisée spatiale)", _get(V, mod, "R2"), _get(V, ref, "R2")])
+    if P:
+        tests.append([f"{P.get('n')} portions de 1,2 km retirées une à une (pire : {_fr(P.get('R2_min', 0), 2)}, gagne {P.get('n_gagne')}/{P.get('n')})",
+                      P.get("R2_moy"), P.get("R2_ref")])
+    pj = K.get("passages_jamais_vus") or {}
+    if mod in pj:
+        tests.append(["Passages jamais vus", _get(pj, mod, "R2"), _get(pj, ref, "R2")])
+    transfer = [[k, v.get("R2")] for k, v in (_get(K, "nouvelle_rame", "tableau") or {}).items()]
+    shap = sorted(((SHAP_LBL.get(k, k), v) for k, v in (_get(K, "shap", "effet_moyen_pct") or {}).items() if v > 0.5), key=lambda x: -x[1])
+    ia = dict(model=mod, reference=ref, features=len(K.get("variables") or []), tests=tests, transfer=transfer, shap=shap[:6],
+              fidelity=[["Écart au jumeau (IA)", rel.get("top20_ia")],
+                        ["Pic a_peak (maths)", _get(K, "fidelite", "a_peak (statistique)", "top20_commun")],
+                        ["Vrms brut (maths)", rel.get("top20_vrms")]],
+              cmp=K.get("comparaison") or {})
+    return dict(metier=metier, ia=ia)
 
 
 def build(out_dir: str | None = None, out_html: str | None = None) -> str:
@@ -74,6 +221,25 @@ def build(out_dir: str | None = None, out_html: str | None = None) -> str:
     if M["kpi"].get("n_alerts") not in (None, n_alerts):
         print(f"attention : {n_alerts} alertes recalculees, {M['kpi']['n_alerts']} dans la carte")
 
+    # plusieurs journees : la carte a retire les temps morts du rejeu ; on applique les memes trous aux fenetres
+    gaps = M.get("gaps") or []
+    days = sorted({pd.Timestamp(x, unit="s", tz="UTC").tz_convert("Europe/Paris").date() for x in W["t_start"].quantile([0, 1]).tolist()}
+                  | {pd.Timestamp(x, unit="s", tz="UTC").tz_convert("Europe/Paris").date() for x in W["t_start"].iloc[::500]})
+    if gaps:
+        dur = W["t_end"] - W["t_start"]
+
+        def _rt(t):
+            sh = 0.0
+            for r, d in gaps:
+                if t - sh >= r + d:
+                    sh += d
+                elif t - sh >= r:
+                    return r
+                else:
+                    break
+            return t - sh
+        W["t_start"] = W["t_start"].map(_rt)
+        W["t_end"] = W["t_start"] + dur
     t0 = float(min(M["frames"][0][0], W["t_start"].min())) - 2.0
     t_end = round(float(max(M["frames"][-1][0], W["t_end"].max())) + 4.0 - t0, 1)
 
@@ -117,7 +283,7 @@ def build(out_dir: str | None = None, out_html: str | None = None) -> str:
     # arret du demi-tour : celui qui termine les passages courts (comme dans la note de synthese)
     stops = [dict(s) for s in M["stops"]]
     psg_path = os.path.join(out_dir, "passages_de_la_nuit.csv")
-    if os.path.exists(psg_path) and stops:
+    if os.path.exists(psg_path) and stops and not gaps:   # demi-tour des navettes : seulement pour une nuit seule
         psg = pd.read_csv(psg_path)
         L = float(psg["PK_max"].max())
         short = psg[psg["PK_max"] < 0.9 * L]
@@ -135,14 +301,19 @@ def build(out_dir: str | None = None, out_html: str | None = None) -> str:
         top20_vrms=_get(fid, "Vrms brut (statistique)", "top20_commun"),
     )
 
+    audience = _audience(K, M.get("sites", []), reliability)
+
     ts = pd.Timestamp(t0 + 2.0, unit="s", tz="UTC").tz_convert("Europe/Paris")
     date = f"{int(ts.day)} {MOIS[int(ts.month) - 1]} {int(ts.year)}"
+    if gaps:
+        ds = [days[0]] + [d for a, d in zip(days[:-1], days[1:]) if (d - a).days > 1]
+        date = " et ".join(f"{d.day} {MOIS[d.month - 1]}" for d in ds) + f" {ds[-1].year}"
     data = dict(
-        title=TITLE, date=date, t0=round(t0, 2), t_end=t_end,
+        title=TITLE, date=date, t0=round(t0, 2), t_end=t_end, gaps=gaps,
         sensors=sorted(win), win=win,
         thr=dict(apeak=round(float(thr["apeak_thr"]), 3), crest=float(thr["crest_thr"]), z=Z_ALERT),
         n_alerts=n_alerts, n_shocks=int(W["shock"].astype(bool).sum()), passes=passes,
-        reliability=reliability, model=K.get("modele"),
+        reliability=reliability, model=K.get("modele"), audience=audience,
         sites=M.get("sites", []),   # top 10 des sites a inspecter (section 11 du notebook)
         map=dict(line=M["line"], line_step=M["line_step"], segs=M["segs"], shock=M["shock"], stops=stops,
                  zones=zones, events=events, decisions=decisions, frames=frames, verdicts=M["verdicts"],
@@ -151,8 +322,12 @@ def build(out_dir: str | None = None, out_html: str | None = None) -> str:
     blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     html = open(TEMPLATE, encoding="utf-8").read()
     html = html.replace("__TITLE__", TITLE).replace("/*__DATA__*/null", blob)
+    # une seule page livree : tableau de bord et carte detaillee, en deux onglets
     with open(out_html, "w", encoding="utf-8") as f:
-        f.write(html)
+        f.write(_shell({"direct": html, "carte": _map_page(M)}, "Métro de Pau · tableau de bord et carte"))
+    old_map = os.path.join(out_dir, MAP_HTML)
+    if os.path.exists(old_map) and os.path.exists(os.path.join(out_dir, MAP_JSON)):
+        os.remove(old_map)
     return out_html
 
 

@@ -40,16 +40,16 @@
     "interp_max_s": 3.0
   },
   "seuils_chocs": {
-    "apeak_thr": 1.0146651099513462,
+    "apeak_thr": 1.2297583922297313,
     "crest_thr": 4.0,
     "k": 4.0,
-    "apeak_median": 0.36871836406441116,
-    "apeak_quantile_of_thr": 0.9926896131586963,
-    "crest_median": 2.3801234663718707
+    "apeak_median": 0.44360154966288423,
+    "apeak_quantile_of_thr": 0.9594429666718823,
+    "crest_median": 2.331128544921572
   },
   "test_pk": [
-    2400,
-    3600
+    7200,
+    8400
   ],
   "modele": "Gradient Boosting robuste (mediane)"
 }

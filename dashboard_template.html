@@ -73,6 +73,12 @@ h2.ph{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:upperca
 .logo{width:34px;height:34px;border-radius:9px;background:var(--accent);color:#fff;display:grid;place-items:center;flex:none}
 .logo svg{width:20px;height:20px}
 .brand-t{min-width:0}
+/* navigation commune aux trois livrables (note, carte, tableau de bord) */
+.suite{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:var(--surface2);border:1px solid var(--border)}
+.suite a{font:600 12px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink2);text-decoration:none;padding:6px 11px;border-radius:999px;white-space:nowrap}
+.suite a:hover{color:var(--ink)}
+.suite a[aria-current]{background:var(--accent);color:#fff}
+
 .brand h1{font-size:15px;margin:0;font-weight:650;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brand p{margin:0;color:var(--ink2);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mode{position:relative;display:grid;grid-template-columns:1fr 1fr;background:var(--surface2);border:1px solid var(--border);border-radius:999px;padding:3px;flex:none}
@@ -242,6 +248,18 @@ h2.ph{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:upperca
 .split-leg b{color:var(--ink);font-variant-numeric:tabular-nums;margin-left:3px}
 .split-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--tone);margin-right:5px;vertical-align:-1px}
 .tbl{margin:0 10px 10px}
+.brief{margin:0 10px 10px}
+.brief h2{margin:0 0 10px;font-size:14px;font-weight:650}.brief h2 small{font-weight:400;color:var(--ink2);margin-left:6px;font-size:12px}
+.who{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.who div{border-left:4px solid var(--c);padding:9px 11px;background:var(--surface2);border-radius:8px;font-size:12.5px;line-height:1.45;color:var(--ink2)}
+.who b{display:block;color:var(--ink);font-size:13px;margin-bottom:3px}
+.ia-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+.ia-grid h3{margin:0 0 8px;font-size:12.5px;color:var(--ink);font-weight:650}
+.mrow{font-size:12px;margin-bottom:9px;color:var(--ink2)}.mrow .lb{margin-bottom:3px;line-height:1.3}
+.mbar{display:flex;align-items:center;gap:6px;height:11px;margin:2px 0}
+.mbar i{display:block;height:100%;border-radius:3px;background:var(--accent);min-width:2px}.mbar i.ref{background:var(--neutral)}.mbar i.sh{background:var(--mat)}.mbar i.ok{background:var(--aqua)}
+.mbar span{font-variant-numeric:tabular-nums;color:var(--ink);font-size:11.5px}
+.mnote{margin:6px 0 0;font-size:11.5px;color:var(--ink3);line-height:1.4}.mnote i{display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--accent);vertical-align:-1px}.mnote i.ref{background:var(--neutral)}
 .tbl summary{cursor:pointer;font-weight:650;min-height:24px}
 .tbl-wrap{overflow:auto;margin-top:10px;max-height:420px}
 .tbl table{border-collapse:collapse;width:100%;font-size:12.5px}
@@ -353,6 +371,22 @@ h2.ph{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:upperca
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<style>.embedded .suite,.embedded #suitebar{display:none!important}</style>
+<style>:root[data-aud="metier"] .aud-ia,:root[data-aud="ia"] .aud-metier{display:none!important}</style>
+<script>
+/* bouton « Expert métier / Expert IA » de la page unique : chaque public voit ses propres éléments */
+document.documentElement.dataset.aud = 'metier';
+addEventListener('message', e => { const a = e.data && e.data.metroAud; if (a !== 'metier' && a !== 'ia') return;
+  document.documentElement.dataset.aud = a; if (window.onAud) window.onAud(a); });
+addEventListener('keydown', e => {   // les raccourcis D, C, M, I marchent aussi quand la vue a le focus
+  if (window === window.parent || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.closest && e.target.closest('input,textarea,select')) return;
+  const k = (e.key || '').toLowerCase();
+  if (k === 'd' || k === 'c') parent.postMessage({metroView: k === 'd' ? 'direct' : 'carte'}, '*');
+  if (k === 'm' || k === 'i') parent.postMessage({metroKey: k === 'm' ? 'metier' : 'ia'}, '*');
+});
+</script>
+<script>if (window !== window.parent) document.documentElement.classList.add('embedded');   // dans la page unique : la barre du haut remplace ces liens</script>
 </head>
 <body>
 <noscript>Ce tableau de bord a besoin de JavaScript.</noscript>
@@ -360,15 +394,16 @@ h2.ph{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:upperca
 <header class="top">
   <div class="brand">
     <span class="logo" data-ic="anom"></span>
-    <div class="brand-t"><h1>Métro de Pau · vibrations des moteurs</h1><p id="sub">Rejeu de la nuit d’essais</p></div>
+    <div class="brand-t"><h1>Métro de Pau · vibrations des moteurs</h1><p id="sub">Rejeu des essais</p></div>
   </div>
+  <nav class="suite" aria-label="Livrables"><a href="../NOTE_DE_SYNTHESE.html">Note</a><a href="carte_vibrations_metro_pau.html">Carte</a><a href="tableau_de_bord.html" aria-current="page">Tableau de bord</a></nav>
   <div class="mode" id="mode" data-mode="2d" role="radiogroup" aria-label="Type de vue">
     <span class="thumb" aria-hidden="true"></span>
     <button type="button" role="radio" aria-checked="true" data-mode="2d" title="Carte 2D (touche 2)"><span data-ic="overview"></span>Carte 2D</button>
     <button type="button" role="radio" aria-checked="false" data-mode="3d" title="Voie 3D (touche 3)"><span data-ic="cube"></span>Voie 3D</button>
   </div>
   <div class="player">
-    <button type="button" class="ib" id="btnRestart" aria-label="Revenir au début de la nuit" title="Revenir au début"><span data-ic="restart"></span></button>
+    <button type="button" class="ib" id="btnRestart" aria-label="Revenir au début des essais" title="Revenir au début"><span data-ic="restart"></span></button>
     <button type="button" class="play" id="btnPlay" aria-label="Lancer le rejeu" title="Lecture / pause (espace)"></button>
     <div class="speeds" id="speeds" role="radiogroup" aria-label="Vitesse du rejeu"></div>
     <label class="sw" title="Ralentit autour des alertes importantes, accélère pendant les arrêts"><input type="checkbox" id="chkGuided" checked><span class="sw-t" aria-hidden="true"></span><span class="sw-l" id="guidedLbl">Lecture guidée</span></label>
@@ -377,9 +412,9 @@ h2.ph{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:upperca
   <button type="button" class="ib" id="btnTheme" aria-label="Basculer entre thème clair et sombre" title="Thème clair / sombre"></button>
 </header>
 
-<section class="timeline" aria-label="Chronologie de la nuit">
+<section class="timeline" aria-label="Chronologie des essais">
   <canvas id="tl"></canvas>
-  <input id="scrub" type="range" min="0" max="100" step="0.5" value="0" aria-label="Moment de la nuit">
+  <input id="scrub" type="range" min="0" max="100" step="0.5" value="0" aria-label="Moment des essais">
   <span class="tl-tip" id="tlTip" hidden></span>
 </section>
 
@@ -415,7 +450,7 @@ h2.ph{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:upperca
     </section>
     <section class="opts">
       <label class="sw"><input type="checkbox" id="chkReveal" checked><span class="sw-t" aria-hidden="true"></span><span class="sw-l">Colorer la voie au passage de la rame</span></label>
-      <label class="sw"><input type="checkbox" id="chkIso"><span class="sw-t" aria-hidden="true"></span><span class="sw-l">Montrer les alertes d’un seul capteur</span></label>
+      <label class="sw aud-ia"><input type="checkbox" id="chkIso"><span class="sw-t" aria-hidden="true"></span><span class="sw-l">Montrer les alertes d’un seul capteur</span></label>
     </section>
     <section id="rel"></section>
   </aside>
@@ -436,7 +471,7 @@ h2.ph{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:upperca
     </div>
     <div class="start" id="start">
       <div class="start-card">
-        <h2>Rejouer la nuit d’essais</h2>
+        <h2>Rejouer les essais</h2>
         <p id="startSub"></p>
         <ul>
           <li><b>Carte 2D ou voie 3D</b> (bouton en haut) : la rame avance à sa position mesurée ; la couleur de la voie donne l’état de chaque tronçon de 20 m.</li>
@@ -473,12 +508,12 @@ h2.ph{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:upperca
 <section class="bottom">
   <div class="card">
     <div class="ch">
-      <h2>Pouls de la voie <small>3 capteurs moteur · un battement = 20 m de voie</small></h2>
-      <div class="heart" id="heart" title="Rythme réel de la nuit : un battement par tronçon de 20 m, donc plus la rame roule vite, plus le pouls est rapide"><span data-ic="heart"></span><b id="bpm" class="num">–</b>battements / min</div>
+      <h2>Pouls de la voie <small>capteurs moteur · un battement = 20 m de voie</small></h2>
+      <div class="heart" id="heart" title="Rythme réel des essais : un battement par tronçon de 20 m, donc plus la rame roule vite, plus le pouls est rapide"><span data-ic="heart"></span><b id="bpm" class="num">–</b>battements / min</div>
     </div>
     <div class="ecg-wrap">
       <div class="ecg-leads" id="leads"></div>
-      <canvas id="ecg" role="img" aria-label="Tracé défilant du niveau vibratoire des 3 capteurs"></canvas>
+      <canvas id="ecg" role="img" aria-label="Tracé défilant du niveau vibratoire des capteurs"></canvas>
     </div>
     <div class="ecg-key">
       <span><i style="background:var(--ecg-trace)"></i>tracé normal</span>
@@ -495,17 +530,29 @@ h2.ph{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:upperca
   </div>
 </section>
 
+<section class="card brief aud-metier" id="briefM" hidden>
+  <h2>Qui fait quoi <small>les actions tirées des essais, par équipe</small></h2>
+  <div class="who" id="whoList"></div>
+</section>
+<section class="card brief aud-ia" id="briefI" hidden>
+  <h2>Sous le capot : le jumeau numérique <small id="iaSub"></small></h2>
+  <div class="ia-grid">
+    <div><h3>Validation, sur des données jamais vues (R², 1 = parfait)</h3><div id="iaTests"></div></div>
+    <div><h3>Ce qui fait vibrer, selon le modèle (SHAP)</h3><div id="iaShap"></div></div>
+    <div><h3>Stabilité et limites</h3><div id="iaLim"></div></div>
+  </div>
+</section>
 <details class="card tbl" id="top10card" open hidden>
-  <summary>Top 10 des sites à inspecter <small>(bilan de la nuit : 4 preuves à poids égaux, sévérité, anomalie pour la vitesse, répétition, confirmation par les 2 bogies ; un clic centre la carte)</small></summary>
+  <summary>Top 10 des sites à inspecter <small>(bilan des essais : 4 preuves à poids égaux, sévérité, anomalie pour la vitesse, répétition, confirmation par les 2 bogies ; un clic centre la carte)</small></summary>
   <div class="tbl-wrap"><table>
-    <thead><tr><th class="n">Rang</th><th>Site</th><th>Décision</th><th>Problème</th><th>Confiance</th><th class="n">Passages en alerte</th><th>Action proposée</th></tr></thead>
+    <thead><tr><th class="n">Rang</th><th>Site</th><th>Décision</th><th>Problème</th><th>Confiance</th><th class="n">Passages en alerte</th><th class="aud-metier">Action proposée</th><th class="aud-ia">Preuves chiffrées</th></tr></thead>
     <tbody id="tbody10"></tbody>
   </table></div>
 </details>
 <details class="card tbl" id="tbl">
   <summary>Tableau des zones (état au moment du rejeu)</summary>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>Zone</th><th>Verdict actuel</th><th class="n">Priorité</th><th class="n">Évènements</th><th class="n">dont 2 bogies</th><th>Destinataire</th><th>Détectée à</th></tr></thead>
+    <thead><tr><th>Zone</th><th>Verdict actuel</th><th class="n">Priorité</th><th class="n">Évènements</th><th class="n">dont 2 bogies</th><th class="aud-metier">Destinataire</th><th>Détectée à</th></tr></thead>
     <tbody id="tbody"></tbody>
   </table></div>
 </details>
@@ -552,8 +599,11 @@ const dist = m => m < 1000 ? `${F0.format(Math.max(0, Math.round(m / 10) * 10))}
 function upper(a, x) { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] <= x) lo = m + 1; else hi = m; } return lo; }
 const CLK = new Intl.DateTimeFormat('fr-FR', {timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'});
 const CLKM = new Intl.DateTimeFormat('fr-FR', {timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
-const clock = t => CLK.format(new Date((D.t0 + t) * 1000));
-const clockHM = t => CLKM.format(new Date((D.t0 + t) * 1000));
+const GAPS = D.gaps || [];   // temps morts retires du rejeu (plusieurs journees) : [instant du rejeu, secondes retirees]
+const MULTI = GAPS.length > 0;
+const realS = t => { let s = 0; for (const [r, d] of GAPS) { if (D.t0 + t > r) s += d; else break; } return D.t0 + t + s; };
+const clock = t => CLK.format(new Date(realS(t) * 1000));
+const clockHM = t => CLKM.format(new Date(realS(t) * 1000));
 function setTxt(e, s) { if (e && e.textContent !== s) e.textContent = s; }
 function restartAnim(e, cls) { if (!e) return; e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
 
@@ -842,7 +892,7 @@ function renderTop10(){
     const tr = document.createElement('tr'); tr.className = 'site';
     const w = t.decision === 'Inspecter' ? '' : ' watch';
     const cells = [[`<span class="rk${w}">${t.rank}</span>`, 'n'], [`PK ${t.pk0} – ${t.pk1} m`, ''], [`<span class="dec${w}">${t.decision}</span>`, ''],
-                   [null, 'wrap', t.prob], [null, '', t.conf], [`${t.n_al}/${t.n_pass}`, 'n'], [null, 'wrap', t.action]];
+                   [null, 'wrap', t.prob], [null, '', t.conf], [`${t.n_al}/${t.n_pass}`, 'n'], [null, 'wrap aud-metier', t.action], [null, 'wrap aud-ia', t.preuves]];
     cells.forEach(([h, c, txt]) => { const td = document.createElement('td'); if (c) td.className = c;
       if (h !== null) td.innerHTML = h; else td.textContent = txt; tr.appendChild(td); });
     tr.title = t.preuves;
@@ -851,6 +901,39 @@ function renderTop10(){
   });
 }
 setTimeout(renderTop10, 0);
+
+/* =================================================================== public (métier / IA) */
+const AUD_ONLY = {crit: 'metier', ia: 'ia', cmp: 'ia', drel: 'ia'};   // vrms : les deux publics
+const AUD_LAYER = {metier: 'crit', ia: 'ia'};
+window.onAud = a => {
+  if (AUD_ONLY[st.layer] && AUD_ONLY[st.layer] !== a) setLayer(AUD_LAYER[a]);
+  if (a !== 'ia' && st.showIso) { E('chkIso').checked = false; st.showIso = false; dirty = true; }
+};
+function renderBrief(){
+  const A = D.audience; if (!A) return;
+  if (A.metier && A.metier.length) {
+    E('briefM').hidden = false;
+    A.metier.forEach(([who, what, c]) => E('whoList').append(h('div', {style: `--c:var(--${c})`}, h('b', {text: who}), what)));
+  }
+  const I = A.ia; if (!I || !I.tests) return;
+  E('briefI').hidden = false;
+  setTxt(E('iaSub'), `${I.model}, ${I.features} variables : vitesse, accélération, sens, rame, capteur ; aucune position sur la ligne`);
+  const bar = (v, cls, w, txt) => h('div', {class: 'mbar'}, h('i', {class: cls || '', style: `width:${Math.max(0, Math.min(1, w ?? v ?? 0)) * 75}%`}),
+    h('span', {text: txt ?? (v == null ? '–' : F2.format(v))}));
+  I.tests.forEach(([l, m, r]) => E('iaTests').append(h('div', {class: 'mrow'}, h('div', {class: 'lb', text: l}), bar(m), bar(r, 'ref'))));
+  E('iaTests').append(h('p', {class: 'mnote'}, h('i'), ' jumeau retenu   ', h('i', {class: 'ref'}), ' référence : ' + (I.reference || '').replace(/^R[ée]f[ée]rence : /, '')));
+  const smax = Math.max(...I.shap.map(x => x[1]), 1);
+  I.shap.forEach(([l, v]) => E('iaShap').append(h('div', {class: 'mrow'}, h('div', {class: 'lb', text: l}), bar(v, 'sh', v / smax, F0.format(v) + ' %'))));
+  E('iaShap').append(h('p', {class: 'mnote', text: 'Part moyenne de chaque variable dans l’écart à la moyenne prédit. Le jumeau ne voit pas la position : un défaut de voie ne peut pas être appris, il ressort dans l’écart.'}));
+  E('iaLim').append(h('div', {class: 'lb', style: 'font-size:12px;color:var(--ink2);margin-bottom:6px', text: 'Top 20 retrouvé d’une moitié des passages à l’autre'}));
+  I.fidelity.forEach(([l, v]) => E('iaLim').append(h('div', {class: 'mrow'}, h('div', {class: 'lb', text: l}), bar(null, l.includes('IA') ? 'ok' : 'ref', (v || 0) / 20, v == null ? '–' : v + '/20'))));
+  if (I.transfer && I.transfer.length) {
+    E('iaLim').append(h('div', {class: 'lb', style: 'font-size:12px;color:var(--ink2);margin:10px 0 6px', text: 'Jumeau d’une rame appliqué à l’autre rame (R²)'}));
+    I.transfer.forEach(([l, v]) => E('iaLim').append(h('div', {class: 'mrow'}, h('div', {class: 'lb', text: l}), bar(v, v < 0.3 ? 'ref' : ''))));
+    E('iaLim').append(h('p', {class: 'mnote', text: 'Limite : un jumeau ne se transfère pas tel quel à une autre rame ; un facteur par capteur, estimé sur la première heure, suffit à en récupérer l’essentiel.'}));
+  }
+}
+setTimeout(renderBrief, 0);
 
 /* =================================================================== lecture */
 function targetSpeed(t, tr) {
@@ -974,7 +1057,7 @@ function initControls() {
   /* couches, sens, options */
   for (const [k, L] of Object.entries(LAYERS)) {
     const ramp = h('span', {class: 'ramp', 'aria-hidden': 'true'}, L.classes.map(c => h('i', {style: `background:var(--${c[1]})`})));
-    E('layers').append(h('button', {type: 'button', class: 'lay', role: 'radio', 'aria-checked': String(k === st.layer), 'data-k': k,
+    E('layers').append(h('button', {type: 'button', class: 'lay' + (AUD_ONLY[k] ? ' aud-' + AUD_ONLY[k] : ''), role: 'radio', 'aria-checked': String(k === st.layer), 'data-k': k,
       onclick: () => setLayer(k)}, ramp, h('span', null, h('b', {text: L.name}), h('small', {text: L.sub}))));
   }
   for (const [k, lbl] of [['both', 'Les deux'], ['1', '→ Est'], ['-1', '← Ouest']]) {
@@ -1003,21 +1086,21 @@ function initControls() {
     else if (ev.key === '3') setMode('3d');
   });
   /* textes fixes */
-  const sub = `Nuit du ${D.date} · ${clockHM(FT[0])} → ${clockHM(T_END)} · ${N_PASS} passages · ${SENS.length} capteurs moteur`;
+  const sub = `${MULTI ? '' : 'Nuit du '}${D.date} · ${clockHM(FT[0])} → ${clockHM(T_END)} · ${N_PASS} passages · ${SENS.length} capteurs moteur`;
   setTxt(E('sub'), sub);
-  setTxt(E('startSub'), `${D.date}, ${clockHM(FT[0])} → ${clockHM(T_END)} : ${N_PASS} passages de la rame instrumentée, ${F0.format(TOT.km)} km parcourus environ. À ×15 avec la lecture guidée, le rejeu dure environ 5 minutes.`);
+  setTxt(E('startSub'), `${D.date}, ${clockHM(FT[0])} → ${clockHM(T_END)} : ${N_PASS} passages ${MULTI ? 'des rames instrumentées (temps morts entre journées sautés)' : 'de la rame instrumentée'}, ${F0.format(TOT.km)} km parcourus environ. À ×15 avec la lecture guidée, le rejeu dure environ 5 minutes.`);
   setTxt(E('kAlT'), '/ ' + TOT.al); setTxt(E('kEvT'), '/ ' + TOT.ev); setTxt(E('kShT'), '/ ' + TOT.sh); setTxt(E('kP1T'), '/ ' + TOT.p1);
-  setTxt(E('kDistS'), `sur ${F1.format(TOT.km)} km dans la nuit`);
+  setTxt(E('kDistS'), `sur ${F1.format(TOT.km)} km ${MULTI ? 'pendant les essais' : 'dans la nuit'}`);
   setTxt(E('thrTxt'), F2.format(D.thr.apeak) + ' g');
   const R = D.reliability || {};
   E('rel').append(h('h2', {class: 'ph', text: 'Fiabilité des alertes'}), h('ul', {class: 'relist'},
     h('li', null, h('b', {text: pct(R.fa, 1)}), ' de fausses alertes sur les fenêtres normales (seuil z ≥ 2,5)'),
     h('li', null, h('b', {text: pct(R.det)}), ' des fenêtres de choc détectées par les agents'),
-    h('li', null, h('b', {text: `${R.top20_ia ?? '–'}/20`}), ` tronçons du top 20 de l’IA retrouvés d’une moitié de nuit à l’autre, contre ${R.top20_vrms ?? '–'}/20 pour le Vrms brut`),
+    h('li', null, h('b', {text: `${R.top20_ia ?? '–'}/20`}), ` tronçons du top 20 de l’IA retrouvés d’une moitié des passages à l’autre, contre ${R.top20_vrms ?? '–'}/20 pour le Vrms brut`),
     h('li', null, 'Jumeau : ', h('b', {text: D.model || '–'}))));
   E('foot').append(
-    h('p', {text: `Rejeu accéléré des mesures de la nuit du ${D.date} (${clockHM(FT[0])}–${clockHM(T_END)}), rame instrumentée, capteurs ${SENS.join(', ')}. Les compteurs, évènements et décisions apparaissent à l’heure où les agents les ont émis ; « Lecture guidée » ralentit autour des alertes importantes et accélère les arrêts.`}),
-    h('p', {text: 'Couleur de la voie : bilan de toute la nuit pour chaque tronçon de 20 m, affiché au premier passage de la rame. Coordonnées déplacées par confidentialité : le fond de carte et la voie 3D (double voie schématique) sont indicatifs. Pouls stylisé : un battement par fenêtre de 20 m, pic = a_peak mesuré, agitation de fond proportionnelle au Vrms.'}),
+    h('p', {text: `Rejeu accéléré des mesures ${MULTI ? 'du ' + D.date + ' (temps morts entre journées sautés)' : 'de la nuit du ' + D.date + ' (' + clockHM(FT[0]) + '–' + clockHM(T_END) + ')'}, ${MULTI ? 'rames instrumentées' : 'rame instrumentée'}, capteurs ${SENS.join(', ')}. Les compteurs, évènements et décisions apparaissent à l’heure où les agents les ont émis ; « Lecture guidée » ralentit autour des alertes importantes et accélère les arrêts.`}),
+    h('p', {text: 'Couleur de la voie : bilan de toute la campagne pour chaque tronçon de 20 m, affiché au premier passage de la rame. Coordonnées déplacées par confidentialité : le fond de carte et la voie 3D (double voie schématique) sont indicatifs. Pouls stylisé : un battement par fenêtre de 20 m, pic = a_peak mesuré, agitation de fond proportionnelle au Vrms.'}),
     h('p', {text: 'Données confidentielles Alstom, usage limité au Data Challenge IA PAU 2026. Carte : Leaflet et fonds Esri ; 3D : three.js (connexion internet nécessaire pour ces bibliothèques).'}));
 }
 function setLayer(k) {
@@ -1321,7 +1404,7 @@ function renderTable(t) {
   for (const {z, v, p} of rows) {
     tb.append(h('tr', null, h('td', {class: 'num', text: pkR(z.pk0, z.pk1)}), h('td', {text: v || 'pas encore détectée'}), h('td', {class: 'n', text: v ? 'P' + p : '–'}),
       h('td', {class: 'n', text: String(byZ.get(z.zone) || 0)}), h('td', {class: 'n', text: String(by2.get(z.zone) || 0)}),
-      h('td', {text: v ? vInfo(v)[2] : '–'}), h('td', {class: 'num', text: v ? clock(z.tKnown) : '–'})));
+      h('td', {class: 'aud-metier', text: v ? vInfo(v)[2] : '–'}), h('td', {class: 'num', text: v ? clock(z.tKnown) : '–'})));
   }
 }
 

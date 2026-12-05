@@ -159,6 +159,41 @@ def night_facts(D):
                 temp=(float(W["temp"].min()), float(W["temp"].max())) if "temp" in W else None)
 
 
+def campaign_facts(D):
+    """Une ligne par rame (voiture, capteurs, passages, periode), dans l'ordre chronologique."""
+    W = D["W"]
+    tr = W["position"].astype(str).str.extract(r"^T(\d+)-([^-]+)-")
+    ts = pd.to_datetime(W["t_start"], unit="s", utc=True).dt.tz_convert("Europe/Paris")
+    mois = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
+    rows = []
+    for (t, car), idx in W.groupby([tr[0], tr[1]]).groups.items():
+        g, tt = W.loc[idx], ts.loc[idx]
+        t0, t1 = tt.min(), tt.max()
+        if t0.hour >= 18 and t1.date() > t0.date():
+            when = f"nuit du {t0.day} au {t1.day} {mois[t1.month - 1]}"
+        elif t0.hour >= 18:
+            when = f"nuit du {t0.day} {mois[t0.month - 1]}"
+        else:
+            when = f"{t0.day} {mois[t0.month - 1]}"
+        rows.append(dict(train=int(t), car=car, n_cap=int(g["position"].nunique()), n_pass=int(g["pass_id"].nunique()),
+                         t0=t0, t1=t1, when=when,
+                         label=f"Rame {t} (voiture {car}, {g['position'].nunique()} capteurs) : {when}, "
+                               f"{t0.strftime('%H h %M')} – {t1.strftime('%H h %M')}, {g['pass_id'].nunique()} passages"))
+    return sorted(rows, key=lambda r: r["t0"])
+
+
+def site_trains(D, pk0, pk1):
+    """Par rame : passages en alerte (z >= 2,5 ou choc), passages, passages avec choc, entre deux PK."""
+    W = D["W"]
+    w = W[(W["pk"] >= pk0) & (W["pk"] <= pk1)]
+    tr = w["position"].astype(str).str.extract(r"^T(\d+)")[0]
+    out = {}
+    for t, g in w.groupby(tr):
+        sh = g["shock"].astype(bool)
+        out[int(t)] = (g.loc[(g["z"] >= 2.5) | sh, "pass_id"].nunique(), g["pass_id"].nunique(), g.loc[sh, "pass_id"].nunique())
+    return out
+
+
 def new_zone_story(D, f):
     """Pourquoi une zone de priorite 1 n'est pas vue comme recurrente par la statistique seule."""
     z, s, W = f["zone"], f["stat"], D["W"]
@@ -278,23 +313,30 @@ def chart_line_strip(D, facts):
 def chart_night(D, facts):
     """La nuit : trace de la rame (PK en fonction de l'heure) et evenements du coordinateur."""
     W, EV = D["W"], D["EV"]
+    # plusieurs journees (et plusieurs rames) : on trace la journee qui compte le plus de passages
+    day = (pd.to_datetime(W["t_start"], unit="s", utc=True).dt.tz_convert("Europe/Paris") - pd.Timedelta(hours=6)).dt.date
+    best_day = day.value_counts().idxmax()
+    W = W[day == best_day]
+    EV = EV[(EV["t"] >= W["t_start"].min() - 60) & (EV["t"] <= W["t_start"].max() + 60)]
+    D["night_day"], D["n_days"] = best_day, int(day.nunique())
     VW, X0, X1, Y0, Y1 = 1000, 54, 828, 30, 318
     b1 = W[W["bogie"] == "B1"].sort_values("t_start")
     t0, t1 = float(b1["t_start"].min()) - 60, float(b1["t_start"].max()) + 60
     PKMAX = float(np.ceil(W["pk"].max() / 100.0) * 100)
     x = lambda t: X0 + (float(t) - t0) / (t1 - t0) * (X1 - X0)
     y = lambda pk: Y1 - float(pk) / PKMAX * (Y1 - Y0)
-    out = [svg_open(VW, 352, "La nuit de mesure : position de la rame en fonction de l'heure, et alertes classées par le coordinateur")]
+    out = [svg_open(VW, 352, "Les passages de la rame : position en fonction de l'heure, et alertes classées par le coordinateur")]
     for k in range(0, int(PKMAX) + 1, 1000):
         out.append(f'<line class="grid" x1="{X0}" x2="{X1}" y1="{y(k):.1f}" y2="{y(k):.1f}"/>'
                    f'<text class="tick" x="{X0 - 8}" y="{y(k) + 4:.1f}" text-anchor="end">{k // 1000} km</text>')
-    first = pd.Timestamp(t0, unit="s", tz="UTC").tz_convert("Europe/Paris").ceil("10min")
+    step = next(m for m in (10, 15, 30, 60, 120) if (t1 - t0) / 60 / m <= 14)
+    first = pd.Timestamp(t0, unit="s", tz="UTC").tz_convert("Europe/Paris").ceil(f"{step}min")
     tk = first
     while tk.timestamp() <= t1:
         xt = x(tk.timestamp())
         out.append(f'<line class="grid" x1="{xt:.1f}" x2="{xt:.1f}" y1="{Y0}" y2="{Y1}"/>'
                    f'<text class="tick" x="{xt:.1f}" y="{Y1 + 18}" text-anchor="middle">{tk.strftime("%H:%M")}</text>')
-        tk += pd.Timedelta(minutes=10)
+        tk += pd.Timedelta(minutes=step)
     # zones de priorite 1
     p1 = sorted([f for f in facts if f["zone"].priorite == 1], key=lambda f: -f["zone"].pk_max)
     lab_y = []
@@ -314,7 +356,10 @@ def chart_night(D, facts):
         pts = " ".join(f"{x(t):.1f},{y(s):.1f}" for t, s in zip(g["t_start"], g["s_min"]))
         out.append(f'<polyline class="trace" points="{pts}"/>')
     # numero et sens des passages
-    for pid, g in W.groupby("pass_id"):
+    every = 1 if W["pass_id"].nunique() <= 16 else 2
+    for k_, (pid, g) in enumerate(W.groupby("pass_id")):
+        if k_ % every:
+            continue
         d = int(g["direction"].mode().iloc[0])
         tm = float(g["t_start"].median())
         out.append(f'<text class="tick" x="{x(tm):.1f}" y="{Y0 - 12}" text-anchor="middle">{int(pid) + 1} {"→" if d > 0 else "←"}</text>')
@@ -385,7 +430,7 @@ def chart_twin(D, facts):
         path = "M" + " L".join(f"{x(a):.1f},{y(b):.1f}" for a, b in zip(vv, cur))
         out.append(f'<path class="curve" d="{path}"/>'
                    f'<text class="lab" x="{x(vv[-1]) + 6:.1f}" y="{y(cur[-1]) + 4:.1f}">attendu (typique)</text>')
-    tpos = W["position"].astype(str).str.replace("T2-M1-", "", regex=False).to_numpy()
+    tpos = W["position"].astype(str).str.replace(r"^T(\d+)-[^-]+-", r"rame \1 · ", regex=True).to_numpy()
     for i in np.flatnonzero(hi | shock):
         r = W.iloc[i]
         c = "pt-shock" if shock[i] else "pt-hi"
@@ -407,17 +452,19 @@ def chart_tests(D):
     K = D["K"]
     best = K["modele"]
     P, T, V, X_, PS = K["portions"], K["temporel"], K["validation"], K["exemple"], K["passages_jamais_vus"]
+    n_tr = D["W"]["position"].astype(str).str.extract(r"^T(\d+)")[0].nunique()
+    t_sub = f"{K.get('temporel_libelle', 'fin de campagne')} · " + ("autre rame, jamais vue" if n_tr > 1 else "jamais vue")
     rows = [("Validation · 5 blocs spatiaux", "choix du modèle, hors portion d’exemple", V[REF]["R2"], V[best]["R2"], V[REF]["MAE"], V[best]["MAE"]),
-            ("6 portions de 1,2 km retirées", "endroits jamais vus · test de référence", P["R2_ref"], P["R2_moy"], P["MAE_ref"], P["MAE_moy"]),
+            ("portions de 1,2 km retirées une à une", "endroits jamais vus · test de référence", P["R2_ref"], P["R2_moy"], P["MAE_ref"], P["MAE_moy"]),
             (f"Exemple : PK {num(K['exemple_pk'][0])}–{num(K['exemple_pk'][1])}", "portion jamais vue, choisie a posteriori", X_[REF]["R2"], X_[best]["R2"], X_[REF]["MAE"], X_[best]["MAE"]),
-            ("Test temporel", "fin de nuit, jamais vue", T[REF]["R2"], T[best]["R2"], T[REF]["MAE"], T[best]["MAE"]),
+            ("Test temporel", t_sub, T[REF]["R2"], T[best]["R2"], T[REF]["MAE"], T[best]["MAE"]),
             (f"Passages jamais vus · {K['n_passages']} plis", "chaque aller ou retour retiré tour à tour", PS[REF]["R2"], PS[best]["R2"], PS[REF]["MAE"], PS[best]["MAE"])]
     VW, X0, X1, RH, TOP = 1000, 330, 790, 46, 34
-    lo, hi = -0.1, 0.8
+    lo, hi = -0.1, 1.0
     x = lambda r: X0 + (min(max(r, lo), hi) - lo) / (hi - lo) * (X1 - X0)
     H = TOP + RH * len(rows) + 10
     out = [svg_open(VW, H, "R² de la référence vitesse seule et du jumeau numérique pour chaque test")]
-    for g in [0, 0.2, 0.4, 0.6, 0.8]:
+    for g in [0, 0.2, 0.4, 0.6, 0.8, 1.0]:
         out.append(f'<line class="{"axis" if g == 0 else "grid"}" x1="{x(g):.1f}" x2="{x(g):.1f}" y1="{TOP - 8}" y2="{H - 8}"/>'
                    f'<text class="tick" x="{x(g):.1f}" y="{TOP - 14}" text-anchor="middle">{num(g, 1)}</text>')
     out.append(f'<text class="lab-sub" x="{X0 - 12}" y="{TOP - 14}" text-anchor="end">R² (plus haut = mieux)</text>'
@@ -445,7 +492,7 @@ def chart_reliability(D):
     panels = [("Classement d’ensemble · ρ de Spearman", "rho_test_retest", 1.0, 2, 196, 560),
               ("Liste d’intervention · top 20 commun", "top20_commun", 20.0, 0, 628, 984)]
     H = TOP + RH * 3 + 8
-    out = [svg_open(VW, H, "Fidélité test-retest des indicateurs : corrélation entre les deux moitiés de la nuit et nombre de tronçons communs au top 20")]
+    out = [svg_open(VW, H, "Fidélité test-retest des indicateurs : corrélation entre les deux moitiés de la campagne et nombre de tronçons communs au top 20")]
     for k, (key, lab, fam) in enumerate(names):
         yc = TOP + RH * k + RH / 2
         out.append(f'<text class="lab-strong" x="0" y="{yc - 1:.1f}">{E(lab)}</text><text class="lab-sub" x="0" y="{yc + 14:.1f}">{fam}</text>')
@@ -505,6 +552,9 @@ nav.toc{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--surf
 nav.toc .wrap{display:flex;gap:4px;overflow-x:auto;padding:8px 16px}
 nav.toc a{color:var(--ink2);text-decoration:none;font-size:14px;padding:6px 11px;border-radius:8px;white-space:nowrap}
 nav.toc a:hover,nav.toc a.on{background:var(--surface2);color:var(--ink)}
+nav.toc .suite{margin-left:auto;display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:var(--surface2);border:1px solid var(--border);flex:none}
+nav.toc .suite a{font-size:12px;font-weight:600;padding:5px 11px;border-radius:999px}
+nav.toc .suite a[aria-current]{background:var(--accent,#257de0);color:#fff}
 main.wrap{padding:28px 16px 60px}
 section{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:30px 34px;margin:0 0 22px}
 section h2{font-size:27px;line-height:1.2;margin:0 0 6px;letter-spacing:-.005em}
@@ -622,7 +672,7 @@ JS = r"""
  document.addEventListener('focusin',function(e){const el=e.target.closest&&e.target.closest('[data-tip]');if(!el)return;const b=el.getBoundingClientRect();
   if(cur)cur.classList.remove('hot');cur=el;el.classList.add('hot');show(el,b.left+b.width/2,b.top+b.height/2);});
  document.addEventListener('focusout',hide);document.addEventListener('scroll',hide,{passive:true});
- const links=[...document.querySelectorAll('nav.toc a')];const secs=links.map(a=>document.querySelector(a.getAttribute('href')));
+ const links=[...document.querySelectorAll('nav.toc a[href^="#"]')];const secs=links.map(a=>document.querySelector(a.getAttribute('href')));
  const io=new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting){links.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+en.target.id));}});},{rootMargin:'-45% 0px -50% 0px'});
  secs.forEach(s=>s&&io.observe(s));
  window.addEventListener('beforeprint',function(){document.querySelectorAll('details').forEach(d=>d.setAttribute('open',''));});
@@ -657,6 +707,14 @@ def build(out_dir: str = "outputs", dest: str = "NOTE_DE_SYNTHESE.html") -> str:
     K, st, zones, AZ, W = D["K"], D["st"], D["zones"], D["AZ"], D["W"]
     facts = zone_facts(D)
     NF = night_facts(D)
+    CF = campaign_facts(D)
+    multi = len(CF) > 1
+    n_cap = int(D["W"]["position"].nunique())
+    NR = K.get("nouvelle_rame") or {}
+    NRt = NR.get("tableau", {})
+    nr_r2 = [v["R2"] for v in NRt.values()]
+    cmpb = NR.get("comparaison", {})
+    b2 = {k.split("-", 1)[1]: v["rapport médian"] for k, v in cmpb.items()}
     best = K["modele"]
     p1 = [f for f in facts if f["zone"].priorite == 1]
     p1_hab = [f for f in p1 if f["habituel"]]
@@ -697,8 +755,22 @@ def build(out_dir: str = "outputs", dest: str = "NOTE_DE_SYNTHESE.html") -> str:
     rat = {k: v for k, v in NF["ratios"].items() if not k.endswith("B1-TM2")}
     sensor_txt = ("installations différentes : à conditions égales, " + ", ".join(f"{E(k)} mesure {pct(v - 1)} de plus" for k, v in rat.items())
                   + " que B1-TM2") if rat else "installations différentes"
-    temp_txt = (f"mesure l’échauffement du boîtier ({num(NF['temp'][0])} à {num(NF['temp'][1])}{NB}°C sur la nuit), "
+    temp_txt = (f"mesure l’échauffement du boîtier ({num(NF['temp'][0])} à {num(NF['temp'][1])}{NB}°C sur la campagne), "
                 f"pas les conditions de circulation ; non retenue") if NF["temp"] else "non retenue"
+    seen = D["W"].groupby(["seg", "direction"])["pass_id"].nunique()
+    seen_txt = f"un tronçon est vu {num(seen.median())} fois par sens en médiane, {num(seen.quantile(0.1))} fois ou moins pour les 10{NB}% les moins parcourus"
+    r2_caveat = ""
+    pc = (NR.get("par_capteur") or {})
+    pl = next((v for k, v in pc.items() if k.startswith("plafond")), None)
+    if multi and pl:
+        r2_caveat = (f" Avec plusieurs rames et capteurs, une partie de ce score vient des écarts de niveau entre capteurs, faciles à expliquer "
+                     f"(la rame et le capteur sont des entrées du modèle) : capteur par capteur, le R² va de {num(min(pl.values()), 2)} à {num(max(pl.values()), 2)} "
+                     f"sur la rame {CF[-1]['train']}.")
+    if multi:
+        camp_txt = (f"{K['n_passages']} passages : " + " ; ".join(f"rame {c['train']}, {c['when']} ({c['n_pass']} passages)" for c in CF)
+                    + f". Le graphique montre la journée la plus chargée ({max(CF, key=lambda c: c['n_pass'])['when']}, rame {max(CF, key=lambda c: c['n_pass'])['train']}) ; les deux rames ne roulent jamais ensemble.")
+    else:
+        camp_txt = f"{K['n_passages']} passages : {night_plan}."
     few = [f["zone"] for f in p1 if f["zone"].n_passages <= 2]
     few_txt = (" " + ", ".join(f"La zone {pkr(z.pk_min, z.pk_max)} ne repose que sur {z.n_passages} passages" for z in few) + ".") if few else ""
 
@@ -716,13 +788,17 @@ def build(out_dir: str = "outputs", dest: str = "NOTE_DE_SYNTHESE.html") -> str:
 
     # ------------------------------------------------------------------ textes de synthese
     take = []
+    hab_both = sum(1 for f in p1_hab if sum(1 for v in site_trains(D, f["zone"].pk_min, f["zone"].pk_max).values() if v[2] > 0) > 1)
     if p1_hab:
         s_list = " et ".join(zone_sentence(f) for f in p1_hab)
         side = ("de part et d’autre de" if any(f["zone"].pk_max < NF["turn_stop"] for f in p1_hab) and any(f["zone"].pk_min > NF["turn_stop"] for f in p1_hab)
                 else "près de")
         take.append(("var(--crit)", f"{len(p1_hab)} point{'s' if len(p1_hab) > 1 else ''} dur{'s' if len(p1_hab) > 1 else ''} vu{'s' if len(p1_hab) > 1 else ''} par toutes les méthodes",
-                     f"{s_list}. Les deux bogies les frappent l’un après l’autre : défauts de voie localisés, {side} l’arrêt du PK {num(NF['turn_stop'])} "
-                     f"où la rame fait demi-tour. Hypothèse : appareil de voie, à confirmer sur le plan de voie."))
+                     (f"{s_list}. Les deux bogies les frappent l’un après l’autre : défauts de voie localisés. "
+                      + (f"{['Aucun', 'Un', 'Deux', 'Trois', 'Quatre', 'Cinq'][min(hab_both, 5)]} d’entre eux, sur la partie de ligne parcourue par les deux rames, sont frappés par les deux. " if hab_both else "") if multi else
+                      f"{s_list}. Les deux bogies les frappent l’un après l’autre : défauts de voie localisés, {side} l’arrêt du PK {num(NF['turn_stop'])} "
+                      f"où la rame fait demi-tour. ") + "Hypothèse : appareil de voie, à confirmer sur le plan de voie."))
+    new_takes = []
     for f in p1_new:
         z = f["zone"]
         sto = new_zone_story(D, f)
@@ -732,17 +808,37 @@ def build(out_dir: str = "outputs", dest: str = "NOTE_DE_SYNTHESE.html") -> str:
         else:
             txt = (f"Les agents y alertent sur <b>{z.n_passages_alerte} passages sur {z.n_passages}</b>. {sto['sens'].capitalize()} (≈{NB}{num(sto['v'])} km/h), "
                    f"le niveau y dépasse le seuil du jumeau à <b>{sto['n_an']} passages sur {sto['n_pass']}</b>, jusqu’à {num(sto['ratio'], 1)} fois le niveau attendu, "
-                   f"alors que son niveau absolu ({num(sto['vmin'], 2)} à {num(sto['vmax'], 2, 'g')}) reste banal : {pct(sto['share_above'])} des fenêtres de la nuit vibrent plus fort. "
+                   f"alors que son niveau absolu ({num(sto['vmin'], 2)} à {num(sto['vmax'], 2, 'g')}) reste banal : {pct(sto['share_above'])} des fenêtres de la campagne vibrent plus fort. "
                    f"La statistique seule n’y voit que {sto['stat']}. Les deux bogies l’ont confirmé {z.n_2bogies} fois.")
+        new_takes.append((sto["ratio"] if sto else 0.0, z, txt))
+    if len(new_takes) == 1:
+        _, z, txt = new_takes[0]
         take.append(("var(--blue)", f"Une zone de plus, révélée par le jumeau : {pkr(z.pk_min, z.pk_max)}", txt))
+    elif new_takes:
+        new_takes.sort(key=lambda t: -t[0])
+        _, z, txt = new_takes[0]
+        others = ", ".join(pkr(o.pk_min, o.pk_max) for _, o, _ in sorted(new_takes[1:], key=lambda t: t[1].pk_min))
+        take.append(("var(--blue)", f"{len(new_takes)} zones de plus, révélées par le jumeau",
+                     f"La plus nette, {pkr(z.pk_min, z.pk_max)} : {txt[0].lower() + txt[1:]} Les autres : {others}."))
     take.append(("var(--serious)", "Le Vrms brut confond vitesse et défaut",
                  f"<b>{n_expl} tronçons × sens</b> classés parmi les 15{NB}% les plus sollicités par la statistique sont simplement parcourus vite (≈{NB}{num(v_expl)} km/h) et normaux pour le jumeau. "
                  f"Au-delà de {num(raie['v_saut'])} km/h, une résonance (raie de {num(raie['hz_per_kmh'], 2)} Hz par km/h, ≈{NB}{num(raie['f_saut'])} Hz) "
                  f"multiplie par {num(raie['saut'])} l’énergie vibratoire de cette raie."))
     take.append(("var(--ink2)", "Statistique et IA : complémentaires, preuves à l’appui",
-                 f"Sur deux moitiés indépendantes de la nuit, la liste d’intervention du jumeau se reproduit (<b>{int(Rz['top20_commun'])}/20</b> contre "
+                 f"Sur deux moitiés indépendantes de la campagne, la liste d’intervention du jumeau se reproduit (<b>{int(Rz['top20_commun'])}/20</b> contre "
                  f"{int(Rv['top20_commun'])}/20 pour le Vrms brut), avec ≈{NB}{pct(c25['fausses alertes (fenêtres normales)'])} de fausses alertes par fenêtre. "
                  f"La statistique ordonne mieux la ligne entière (ρ = {num(Rv['rho_test_retest'], 2)} contre {num(Rz['rho_test_retest'], 2)}) et reste la référence pour les chocs et la fatigue."))
+    T10 = D.get("T10")
+    st10 = [site_trains(D, r.pk_min, r.pk_max) for r in T10.itertuples()] if T10 is not None else []
+    n10_both = sum(1 for v in st10 if len(v) > 1)
+    n10_conf = sum(1 for v in st10 if len(v) > 1 and all(a >= 0.5 * n for a, n, _ in v.values()))
+    if multi and len(nr_r2) == 3 and b2:
+        take.append(("var(--serious)", "Une deuxième rame : mêmes sites, un bogie à contrôler",
+                     f"Sur les {n10_both} sites du top 10 que les deux rames parcourent, {n10_conf} sont en alerte sur au moins la moitié des passages de chacune ; "
+                     f"les {len(st10) - n10_both} autres ne sont parcourus que par la rame {CF[-1]['train']}. Mais au même endroit et à la même vitesse, le bogie B2 de la rame {CF[-1]['train']} vibre "
+                     f"×{num(b2.get('B2-TM1', np.nan), 1)} (TM1) et ×{num(b2.get('B2-TM2', np.nan), 1)} (TM2) plus que celui de la rame {CF[0]['train']}, le bogie B1 au même niveau : "
+                     f"la voie est la même, l’écart vient du bogie. Le jumeau d’une rame ne transfère pas tel quel à l’autre "
+                     f"(R² {num(nr_r2[0], 2)}) ; un facteur par capteur, estimé sur la première heure, le remonte à {num(nr_r2[1], 2)} (plafond {num(nr_r2[2], 2)})."))
     take_html = "".join(f'<div class="tk"><h4><span class="dot" style="background:{c}"></span>{E(h)}</h4><p>{t}</p></div>' for c, h, t in take)
 
     # ------------------------------------------------------------------ tableaux de donnees
@@ -802,8 +898,8 @@ def build(out_dir: str = "outputs", dest: str = "NOTE_DE_SYNTHESE.html") -> str:
 
     exp_pk = K["exemple_pk"]
     hero_tiles = [(num(K["longueur_km"], 2, "km"), f"de ligne, soit {num(np.ceil(K['longueur_km'] * 1000 / 20))} tronçons de 20{NB}m ({num(st['seg'].nunique())} mesurés)"),
-                  (f"{K['n_passages']} passages", f"{K['n_passages'] // 2} allers-retours de la rame, {K['n_trajets']} trajets entre arrêts"),
-                  (num(K["n_echantillons"] / 1e6, 1, "M"), "mesures à 200 Hz sur 3 capteurs moteur"),
+                  (f"{K['n_passages']} passages", f"{K['n_passages'] // 2} allers-retours {'des deux rames' if multi else 'de la rame'}, {K['n_trajets']} trajets entre arrêts"),
+                  (num(K["n_echantillons"] / 1e6, 1, "M"), f"mesures à 200 Hz sur {n_cap} capteurs moteur"),
                   (num(K["n_fenetres"]), "fenêtres de 20 m analysées (capteur × passage × tronçon)")]
     top10_sec, n_insp10 = top10_html(D)
     toc_top10 = '<a href="#top10">Top 10</a>' if top10_sec else ""
@@ -815,30 +911,31 @@ def build(out_dir: str = "outputs", dest: str = "NOTE_DE_SYNTHESE.html") -> str:
 <header class="hero"><div class="wrap">
  <p class="kicker">Data Challenge IA PAU 2026 · Sujet Alstom · Note de synthèse</p>
  <h1>Où le métro de Pau secoue-t-il ses moteurs&nbsp;?</h1>
- <p class="lead">Une nuit d’essais, une rame équipée de <b>3 capteurs sur ses moteurs</b>, {num(K['longueur_km'], 2, 'km')} de ligne découpés en tronçons de 20{NB}m.
+ <p class="lead">{f"Deux journées d’essais sur <b>deux rames</b>, {n_cap} capteurs sur leurs moteurs" if multi else f"Une nuit d’essais, une rame équipée de <b>{n_cap} capteurs sur ses moteurs</b>"}, {num(K['longueur_km'], 2, 'km')} de ligne découpés en tronçons de 20{NB}m.
  Nous avons cherché les zones qui sollicitent le plus les moteurs, avec <b>deux méthodes comparées</b> (une étude statistique et un jumeau numérique)
  et <b>des agents embarqués</b> qui recoupent leurs alertes.</p>
  <div class="hero-grid">
   <div class="hero-fig"><div class="n">{len(p1)}</div><div class="l">zones de voie à inspecter en priorité, dont {len(p1_new)} que l’étude statistique seule ne classait pas en défaut récurrent</div></div>
   <div class="hero-tiles">{hero_tiles_html}</div>
  </div>
- <p class="meta">Nuit du {date_fr}, {t_start.strftime('%H h %M')} – {t_end.strftime('%H h %M')} · rame 2, voiture M1, bogies B1 et B2 · données confidentielles Alstom</p>
+ <p class="meta">{" · ".join(E(c["label"]) for c in CF)} · bogies B1 et B2 · données confidentielles Alstom</p>
 </div></header>
 <nav class="toc"><div class="wrap">
- {toc_top10}<a href="#essentiel">L’essentiel</a><a href="#nuit">La nuit</a><a href="#cible">Cible</a><a href="#variables">Variables</a>
+ {toc_top10}<a href="#essentiel">L’essentiel</a><a href="#nuit">{"La campagne" if multi else "La nuit"}</a><a href="#cible">Cible</a><a href="#variables">Variables</a>
  <a href="#resultats">Résultats</a><a href="#ia">Statistique ou IA ?</a><a href="#limites">Limites</a><a href="#recommandations">Recommandations</a><a href="#methode">Méthode</a>
+ <span class="suite" role="navigation" aria-label="Livrables"><a href="NOTE_DE_SYNTHESE.html" aria-current="page">Note</a><a href="outputs/tableau_de_bord.html#direct">Tableau de bord</a><a href="outputs/tableau_de_bord.html#carte">Carte</a></span>
 </div></nav>
 <main class="wrap">
 {top10_sec}
 <section id="essentiel">
  <h2>L’essentiel</h2>
- <p class="sub">Quatre constats, tous vérifiables dans le notebook et sur la carte interactive.</p>
+ <p class="sub">{["Un", "Deux", "Trois", "Quatre", "Cinq", "Six"][len(take) - 1]} constats, tous vérifiables dans le notebook et sur la carte interactive.</p>
  <div class="take">{take_html}</div>
 </section>
 
 <section id="nuit">
- <h2>La nuit de mesure</h2>
- <p class="sub">{K['n_passages']} passages : {night_plan}.
+ <h2>{"La campagne de mesure" if multi else "La nuit de mesure"}</h2>
+ <p class="sub">{camp_txt}
  Chaque point est un évènement du coordinateur multi-agent ; en rouge, ceux que <b>les deux bogies</b> ont vus au même endroit.</p>
  <div class="legend"><span><i class="sw ln" style="background:var(--ink3)"></i>position de la rame (bogie B1)</span>
   <span><i class="sw ci" style="background:var(--crit)"></i>alerte confirmée par les 2 bogies ({n2b})</span>
@@ -854,7 +951,7 @@ def build(out_dir: str = "outputs", dest: str = "NOTE_DE_SYNTHESE.html") -> str:
  <p class="sub">Une mesure brute à 200 Hz devient un indicateur par tronçon de 20 m, comparable d’un passage à l’autre.</p>
  <div class="pipe">
   <div><b>Signal brut</b>accélérations 3 axes à 200 Hz, temps reconstruit, GPS nettoyé</div>
-  <div><b>Position</b>ligne de référence, PK au mètre près par consensus des 3 capteurs</div>
+  <div><b>Position</b>ligne de référence, PK au mètre près par consensus des capteurs d’une même rame</div>
   <div><b>Filtrage</b>passe-haut de Butterworth à 2 Hz (ordre 4, phase nulle)</div>
   <div><b>Fenêtres de 20 m</b>une par capteur, par passage et par tronçon (≈{NB}0,9 s à 80 km/h)</div>
   <div><b>Indicateurs</b>Vrms, a_peak, crête, chocs, D<sub>rel</sub>, puis écart au jumeau</div>
@@ -955,7 +1052,7 @@ def build(out_dir: str = "outputs", dest: str = "NOTE_DE_SYNTHESE.html") -> str:
  </div>
 
  <h3>Les agents embarqués : de {num(ag['n_alertes'])} alertes à {len(p1)} décisions</h3>
- <p>Chaque capteur alerte seul (choc, ou z ≥ 2,5) ; le coordinateur rejoue la nuit dans l’ordre, sans voir le futur, et croise les alertes avec la géométrie de la voiture
+ <p>Chaque capteur alerte seul (choc, ou z ≥ 2,5) ; le coordinateur rejoue les passages dans l’ordre, sans voir le futur, et croise les alertes avec la géométrie de la voiture
  (11 m entre bogies). {num(ag['n_alertes'])} alertes deviennent {num(ag['n_evenements'])} évènements, dont {n2b} vus par les deux bogies au même endroit
  (le bogie de tête alerte le premier dans {ag['tete_en_premier']} cas sur {n2b}). Test de robustesse : un capteur qui dérive de +60 % crée <b>{f_no} fausse(s) zone(s) de priorité 1</b>
  sans contrôle de cohérence, <b>{f_q}</b> avec la mise en quarantaine automatique.</p>
@@ -974,7 +1071,7 @@ def build(out_dir: str = "outputs", dest: str = "NOTE_DE_SYNTHESE.html") -> str:
   <div class="c"><b>{n_agree}</b><span><i style="background:var(--muted)"></i>accord : normal</span><small>dont les cas intermédiaires (1 ≤ z &lt; 2)</small></div>
  </div>
  <h3>Fidélité test-retest : chaque indicateur redonne-t-il la même réponse ?</h3>
- <p>On coupe la nuit en deux moitiés indépendantes (passages de rang pair ou impair dans chaque sens) et on compare les deux classements des tronçons.</p>
+ <p>On coupe la campagne en deux moitiés indépendantes (passages de rang pair ou impair dans chaque sens) et on compare les deux classements des tronçons.</p>
  <div class="figure">{rel_svg}</div>
  <details class="data"><summary>Voir les données</summary>{tbl_rel}</details>
  <div class="grid2" style="margin-top:14px">
@@ -996,14 +1093,16 @@ def build(out_dir: str = "outputs", dest: str = "NOTE_DE_SYNTHESE.html") -> str:
 <section id="limites">
  <h2>Limites</h2>
  <ul class="clean">
-  <li><b>Peu de passages</b> : une seule nuit, une seule rame, {K['n_passages']} passages ({K['n_passages'] // 2} allers-retours). Jusqu’au PK {num(NF['turn_stop'])}, chaque tronçon est vu {NF['n_all'] // 2} fois par sens ; au-delà, {('une seule fois' if NF['n_full'] // 2 == 1 else str(NF['n_full'] // 2) + ' fois')}.{few_txt}</li>
+  <li><b>Peu de passages</b> : {(f"deux journées, deux rames qui ne roulent jamais ensemble ({', '.join(str(c['n_pass']) + ' passages pour la rame ' + str(c['train']) for c in CF)}), " if multi else "une seule nuit, une seule rame, ")}{K['n_passages']} passages ({K['n_passages'] // 2} allers-retours). {(seen_txt[0].upper() + seen_txt[1:] + '.') if multi else ('Jusqu’au PK ' + num(NF['turn_stop']) + ', chaque tronçon est vu ' + str(NF['n_all'] // 2) + ' fois par sens ; au-delà, ' + ('une seule fois' if NF['n_full'] // 2 == 1 else str(NF['n_full'] // 2) + ' fois') + '.')}{few_txt}</li>
   <li><b>Coordonnées déplacées</b> : la ligne ne correspond à aucune voie connue (confidentialité). Impossible de vérifier sur carte que les zones de choc sont des appareils de voie : à confirmer avec le plan de voie d’Alstom. Les PK restent valables.</li>
   <li><b>Vitesse et lieu confondus</b> : à un endroit donné, la rame roule presque toujours à la même vitesse. L’effet de la vitesse à lieu égal n’est mesurable que sur {K['vitesse_lieu_egal']['n']} tronçons (×{num(K['vitesse_lieu_egal']['rapport'], 2)} de 64–72 à 76–84 km/h).</li>
   <li><b>Fausses alertes à basse vitesse</b> : sous 60 km/h, les écarts au jumeau sont plus dispersés ({pct(fa_lo, 1) if fa_lo is not None else '–'} de fausses alertes sous 40 km/h). Le verdict par tronçon et le recoupement entre capteurs limitent l’effet.</li>
-  <li><b>Le jumeau plafonne vers R² ≈ 0,5–0,6 sur des endroits jamais vus</b> : le reste de la variance vient de la voie elle-même, que le modèle ne doit justement pas apprendre.</li>
+  <li><b>R² du jumeau sur des endroits jamais vus : {num(P['R2_moy'], 2)} en moyenne, {num(P['R2_min'], 2)} sur la portion la plus difficile</b>.{r2_caveat}
+   Le reste de la variance vient de la voie elle-même, que le modèle ne doit justement pas apprendre.</li>
   <li><b>Repliement spectral</b> au-dessus de 100 Hz (bande 60–95 Hz à lire avec prudence), <b>GPS</b> à ±5 m (1 à 2 tronçons), axes des capteurs d’orientation inconnue (indicateurs en norme), boîtiers B2 muets sous ≈{NB}15 km/h.</li>
   <li><b>Règles des agents écrites à la main</b> (système expert, pas d’apprentissage) ; <b>D<sub>rel</sub></b> est un indice relatif, pas une durée de vie.</li>
-  <li><b>Nomenclature à confirmer</b> : les fichiers indiquent la rame 2 en voiture M1 ; le tableau du sujet associe la rame 2 à la voiture DM2.</li>
+  {('<li><b>Rame et jour confondus</b> : chaque rame n’a roulé qu’un jour ; l’écart entre rames peut mêler matériel, montage des capteurs et conditions du jour. Les récurrences mêlent les deux rames, et la plus mesurée pèse le plus.</li>' if multi else '')}
+  <li><b>Nomenclature à confirmer</b> : {"rame 2 / voiture M1 et rame 1 / voiture DM2 dans les noms de fichiers, l’inverse dans le tableau 2 du sujet." if multi else "les fichiers indiquent la rame 2 en voiture M1 ; le tableau du sujet associe la rame 2 à la voiture DM2."}</li>
  </ul>
 </section>
 
@@ -1015,8 +1114,9 @@ def build(out_dir: str = "outputs", dest: str = "NOTE_DE_SYNTHESE.html") -> str:
   <li><b>Matériel roulant</b> : au-delà de ≈{NB}{num(raie['v_saut'])} km/h, la raie de rotation (≈{NB}{num(raie['hz_per_kmh'], 2)} Hz par km/h) traverse une résonance vers {num(raie['f_saut'])} Hz et son énergie est multipliée par {num(raie['saut'])}.
    À vérifier avec les données moteur d’Alstom (rapport de réduction, fréquences propres) ; si c’est confirmé, éviter une vitesse stabilisée de 74 à 80 km/h ou modifier la pièce qui résonne. C’est un enjeu de fatigue moteur.</li>
   <li><b>Surveillance continue</b> : suivre dans le temps l’écart z de chaque tronçon ; une hausse progressive signale une dégradation. Garder les seuils statistiques pour les chocs.</li>
-  <li><b>Déploiement embarqué</b> : un agent par capteur, qui n’envoie que ses alertes, et un coordinateur à bord ; n’alerter la maintenance voie que sur confirmation des deux bogies ; seuil d’alerte adapté au régime de vitesse ; valider sur plusieurs nuits et plusieurs rames.</li>
-  <li><b>Données complémentaires</b> : plan de voie (appareils, courbure réelle), autres nuits et autres rames, pour confirmer les zones et mesurer l’effet de la vitesse à lieu égal.</li>
+  <li><b>Déploiement embarqué</b> : un agent par capteur, qui n’envoie que ses alertes, et un coordinateur à bord ; n’alerter la maintenance voie que sur confirmation des deux bogies ; seuil d’alerte adapté au régime de vitesse ; {"pour chaque nouvelle rame, recaler le jumeau par un facteur par capteur sur la première heure de circulation." if multi else "valider sur plusieurs nuits et plusieurs rames."}</li>
+  {(f'<li><b>Bogie B2 de la rame {CF[-1]["train"]}</b> : ×{num(b2.get("B2-TM1", np.nan), 1)} et ×{num(b2.get("B2-TM2", np.nan), 1)} par rapport à l’autre rame, au même endroit et à la même vitesse. Contrôler la fixation des boîtiers puis l’état mécanique (roulements, suspension moteur).</li>' if multi and b2 else '')}
+  <li><b>Données complémentaires</b> : plan de voie (appareils, courbure réelle), {"les deux rames sur la même journée" if multi else "autres nuits et autres rames"}, pour confirmer les zones et mesurer l’effet de la vitesse à lieu égal.</li>
  </ul>
 </section>
 
@@ -1024,10 +1124,10 @@ def build(out_dir: str = "outputs", dest: str = "NOTE_DE_SYNTHESE.html") -> str:
  <h2>Méthode et reproductibilité</h2>
  <ul class="clean">
   <li><b>Collect – Combine – Complete</b> : {K['n_fichiers']} fichiers, temps reconstruit, {num(K['n_gps_contredits'])} points GPS invalidés (le GPS annonçait un mouvement alors que l’accéléromètre montrait la rame à l’arrêt),
-   {num(K['n_pk_corriges'])} PK corrigés et {num(K['n_pk_combles'])} comblés par consensus des 3 capteurs (11 m entre bogies, retrouvés aussi par corrélation des vibrations).</li>
-  <li><b>Validation</b> : choix du modèle sur 5 blocs spatiaux ; tests sur 6 portions de 1,2 km, sur la fin de nuit et sur chaque passage retiré tour à tour ; scores d’anomalie hors échantillon ; contrôle de fuite ; calibration des fausses alertes ; fidélité test-retest.</li>
+   {num(K['n_pk_corriges'])} PK corrigés et {num(K['n_pk_combles'])} comblés par consensus des capteurs de chaque rame (11 m entre bogies, retrouvés aussi par corrélation des vibrations).</li>
+  <li><b>Validation</b> : choix du modèle sur 5 blocs spatiaux ; tests sur les portions de 1,2 km, sur la dernière journée et sur chaque passage retiré tour à tour ; scores d’anomalie hors échantillon ; contrôle de fuite ; calibration des fausses alertes ; fidélité test-retest.</li>
   <li><b>Reproductible</b> : <code>DataChallenge_Alstom_Vibrations.ipynb</code> (exécution complète ≈{NB}3 min) et le module <code>alstom_vib.py</code> ; cette note est régénérée par <code>build_note.py</code> à partir de <code>outputs/</code>.
-   Carte interactive : <code>outputs/carte_vibrations_metro_pau.html</code> (rejeu animé de la nuit et des alertes).</li>
+   Tableau de bord et carte interactive, en une seule page à deux onglets : <code>outputs/tableau_de_bord.html</code> (rejeu animé des passages et des alertes).</li>
  </ul>
 </section>
 </main>
@@ -1057,13 +1157,19 @@ def write_markdown(D, facts, path):
     fault = K["panne"]
     p1 = [f for f in facts if f["zone"].priorite == 1]
     NF = night_facts(D)
+    CF = campaign_facts(D)
+    multi = len(CF) > 1
+    NR = K.get("nouvelle_rame") or {}
+    nr_r2 = [v["R2"] for v in NR.get("tableau", {}).values()]
+    b2 = {k.split("-", 1)[1]: v["rapport médian"] for k, v in NR.get("comparaison", {}).items()}
     t0 = pd.Timestamp(K["debut"])
     mois = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
     bog = lambda n: f"dont {n} vu{'s' if n > 1 else ''} par les 2 bogies" if n else "jamais par les 2 bogies à la fois"
     md = [f"# Note de synthèse – Data Challenge IA PAU 2026, sujet ALSTOM",
           "",
           f"*Version texte de `NOTE_DE_SYNTHESE.html` (graphiques interactifs), générée par `build_note.py` à partir des résultats du notebook. "
-          f"Nuit du {t0.day} {mois[t0.month - 1]} {t0.year}, {K['n_passages']} passages ({K['n_passages'] // 2} allers-retours, {K['n_trajets']} trajets entre arrêts), 3 capteurs moteur.*",
+          + (" ; ".join(c["label"] for c in CF) + f". {K['n_passages']} passages au total, {K['n_trajets']} trajets entre arrêts, {D['W']['position'].nunique()} capteurs moteur.*" if multi else
+           f"Nuit du {t0.day} {mois[t0.month - 1]} {t0.year}, {K['n_passages']} passages ({K['n_passages'] // 2} allers-retours, {K['n_trajets']} trajets entre arrêts), {D['W']['position'].nunique()} capteurs moteur.*"),
           ""]
     T = D.get("T10")
     if T is not None and len(T):
@@ -1079,7 +1185,7 @@ def write_markdown(D, facts, path):
         md.append(f"* **Priorité 1 – {pkr(z.pk_min, z.pk_max)}** : {z.verdict.lower()} ; alerte sur {z.n_passages_alerte}/{z.n_passages} passages, "
                   f"{bog(z.n_2bogies)}" + (f" ; statistique : {s.type.lower()} ({int(s.n_trips_shock)}/{int(s.n_trips)} passages, a_peak {num(s.apeak_max, 1, 'g')})" if s is not None else "") + ".")
     md += [f"* **{int(comp.get('Explique par l' + chr(39) + 'exploitation (stat seule)', 0))} tronçons × sens** classés parmi les 15 % les plus sollicités par la statistique sont normaux pour leur vitesse (jumeau).",
-           f"* **Fidélité test-retest** (deux moitiés indépendantes de la nuit) : top 20 commun {int(Rz['top20_commun'])}/20 pour le jumeau, {int(Rv['top20_commun'])}/20 pour le Vrms brut, "
+           f"* **Fidélité test-retest** (deux moitiés indépendantes de la campagne) : top 20 commun {int(Rz['top20_commun'])}/20 pour le jumeau, {int(Rv['top20_commun'])}/20 pour le Vrms brut, "
            f"{int(Ra['top20_commun'])}/20 pour a_peak ; classement d'ensemble ρ = {num(Rz['rho_test_retest'], 2)} (jumeau) contre {num(Rv['rho_test_retest'], 2)} (Vrms).",
            f"* **Calibration** : {pct(c25['fausses alertes (fenêtres normales)'], 1)} de fausses alertes par fenêtre normale à z ≥ 2,5 ; {pct(c25['chocs détectés'])} des fenêtres de choc détectées.",
            "", "## 2. Construction de la cible", "",
@@ -1108,13 +1214,15 @@ def write_markdown(D, facts, path):
            f"panne simulée de B2-TM2 : {fault['Panne, sans quarantaine']['dont fausses (absentes avec capteurs sains)']} fausse(s) zone(s) P1 sans quarantaine, "
            f"{fault['Panne, avec quarantaine']['dont fausses (absentes avec capteurs sains)']} avec.",
            "", "## 5. Limites", "",
-           f"* Une nuit, une rame, {K['n_passages']} passages ; {NF['n_all'] // 2} par sens jusqu'au PK {num(NF['turn_stop'])}, "
-           f"{NF['n_full'] // 2} seulement au-delà.",
+           (f"* Deux journées, deux rames qui ne roulent jamais ensemble ({', '.join(str(c['n_pass']) + ' passages pour la rame ' + str(c['train']) for c in CF)}) ; "
+            f"un tronçon vu {num(D['W'].groupby(['seg', 'direction'])['pass_id'].nunique().median())} fois par sens en médiane. Rame et jour confondus ; la rame la plus mesurée pèse le plus dans les récurrences."
+            if multi else f"* Une nuit, une rame, {K['n_passages']} passages ; {NF['n_all'] // 2} par sens jusqu'au PK {num(NF['turn_stop'])}, "
+           f"{NF['n_full'] // 2} seulement au-delà."),
            "* Coordonnées déplacées (confidentialité) : hypothèse « appareil de voie » à confirmer sur le plan de voie.",
            f"* Vitesse et lieu confondus : effet de la vitesse à lieu égal mesuré sur {K['vitesse_lieu_egal']['n']} tronçons seulement.",
            f"* Fausses alertes plus fréquentes sous 60 km/h ({pct(c25.get('fausses alertes < 40 km/h', np.nan), 1)} sous 40 km/h).",
            "* Repliement spectral au-delà de 100 Hz, GPS ±5 m, axes d'orientation inconnue, B2 muets sous ≈ 15 km/h ; règles des agents écrites à la main ; Drel relatif.",
-           "* Nomenclature : rame 2 / M1 dans les fichiers, rame 2 / DM2 dans le sujet.",
+           ("* Nomenclature : rame 2 / M1 et rame 1 / DM2 dans les fichiers, l'inverse dans le tableau 2 du sujet." if multi else "* Nomenclature : rame 2 / M1 dans les fichiers, rame 2 / DM2 dans le sujet."),
            "", "## 6. Recommandations de maintenance", ""]
     for f in facts:
         z = f["zone"]
@@ -1123,7 +1231,13 @@ def write_markdown(D, facts, path):
     raie = K["raie"]
     md += [f"* **Matériel roulant** : résonance vers {num(raie['f_saut'])} Hz traversée vers {num(raie['v_saut'])} km/h (énergie ×{num(raie['saut'])}) : à vérifier avec les données moteur.",
            "* **Surveillance continue** de l'écart z par tronçon ; seuils statistiques pour les chocs ; seuil d'alerte adapté au régime de vitesse.",
-           "* **Déploiement** : un agent par capteur, un coordinateur à bord, alerte voie sur confirmation des deux bogies ; valider sur plusieurs nuits et rames.", ""]
+           "* **Déploiement** : un agent par capteur, un coordinateur à bord, alerte voie sur confirmation des deux bogies ; "
+           + ("recaler le jumeau par un facteur par capteur sur la première heure de chaque nouvelle rame." if multi else "valider sur plusieurs nuits et rames.")]
+    if multi and b2 and len(nr_r2) == 3:
+        md += [f"* **Bogie B2 de la rame {CF[-1]['train']}** : ×{num(b2.get('B2-TM1', np.nan), 1)} (TM1) et ×{num(b2.get('B2-TM2', np.nan), 1)} (TM2) par rapport à l'autre rame, "
+               f"même endroit, même vitesse : contrôler la fixation des boîtiers puis l'état mécanique. Transfert du jumeau entre rames : R² {num(nr_r2[0], 2)} brut, "
+               f"{num(nr_r2[1], 2)} avec un facteur par capteur, plafond {num(nr_r2[2], 2)}."]
+    md += [""]
     open(path, "w", encoding="utf-8").write("\n".join(md).replace("\u2060", ""))   # pas de gluons invisibles en texte brut
 
 
