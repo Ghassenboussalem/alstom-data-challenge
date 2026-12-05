@@ -23,10 +23,10 @@ import numpy as np
 import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TEMPLATE = os.path.join(HERE, "dashboard_template.html")
+TEMPLATE = os.path.join(HERE, "templates", "dashboard_template.html")
 MAP_HTML = "carte_vibrations_metro_pau.html"      # ecrite par le notebook (section 10), fusionnee ici puis retiree
 MAP_JSON = "carte_donnees.json"                   # donnees de la carte, gardees pour relancer ce script seul
-MAP_TEMPLATE = os.path.join(HERE, "carte_template.html")
+MAP_TEMPLATE = os.path.join(HERE, "templates", "carte_template.html")
 Z_ALERT = 2.5   # seuil des agents capteurs (z >= 2,5), comme dans le notebook
 TITLE = "Métro de Pau · Tableau de bord vibratoire en direct"
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",

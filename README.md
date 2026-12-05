@@ -1,8 +1,17 @@
 # Data Challenge IA PAU 2026 – ALSTOM : vibrations des moteurs du métro de Pau
 
-**Livrable principal : `NOTE_DE_SYNTHESE.html`**, la note de synthèse demandée par le sujet (construction de la cible, variables, résultats, limites, recommandations de maintenance). Page autonome, graphiques interactifs, imprimable ; régénérée à la fin du notebook à partir de `outputs/`.
+## Les livrables demandés par le règlement (section 6)
 
-**Pour l'équipe : `GUIDE_EQUIPE.html`** (en français, à ouvrir dans un navigateur ; version anglaise : `GUIDE_EQUIPE_EN.html`) : explication du sujet, des données, des méthodes, des résultats, des livrables et du plan d'équipe.
+| Demandé | Où le trouver |
+|---|---|
+| Un notebook Jupyter Python exécutable, avec instructions d’utilisation | `DataChallenge_Alstom_Vibrations.ipynb` (mode d’emploi en section 0, exécuté sur tout le dataset) |
+| Le code source et les dépendances | `alstom_vib.py` (le pipeline), `build_note.py`, `build_dashboard.py`, `templates/`, `requirements.txt` |
+| Les modèles entraînés et les artefacts de reproduction | `modeles/` : le jumeau numérique retenu et les 4 autres modèles comparés (voir `modeles/README.md`) ; `outputs/parametres.json` (seuils, réglages) |
+| Une visualisation interactive des zones vibratoires et des chocs | `outputs/tableau_de_bord.html` : tableau de bord en direct et carte détaillée, avec le bouton **Expert métier / Expert IA** ; `outputs/carte_technique.html` (toutes les couches) |
+| Une courte note de synthèse (cible, variables, résultats, limites, recommandations) | `NOTE_DE_SYNTHESE.html` |
+| En plus : la présentation de 10 minutes | `presentation/Presentation_Alstom_Vibrations.pptx`, générée à partir des résultats par `presentation/build_deck.js` |
+
+Les métriques demandées en section 5 (MAE, RMSE, R² ; réel contre prédit ; distribution des erreurs ; validation et test final séparés) sont dans la section 7 du notebook et dans `outputs/metriques_modeles.csv`.
 
 Pipeline complet et reproductible :
 
@@ -24,19 +33,20 @@ Pipeline complet et reproductible :
 | `alstom_vib.py` | Module : toutes les fonctions du pipeline (chargement, nettoyage, PK, filtrage, indicateurs, modèles, carte) |
 | `requirements.txt` | Dépendances Python |
 | `NOTE_DE_SYNTHESE.html` | **Note de synthèse** : cible, variables, résultats, limites, recommandations de maintenance. Page autonome (aucune ressource externe), graphiques interactifs, mode sombre, imprimable |
-| `NOTE_DE_SYNTHESE.md` | La même note en texte brut |
-| `build_note.py` | Génère les deux notes à partir de `outputs/` (appelé par la dernière cellule du notebook, ou seul : `python build_note.py`) |
+| `build_note.py` | Génère la note à partir de `outputs/` (appelé par la dernière cellule du notebook, ou seul : `python build_note.py`) |
 | `outputs/carte_donnees.json` | Données de la carte détaillée (gardées pour relancer `build_dashboard.py` seul) |
 | `outputs/carte_technique.html` | Carte d'analyse : toutes les couches superposables, chaque sens tracé séparément |
-| `outputs/tableau_de_bord.html` | **Tableau de bord et carte, en une seule page** (présentation), deux onglets (touches D et C) : **Tableau de bord en direct** (rejeu des essais, temps morts entre journées sautés, carte 2D / voie 3D, indicateurs en temps réel, « pouls » des capteurs façon électrocardiogramme, lecture guidée) et **Carte détaillée** (Synthèse avec le top 10, Statistique, Jumeau IA, Agents live). Liens vers la note de synthèse. Connexion internet requise (Leaflet, three.js, fonds de carte) |
-| `build_dashboard.py`, `dashboard_template.html`, `carte_template.html` | Génèrent la page unique (tableau de bord + carte) à partir de `outputs/` (dernière cellule du notebook, ou seul : `python build_dashboard.py`) |
-| `carte_template.html` | Gabarit HTML/CSS/JS de la carte de présentation (rempli par `alstom_vib.build_presentation_map`) |
+| `outputs/tableau_de_bord.html` | **Tableau de bord et carte, en une seule page** (présentation), deux onglets (touches D et C) : **Tableau de bord en direct** (rejeu des essais, temps morts entre journées sautés, carte 2D / voie 3D, indicateurs en temps réel, « pouls » des capteurs façon électrocardiogramme, lecture guidée) et **Carte détaillée** (Synthèse avec le top 10, Statistique, Jumeau IA, Agents live). Bouton **Je suis : Expert métier / Expert IA** (touches M et I) : chaque public voit ses couches, ses colonnes et son encadré (« Qui fait quoi » ou « Sous le capot : le jumeau »). Liens vers la note de synthèse. Connexion internet requise (Leaflet, three.js, fonds de carte) |
+| `build_dashboard.py`, `templates/dashboard_template.html`, `templates/carte_template.html` | Génèrent la page unique (tableau de bord + carte) à partir de `outputs/` (dernière cellule du notebook, ou seul : `python build_dashboard.py`) |
+| `templates/carte_template.html` | Gabarit HTML/CSS/JS de la carte de présentation (rempli par `alstom_vib.build_presentation_map`) |
 | `outputs/top10_sites.csv`, `outputs/figures/14_top10_sites.png` | **Top 10 des sites à inspecter** (section 11) : tronçons voisins regroupés en sites, classés sur 4 critères à poids égaux (sévérité, anomalie pour la vitesse, répétition, confirmation par les 2 bogies), avec problème, preuves, confiance, action et décision ; carte de chaleur PK × passage |
 | `outputs/explication_shap_sites.csv`, `outputs/figures/09b_shap.png`, `outputs/figures/15_shap_sites.png` | **Explicabilité SHAP** (TreeSHAP, exact) : contribution de chaque variable au niveau attendu, pour chaque fenêtre (section 7), et décomposition niveau attendu / niveau mesuré pour chaque site du top 10 (section 11) |
 | `outputs/troncons_20m.csv` | Indicateurs par tronçon de 20 m et par sens (statistique et IA) |
 | `outputs/zones_de_choc.csv` | Zones de choc habituel ou ponctuel, avec récurrence et confirmation multi-capteurs |
 | `outputs/fenetres_20m.csv.gz` | Une ligne par (capteur × passage × tronçon), avec les résidus du jumeau numérique |
-| `outputs/jumeau_numerique.joblib` | Modèle entraîné, liste des variables, paramètres des résidus |
+| `modeles/jumeau_numerique.joblib` | Jumeau numérique retenu : modèle entraîné, liste des variables, paramètres des résidus |
+| `modeles/comparaison/` | Les 4 autres modèles comparés, réentraînés sur toutes les fenêtres |
+| `presentation/` | Présentation de 10 minutes (`.pptx`) et ses scripts (`deck_data.py` lit `outputs/`, `build_deck.js` construit les diapositives) |
 | `outputs/metriques_modeles.csv` | MAE / RMSE / R² : validation, exemple, test temporel, passages jamais vus |
 | `outputs/test_portions_1200m.csv`, `outputs/controle_fuite_courbure.csv` | Test sur les 6 portions de 1,2 km ; contrôle de fuite (avec ou sans courbure GPS) |
 | `outputs/calibration_alertes.csv`, `outputs/fidelite_test_retest.csv` | Fausses alertes par seuil et régime de vitesse ; fidélité test-retest des indicateurs |

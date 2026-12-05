@@ -9,3 +9,9 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+
+# Documents internes a l equipe, non livres
+GUIDE_EQUIPE*.html
+NOTE_DE_SYNTHESE.md
+.claude/
+pau2026/

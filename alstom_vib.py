@@ -1161,6 +1161,28 @@ class LogTargetModel:
         return np.exp(self.predict_log(X)) * self.smear
 
 
+def save_models(out_dir: str, zoo: dict, X: pd.DataFrame, y, cat_levels: dict, best: str, twin: dict) -> list:
+    """Livrable « modeles entraines » : le jumeau retenu (twin, deja entraine) et chaque modele compare,
+    reentraine sur toutes les fenetres, dans out_dir/comparaison/. Retourne [(fichier, taille en Mo)]."""
+    import re
+    import unicodedata
+    import joblib
+    os.makedirs(os.path.join(out_dir, "comparaison"), exist_ok=True)
+    path = os.path.join(out_dir, "jumeau_numerique.joblib")
+    joblib.dump(twin, path, compress=3)
+    saved = [path]
+    Xn = X.to_numpy(float)
+    for name, est in zoo.items():
+        if name == best:
+            continue
+        slug = re.sub(r"[^a-z0-9]+", "_", unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()).strip("_")
+        path = os.path.join(out_dir, "comparaison", slug + ".joblib")
+        joblib.dump(dict(model=LogTargetModel(est).fit(Xn, y), features=list(X.columns), cat_levels=cat_levels, modele=name,
+                         entraine_sur="toutes les fenetres de 20 m de la campagne"), path, compress=9)
+        saved.append(path)
+    return [(os.path.relpath(f, out_dir), round(os.path.getsize(f) / 1e6, 1)) for f in saved]
+
+
 def spatial_blocks(W: pd.DataFrame, n_blocks: int, s_min: float | None = None, s_max: float | None = None) -> np.ndarray:
     """Decoupe la ligne en n_blocks portions contigues de meme longueur (groupes de validation)."""
     s = (W["seg"].to_numpy() + 0.5) * CFG["seg_len_m"]
@@ -2142,7 +2164,7 @@ def build_presentation_map(st: pd.DataFrame, line: pd.DataFrame, zones: pd.DataF
     au clic ; rejeu de la nuit avec la rame animee et les alertes illustrees par type."""
     import json
 
-    template = template or os.path.join(os.path.dirname(os.path.abspath(__file__)), "carte_template.html")
+    template = template or os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates", "carte_template.html")
     L = CFG["seg_len_m"]
     lat, lon = line["lat"].to_numpy(), line["lon"].to_numpy()
     n = len(line)
