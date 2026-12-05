@@ -8,7 +8,7 @@
 | Le code source et les dépendances | `alstom_vib.py` (le pipeline), `build_note.py`, `build_dashboard.py`, `templates/`, `requirements.txt` |
 | Les modèles entraînés et les artefacts de reproduction | `modeles/` : le jumeau numérique retenu et les 4 autres modèles comparés (voir `modeles/README.md`) ; `outputs/parametres.json` (seuils, réglages) |
 | Une visualisation interactive des zones vibratoires et des chocs | `outputs/tableau_de_bord.html` : tableau de bord en direct et carte détaillée, avec le bouton **Expert métier / Expert IA** ; `outputs/carte_technique.html` (toutes les couches) |
-| Une courte note de synthèse (cible, variables, résultats, limites, recommandations) | `NOTE_DE_SYNTHESE.html` |
+| Une courte note de synthèse (cible, variables, résultats, limites, recommandations) | `NOTE_DE_SYNTHESE.md` |
 | En plus : la présentation de 10 minutes | `presentation/Presentation_Alstom_Vibrations.pptx`, générée à partir des résultats par `presentation/build_deck.js` |
 
 Les métriques demandées en section 5 (MAE, RMSE, R² ; réel contre prédit ; distribution des erreurs ; validation et test final séparés) sont dans la section 7 du notebook et dans `outputs/metriques_modeles.csv`.
@@ -32,8 +32,8 @@ Pipeline complet et reproductible :
 | `DataChallenge_Alstom_Vibrations.ipynb` | Notebook principal, exécutable de bout en bout, commenté en français |
 | `alstom_vib.py` | Module : toutes les fonctions du pipeline (chargement, nettoyage, PK, filtrage, indicateurs, modèles, carte) |
 | `requirements.txt` | Dépendances Python |
-| `NOTE_DE_SYNTHESE.html` | **Note de synthèse** : cible, variables, résultats, limites, recommandations de maintenance. Page autonome (aucune ressource externe), graphiques interactifs, mode sombre, imprimable |
-| `build_note.py` | Génère la note à partir de `outputs/` (appelé par la dernière cellule du notebook, ou seul : `python build_note.py`) |
+| `NOTE_DE_SYNTHESE.md` | **Note de synthèse** : top 10, cible, variables, résultats, limites, recommandations de maintenance (lisible directement sur GitHub) |
+| `build_note.py` | Génère la note (`NOTE_DE_SYNTHESE.md`, et une version HTML locale avec graphiques, non versionnée) à partir de `outputs/` (appelé par la dernière cellule du notebook, ou seul : `python build_note.py`) |
 | `outputs/carte_donnees.json` | Données de la carte détaillée (gardées pour relancer `build_dashboard.py` seul) |
 | `outputs/carte_technique.html` | Carte d'analyse : toutes les couches superposables, chaque sens tracé séparément |
 | `outputs/tableau_de_bord.html` | **Tableau de bord et carte, en une seule page** (présentation), deux onglets (touches D et C) : **Tableau de bord en direct** (rejeu des essais, temps morts entre journées sautés, carte 2D / voie 3D, indicateurs en temps réel, « pouls » des capteurs façon électrocardiogramme, lecture guidée) et **Carte détaillée** (Synthèse avec le top 10, Statistique, Jumeau IA, Agents live). Bouton **Je suis : Expert métier / Expert IA** (touches M et I) : chaque public voit ses couches, ses colonnes et son encadré (« Qui fait quoi » ou « Sous le capot : le jumeau »). Liens vers la note de synthèse. Connexion internet requise (Leaflet, three.js, fonds de carte) |

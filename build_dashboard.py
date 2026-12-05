@@ -89,7 +89,7 @@ iframe.on{display:block}
  <nav class="tabs" role="tablist" aria-label="Vues">
   <button role="tab" data-v="direct" aria-selected="true" aria-keyshortcuts="D">Tableau de bord en direct</button>
   <button role="tab" data-v="carte" aria-selected="false" aria-keyshortcuts="C">Carte détaillée</button>
-  <a href="../NOTE_DE_SYNTHESE.html" title="Note de synthèse">Note de synthèse ↗</a>
+  <a href="../NOTE_DE_SYNTHESE.md" title="Note de synthèse">Note de synthèse ↗</a>
  </nav>
  <span class="sp"></span><span class="hint" id="hint"></span>
  <div class="aud"><span>Je suis</span><div class="seg" role="radiogroup" aria-label="Public">

@@ -12,6 +12,6 @@ venv/
 
 # Documents internes a l equipe, non livres
 GUIDE_EQUIPE*.html
-NOTE_DE_SYNTHESE.md
+NOTE_DE_SYNTHESE.html
 .claude/
 pau2026/
