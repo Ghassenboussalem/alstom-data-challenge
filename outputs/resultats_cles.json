@@ -49,8 +49,8 @@
   "Random Forest": {
    "MAE": 0.0297763017261136,
    "RMSE": 0.042028791447575924,
-   "R2": 0.4595901085174585,
-   "R2_ecart_type": 0.24891422404531374
+   "R2": 0.45959010851745863,
+   "R2_ecart_type": 0.2489142240453137
   },
   "Gradient Boosting (HGB)": {
    "MAE": 0.030031970434193606,
@@ -80,7 +80,7 @@
   },
   "Random Forest": {
    "MAE": 0.026891261616451057,
-   "RMSE": 0.0351194357585623,
+   "RMSE": 0.03511943575856231,
    "R2": 0.6571888370989154,
    "n": 1275
   },
@@ -211,11 +211,11 @@
   }
  },
  "fidelite_ecart_vitesse": 0.23498448169429764,
- "rho_stat_ia": 0.5144626769627185,
- "top20_stat_ia": 6,
+ "rho_stat_ia": 0.5397084753524466,
+ "top20_stat_ia": 9,
  "comparaison": {
-  "Accord : normal": 599,
-  "Explique par l'exploitation (stat seule)": 65,
+  "Accord : normal": 598,
+  "Explique par l'exploitation (stat seule)": 66,
   "Anomalie masquee (IA seule)": 14,
   "Point chaud confirme (stat + IA)": 9
  },

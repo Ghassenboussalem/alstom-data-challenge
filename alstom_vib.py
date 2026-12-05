@@ -836,6 +836,29 @@ def add_window_flags(W: pd.DataFrame, thr: dict, rare_frac: float = 0.01, seed: 
     return W
 
 
+# Signaux ajoutes au niveau vibratoire du score (section 14) : Vrms du 2e accelerometre et RMS du
+# gyrometre. Les trois capteurs classent mieux les troncons avec eux qu'avec le seul Vrms acc1.
+SCORE_LEVEL_EXTRA = ("vrms_acc2", "gyro_rms")
+
+
+def criticality_score(t: pd.DataFrame, extra: bool = True) -> pd.Series:
+    """Score de criticite statistique (0 = calme, 1 = le pire), moyenne de trois rangs centiles :
+      - niveau vibratoire : rang du Vrms acc1 median, moyenne avec les rangs du Vrms acc2 et du RMS
+        gyrometre medians quand ils sont disponibles (extra=True) ;
+      - chocs : rang du P90 de a_peak ;
+      - dommage : rang de Drel par passage.
+    Avec extra=False, c'est le score d'origine (v1)."""
+    r = lambda c: t[c].rank(pct=True)
+    cols = ["vrms_med"] + ([f"{c}_med" for c in SCORE_LEVEL_EXTRA if f"{c}_med" in t] if extra else [])
+    level = pd.concat([r(c) for c in cols], axis=1).mean(axis=1)
+    return (level.rank(pct=True) + r("apeak_p90") + r("drel_pass")) / 3
+
+
+def _criticite(score: pd.Series, habit: pd.Series) -> np.ndarray:
+    q = score.rank(pct=True)
+    return np.select([habit | (q >= 0.95), q >= 0.85, q >= 0.60], ["Critique", "Elevee", "Moderee"], "Faible")
+
+
 def segment_statistics(W: pd.DataFrame, thr: dict, cfg: dict = CFG) -> pd.DataFrame:
     """Indicateurs par troncon de 20 m et par sens :
     Vrms (mediane, P90), a_peak (mediane, P90, max), facteur de crete, taux de chocs,
@@ -890,6 +913,9 @@ def segment_statistics(W: pd.DataFrame, thr: dict, cfg: dict = CFG) -> pd.DataFr
     }).join(rep)
     for c in [c for c in W.columns if c.startswith("rms_") and c[4:5].isdigit()]:
         st[c + "_med"] = g[c].median()
+    for c in SCORE_LEVEL_EXTRA:
+        if c in W.columns:
+            st[c + "_med"] = g[c].median()
     st = st.reset_index()
     st["pk_start"] = st["seg"] * L
     st["pk_end"] = (st["seg"] + 1) * L
@@ -912,12 +938,12 @@ def segment_statistics(W: pd.DataFrame, thr: dict, cfg: dict = CFG) -> pd.DataFr
         [habit, ponct, (st["vrms_med"] >= p90) & (st["R"] >= R_fill), st["vrms_med"] >= p90],
         ["Choc habituel", "Choc ponctuel", "Vibration forte recurrente", "Vibration forte"],
         "Normal")
-    # score de criticite statistique : moyenne des rangs centiles (0 = calme, 1 = le pire)
-    st["score_stat"] = (st["vrms_med"].rank(pct=True) + st["apeak_p90"].rank(pct=True)
-                        + st["drel_pass"].rank(pct=True)) / 3
-    q = st["score_stat"].rank(pct=True)
-    st["criticite"] = np.select([habit | (q >= 0.95), q >= 0.85, q >= 0.60],
-                                ["Critique", "Elevee", "Moderee"], "Faible")
+    # score de criticite statistique : moyenne des rangs centiles (0 = calme, 1 = le pire).
+    # v2 (par defaut) : niveau vibratoire = acc1 + acc2 + gyrometre si disponibles ; v1 conserve.
+    st["score_stat_v1"] = criticality_score(st, extra=False)
+    st["score_stat"] = criticality_score(st)
+    st["criticite_v1"] = _criticite(st["score_stat_v1"], habit)
+    st["criticite"] = _criticite(st["score_stat"], habit)
     st.attrs["vrms_p90"] = float(p90)
     st.attrs["R_median"] = R_fill
     st.attrs["zones"] = zones
@@ -2192,3 +2218,290 @@ def build_presentation_map(st: pd.DataFrame, line: pd.DataFrame, zones: pd.DataF
     with open(out_html, "w", encoding="utf-8") as f:
         f.write(html)
     return out_html
+
+
+# ----------------------------------------------------------------------------------------
+# 14. Indicateurs complementaires : 2e accelerometre, gyrometre, kurtosis (ajout du 05/12)
+# ----------------------------------------------------------------------------------------
+# Le pipeline principal n'utilise que l'accelerometre 1 (accx1..accz1). Chaque boitier porte
+# pourtant un 2e accelerometre (accx2..accz2, resolution 0,049 = 5 mg x g, donc en m/s2) et un
+# gyrometre (gyrx1..gyrz1, en deg/s). Ces fonctions calculent des indicateurs sur les MEMES
+# fenetres de 20 m, dans une table separee : les resultats existants ne changent pas.
+ACC2 = ["accx2", "accy2", "accz2"]
+GYR = ["gyrx1", "gyry1", "gyrz1"]
+SIGNAL_COLS = ACC + GYR + ACC2
+
+
+def sensor_audit(csv_files: list[str]) -> pd.DataFrame:
+    """Par fichier et par voie : resolution (pas de quantification), unite probable, valeur
+    absolue max, nombre d'echantillons a ce max (plateau = saturation) et voies constantes."""
+    rows = []
+    for i, f in enumerate(csv_files):
+        meta = parse_name(f)
+        head = pd.read_csv(f, sep=";", nrows=0)
+        cols = [c for c in SIGNAL_COLS + ["T_thermo1", "T_thermo2", "T_thermo3"] if c in head.columns]
+        df = pd.read_csv(f, sep=";", usecols=cols, dtype="float32")
+        for c in cols:
+            v = df[c].to_numpy(np.float64)
+            u = np.unique(np.round(v[:300000], 6))
+            step = float(np.diff(u).min()) if len(u) > 1 else np.nan
+            amax = float(np.nanmax(np.abs(v)))
+            unit = ("g (16 bits, 1/2048)" if abs(step - 1 / 2048) < 1e-5 else
+                    "m/s2 (5 mg)" if abs(step - 0.049) < 1e-4 else
+                    "deg/s (1/131)" if abs(step - 1 / 131) < 1e-4 else
+                    "constante" if len(u) == 1 else "deg C")
+            rows.append(dict(capteur=meta["position"], voie=c, resolution=step, unite_probable=unit,
+                             moyenne=float(np.nanmean(v)), ecart_type=float(np.nanstd(v)), abs_max=amax,
+                             n_au_max=int((np.abs(v) >= amax - 1e-6).sum()),
+                             n_au_dela_98pct_max=int((np.abs(v) >= 0.98 * amax).sum()),
+                             constante=len(u) == 1))
+    return pd.DataFrame(rows)
+
+
+def _kurt_from_sums(n, s1, s2, s3, s4):
+    m1 = s1 / n
+    m2 = s2 / n - m1 ** 2
+    m4 = s4 / n - 4 * m1 * s3 / n + 6 * m1 ** 2 * s2 / n - 3 * m1 ** 4
+    return m4 / np.maximum(m2, 1e-30) ** 2 - 3.0
+
+
+def complementary_window_features(csv_files: list[str], S: list[pd.DataFrame], W: pd.DataFrame,
+                                  cfg: dict = CFG, psd_speed_kmh: float = 60.0):
+    """Indicateurs complementaires par fenetre de 20 m (memes cles file_id, run, seg que W) :
+      - vrms_acc2, apeak_acc2, crest_acc2 : 2e accelerometre, converti en g, meme passe-haut ;
+      - kurt_acc1, kurt_acc2 : kurtosis (en exces, max des 3 axes) = impulsivite ;
+      - gyro_rms : norme RMS du gyrometre filtre (deg/s).
+    Retourne (table indexee comme W, dict des spectres moyens au-dessus de psd_speed_kmh)."""
+    sos = signal.butter(cfg["hp_order"], cfg["hp_cut_hz"], "highpass", fs=FS, output="sos")
+    feats, psd = [], {}
+    for i, f in enumerate(csv_files):
+        sm = S[i]
+        head = pd.read_csv(f, sep=";", nrows=0)
+        extra = [c for c in ACC2 + GYR if c in head.columns]
+        if not extra:
+            continue
+        df = pd.read_csv(f, sep=";", usecols=["time"] + ACC + extra, dtype={c: "float32" for c in ACC + extra})
+        df = df.dropna(subset=["time"] + ACC).reset_index(drop=True)      # meme filtrage que _read_csv
+        if len(df) != len(sm):
+            raise ValueError(f"{f}: {len(df)} lignes lues, {len(sm)} attendues")
+        filt = {c: np.full(len(sm), np.nan) for c in extra}
+        for _, idx in sm.groupby("chunk").indices.items():
+            if len(idx) < 200:
+                continue
+            for c in extra:
+                x = df[c].to_numpy(np.float64)[idx]
+                if c in ACC2:
+                    x = x / G                                              # m/s2 -> g
+                filt[c][idx] = signal.sosfiltfilt(sos, x)
+        valid = ((~sm["edge"]) & np.isfinite(sm["s"]) & (sm["run"] >= 0)
+                 & (sm["speed_kmh"] >= cfg["min_speed_kmh"])).to_numpy()
+        d = pd.DataFrame({"file_id": i, "run": sm["run"].to_numpy(),
+                          "seg": np.floor(sm["s"].to_numpy() / cfg["seg_len_m"])})
+        sig = {"a1x": sm["ax"].to_numpy(np.float64), "a1y": sm["ay"].to_numpy(np.float64),
+               "a1z": sm["az"].to_numpy(np.float64)}
+        if all(c in filt for c in ACC2):
+            sig.update({"a2x": filt["accx2"], "a2y": filt["accy2"], "a2z": filt["accz2"]})
+        for k, x in sig.items():
+            for p in (1, 2, 3, 4):
+                d[f"{k}_s{p}"] = x ** p
+        if "a2x" in sig:
+            d["n2_acc2"] = sig["a2x"] ** 2 + sig["a2y"] ** 2 + sig["a2z"] ** 2
+        if all(c in filt for c in GYR):
+            d["g2"] = filt["gyrx1"] ** 2 + filt["gyry1"] ** 2 + filt["gyrz1"] ** 2
+        d = d[valid & np.isfinite(d["seg"].to_numpy())]
+        d["seg"] = d["seg"].astype(int)
+        agg = d.groupby(["file_id", "run", "seg"]).agg(["sum"]).droplevel(1, axis=1)
+        agg["n"] = d.groupby(["file_id", "run", "seg"]).size()
+        out = pd.DataFrame(index=agg.index)
+        for acc, keys in (("acc1", ("a1x", "a1y", "a1z")), ("acc2", ("a2x", "a2y", "a2z"))):
+            if f"{keys[0]}_s2" not in agg:
+                continue
+            k_ax = [_kurt_from_sums(agg["n"], agg[f"{k}_s1"], agg[f"{k}_s2"], agg[f"{k}_s3"], agg[f"{k}_s4"]) for k in keys]
+            out[f"kurt_{acc}"] = np.nanmax(np.vstack(k_ax), axis=0)
+            if acc == "acc2":
+                out["vrms_acc2"] = np.sqrt(sum(agg[f"{k}_s2"] for k in keys) / agg["n"])
+        if "n2_acc2" in d:
+            out["apeak_acc2"] = np.sqrt(d.groupby(["file_id", "run", "seg"])["n2_acc2"].max())
+            out["crest_acc2"] = out["apeak_acc2"] / out["vrms_acc2"]
+        if "g2" in agg:
+            out["gyro_rms"] = np.sqrt(agg["g2"] / agg["n"])
+        feats.append(out.reset_index())
+        # spectre moyen (somme des 3 axes) en marche franche, pour comparer les deux accelerometres
+        fast = valid & (sm["speed_kmh"].to_numpy() >= psd_speed_kmh)
+        spec = {}
+        for acc, keys in (("acc1", ("a1x", "a1y", "a1z")), ("acc2", ("a2x", "a2y", "a2z"))):
+            if keys[0] not in sig:
+                continue
+            xs = [sig[k][fast] for k in keys]
+            if len(xs[0]) > 4096:
+                fr, p = signal.welch(xs[0], fs=FS, nperseg=1024)
+                for x in xs[1:]:
+                    p = p + signal.welch(x, fs=FS, nperseg=1024)[1]
+                spec[acc] = p
+                spec["f"] = fr
+        psd[i] = spec
+    F = pd.concat(feats, ignore_index=True)
+    WX = W[["file_id", "run", "seg"]].reset_index().merge(F, on=["file_id", "run", "seg"], how="left").set_index("index")
+    WX.index.name = None
+    return WX.drop(columns=["file_id", "run", "seg"]), psd
+
+
+def score_reliability(W: pd.DataFrame, k: int = 20) -> pd.DataFrame:
+    """Fidelite test-retest du score de criticite, v1 (acc1 seul) et v2 (acc1 + acc2 + gyrometre) :
+    meme decoupage de la nuit que test_retest (passages pairs / impairs dans chaque sens). Chaque
+    moitie calcule ses propres indicateurs par troncon x sens, puis son propre score."""
+    from scipy.stats import spearmanr
+    pdir = W.groupby("pass_id")["direction"].agg(lambda s: s.mode().iloc[0]).sort_index()
+    half = pdir.groupby(pdir).cumcount() % 2
+    W = W[W["direction"].to_numpy() == W["pass_id"].map(pdir).to_numpy()].copy()
+    W["moitie"] = W["pass_id"].map(half)
+    rows = []
+    for name, extra in (("score v1 (Vrms acc1)", False), ("score v2 (Vrms acc1 + acc2 + gyrometre)", True)):
+        sc = {}
+        for h, gh in W.groupby("moitie"):
+            gg = gh.groupby(["seg", "direction"])
+            t = pd.DataFrame({"vrms_med": gg["vrms"].median(), "apeak_p90": gg["apeak"].quantile(0.9),
+                              "drel_pass": gg["drel"].mean()})
+            for c in SCORE_LEVEL_EXTRA:
+                if c in gh.columns:
+                    t[c + "_med"] = gg[c].median()
+            sc[h] = criticality_score(t, extra)
+        m = pd.concat(sc, axis=1).dropna()
+        rows.append({"score": name, "troncons_x_sens": len(m), "rho_test_retest": float(spearmanr(m[0], m[1]).statistic),
+                     f"top{k}_commun": len(set(m[0].nlargest(k).index) & set(m[1].nlargest(k).index))})
+    return pd.DataFrame(rows).set_index("score")
+
+
+# ----------------------------------------------------------------------------------------
+# 15. Experiences sur le jumeau : apprentissage sans chocs, portions difficiles, variables
+# ----------------------------------------------------------------------------------------
+TWIN_PROTOCOLS = ("6 portions de 1,2 km", "10 blocs spatiaux", "passages jamais vus")
+
+
+def twin_groups(W: pd.DataFrame, portion_m: float = 1200.0) -> dict:
+    """Les trois decoupages de validation du jumeau (jamais de decoupage aleatoire)."""
+    s = (W["seg"].to_numpy() + 0.5) * CFG["seg_len_m"]
+    return {"6 portions de 1,2 km": (s // portion_m).astype(int),
+            "10 blocs spatiaux": spatial_blocks(W, 10),
+            "passages jamais vus": W["pass_id"].to_numpy()}
+
+
+def normal_windows(W: pd.DataFrame, zones: pd.DataFrame, margin_m: float = 20.0) -> np.ndarray:
+    """Fenetre « normale » : sans choc et hors des zones de choc (+- margin_m), comme pour la
+    calibration des alertes."""
+    s = (W["seg"].to_numpy() + 0.5) * CFG["seg_len_m"]
+    inz = np.zeros(len(W), bool)
+    for z in zones.itertuples():
+        inz |= (s >= z.pk_min - margin_m) & (s <= z.pk_max + margin_m)
+    return ~inz & ~W["shock"].to_numpy()
+
+
+def twin_oof(est, X, y, groups: dict, train_mask=None) -> dict:
+    """Predictions hors echantillon pour chaque protocole. train_mask restreint les fenetres
+    d'apprentissage (ex. sans chocs) ; l'evaluation porte toujours sur toutes les fenetres."""
+    X = np.asarray(X, float); y = np.asarray(y, float)
+    tm = np.ones(len(y), bool) if train_mask is None else np.asarray(train_mask, bool)
+    out = {}
+    for name, g in groups.items():
+        oof = np.full(len(y), np.nan)
+        for gv in np.unique(g):
+            te = g == gv
+            oof[te] = LogTargetModel(est).fit(X[~te & tm], y[~te & tm]).predict(X[te])
+        out[name] = oof
+    return out
+
+
+def twin_summary(y, oof: dict, groups: dict, mask=None) -> dict:
+    """R2 / MAE par protocole sur les fenetres `mask`. Pour les 6 portions : R2 moyen par portion
+    (le resultat de reference du notebook) et pire portion ; ailleurs : R2 global hors echantillon."""
+    y = np.asarray(y, float)
+    m = np.ones(len(y), bool) if mask is None else np.asarray(mask, bool)
+    out = {}
+    for name, p in oof.items():
+        if name.startswith("6 portions"):
+            r = [metrics(y[m & (groups[name] == g)], p[m & (groups[name] == g)]) for g in np.unique(groups[name][m])]
+            r = [x for x in r if x["n"] >= 50]
+            out[f"{name} : R² moyen"] = float(np.mean([x["R2"] for x in r]))
+            out[f"{name} : R² pire"] = float(np.min([x["R2"] for x in r]))
+            out[f"{name} : MAE"] = float(np.mean([x["MAE"] for x in r]))
+        else:
+            mm = metrics(y[m], p[m])
+            out[f"{name} : R²"] = mm["R2"]
+            out[f"{name} : MAE"] = mm["MAE"]
+    return out
+
+
+def shock_separation(y, pred, shock, normal, z_thr: float = 2.5) -> dict:
+    """Ecart des fenetres de choc au niveau nominal predit. Residu r = log(mesure / predit),
+    standardise sur les fenetres normales (mediane, MAD)."""
+    from sklearn.metrics import roc_auc_score
+    r = np.log(np.asarray(y, float) / np.asarray(pred, float))
+    med = np.median(r[normal]); sig = robust_sigma(r[normal])
+    z = (r - med) / sig
+    sh = np.asarray(shock, bool)
+    return {"chocs : mesuré / prédit (médiane)": float(np.exp(np.median(r[sh]))),
+            "chocs : z médian": float(np.median(z[sh])),
+            "AUC chocs vs normales": float(roc_auc_score(np.r_[np.ones(sh.sum()), np.zeros(normal.sum())],
+                                                          np.r_[z[sh], z[normal]])),
+            f"chocs détectés (z ≥ {z_thr})": float((z[sh] >= z_thr).mean()),
+            f"fausses alertes (z ≥ {z_thr})": float((z[normal] >= z_thr).mean())}
+
+
+def feature_variants(X: pd.DataFrame, W: pd.DataFrame) -> dict:
+    """Variantes de variables, chacune ajoutee SEULE a la base (sauf la derniere). Aucune variable
+    de position. La derniere est une fuite volontaire (demonstration) : le regime du notebook est
+    en partie calcule a partir des vibrations (chocs, foret d'isolement, Vrms > P90)."""
+    v = X["vitesse_kmh"]; a = X["acceleration_ms2"]
+    base = X.copy()
+    out = {"base (6 variables du notebook)": base}
+    out["+ vitesse² et vitesse³"] = base.assign(vitesse2=v ** 2, vitesse3=v ** 3)
+    out["accélération et décélération séparées"] = base.drop(columns=["acceleration_ms2", "abs_acceleration"]).assign(
+        acceleration_pos=a.clip(lower=0), deceleration_pos=(-a).clip(lower=0))
+    inter = {f"vitesse_x_{c}": v * base[c] for c in base.columns if c.startswith(("bogie_", "motor_", "car_", "train_"))}
+    out["+ interactions vitesse × capteur"] = base.assign(**inter)
+    out["sans le sens de marche (ablation)"] = base.drop(columns=["sens_est"])
+    out["+ régime de conduite (conditions seules)"] = base.assign(
+        regime_traction=(a > 0.25).astype(int), regime_freinage=(a < -0.25).astype(int),
+        regime_basse_vitesse=(v < 30).astype(int))
+    out["toutes les additions sans fuite"] = out["+ vitesse² et vitesse³"].assign(
+        **{c: out["+ interactions vitesse × capteur"][c] for c in inter},
+        regime_traction=out["+ régime de conduite (conditions seules)"]["regime_traction"],
+        regime_freinage=out["+ régime de conduite (conditions seules)"]["regime_freinage"],
+        regime_basse_vitesse=out["+ régime de conduite (conditions seules)"]["regime_basse_vitesse"])
+    reg = pd.get_dummies(W["regime"], prefix="regime").astype(int)
+    out["+ régime complet du notebook (FUITE, démonstration)"] = base.join(reg.iloc[:, 1:])
+    return out
+
+
+def portion_profile(W: pd.DataFrame, pred, portion, normal) -> pd.DataFrame:
+    """Profil de chaque portion tenue a l'ecart : conditions d'exploitation, chocs, contenu
+    spectral et erreur du jumeau (toutes fenetres / fenetres normales)."""
+    y = W["vrms"].to_numpy(); pred = np.asarray(pred, float); r = np.log(y / pred)
+    portion = np.asarray(portion); normal = np.asarray(normal, bool); shock = W["shock"].to_numpy()
+    rows = []
+    for k in np.unique(portion):
+        m = portion == k; mm = m & normal
+        v = W.loc[m, "speed_kmh"]; a = W.loc[m, "accel_ms2"]; vtr = W.loc[~m, "speed_kmh"]
+        rows.append({"portion (PK)": f"{int(k) * 1200}–{int(k) * 1200 + 1200}", "fenêtres": int(m.sum()),
+                     "chocs": int(shock[m].sum()), "part hors normales": float((~normal[m]).mean()),
+                     "vitesse médiane": float(v.median()), "écart-type vitesse": float(W.loc[mm, "speed_kmh"].std()),
+                     "part < 40 km/h": float((v < 40).mean()),
+                     "vitesse hors plage d'apprentissage": float(((v > vtr.quantile(.99)) | (v < vtr.quantile(.01))).mean()),
+                     "part |accél.| > 0,25": float((a.abs() > .25).mean()),
+                     "Vrms médian (g)": float(np.median(y[m])), "part 60–95 Hz": float(W.loc[m, "frac_60_95"].median()),
+                     "dispersion log Vrms (normales)": float(np.log(y[mm]).std()),
+                     "R² toutes": metrics(y[m], pred[m])["R2"], "R² normales": metrics(y[mm], pred[mm])["R2"],
+                     "MAE normales": metrics(y[mm], pred[mm])["MAE"],
+                     "biais normales (mesuré/prédit)": float(np.exp(np.median(r[mm]))),
+                     "dispersion résidu (normales)": robust_sigma(r[mm])})
+    return pd.DataFrame(rows).set_index("portion (PK)")
+
+
+def residual_breakdown(W: pd.DataFrame, pred, normal, focus, by: str) -> pd.DataFrame:
+    """Biais et dispersion du residu sur les fenetres normales, par modalite de `by`,
+    dans la zone `focus` et ailleurs."""
+    r = np.log(W["vrms"].to_numpy() / np.asarray(pred, float))
+    D = W.assign(_r=r, _zone=np.where(np.asarray(focus, bool), "zone étudiée", "reste de la ligne"))[np.asarray(normal, bool)]
+    out = D.groupby([by, "_zone"], observed=True)["_r"].agg(
+        n="size", biais=lambda x: float(np.exp(np.median(x))), dispersion=lambda x: robust_sigma(x.to_numpy()))
+    return out.unstack("_zone")

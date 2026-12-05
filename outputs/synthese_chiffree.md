@@ -10,4 +10,4 @@
 - **Sensibilité** : les 2 zones de choc habituel sont retrouvées dans 19/19 configurations de paramètres.
 - **Vitesse** : raie de rotation à 0.772 Hz par km/h (période 0.36 m) ; à lieu égal, 64-72 → 76-84 km/h : ×1.42 (IC 95 % 1.30–1.89) mais sur 6 tronçons seulement.
 - **Multi-agent** : 148 alertes locales → 85 évènements → zones priorité 1 : PK 1800–1840 (2 passages vus par les 2 bogies, décidé au passage n° 7); PK 5340–5440 (8 passages vus par les 2 bogies, décidé au passage n° 2); PK 5560–5620 (2 passages vus par les 2 bogies, décidé au passage n° 2) ; panne simulée de B2-TM2 : zones P1 fausses = 3 sans quarantaine, 0 avec.
-- **Comparaison** : ρ(stat, IA) = 0.51 ; Accord : normal : 599, Explique par l'exploitation (stat seule) : 65, Anomalie masquee (IA seule) : 14, Point chaud confirme (stat + IA) : 9.
+- **Comparaison** : ρ(stat, IA) = 0.54 ; Accord : normal : 598, Explique par l'exploitation (stat seule) : 66, Anomalie masquee (IA seule) : 14, Point chaud confirme (stat + IA) : 9.

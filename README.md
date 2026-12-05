@@ -13,7 +13,8 @@ Pipeline complet et reproductible :
 5. comparaison des deux approches, avec preuves : calibration des fausses alertes et fidélité test-retest ;
 6. système multi-agent embarqué (un agent par capteur et un coordinateur), avec test de panne de capteur ;
 7. cartes interactives : carte de présentation (une vue à la fois, rejeu animé de la rame) et carte technique (toutes les couches) ;
-8. note de synthèse générée automatiquement (`build_note.py`).
+8. note de synthèse générée automatiquement (`build_note.py`) ;
+9. tableau de bord en direct pour la présentation (`build_dashboard.py`) : carte 2D ou voie 3D au choix, indicateurs en temps réel, « pouls » vibratoire des capteurs.
 
 ## Contenu
 
@@ -27,6 +28,8 @@ Pipeline complet et reproductible :
 | `build_note.py` | Génère les deux notes à partir de `outputs/` (appelé par la dernière cellule du notebook, ou seul : `python build_note.py`) |
 | `outputs/carte_vibrations_metro_pau.html` | **Carte de présentation** autonome (connexion internet requise pour les fonds de carte). 4 onglets : Synthèse, Statistique, Jumeau IA, Agents live (rejeu animé de la rame, alertes illustrées par type) |
 | `outputs/carte_technique.html` | Carte d'analyse : toutes les couches superposables, chaque sens tracé séparément |
+| `outputs/tableau_de_bord.html` | **Tableau de bord en direct** (présentation) : rejeu de la nuit avec interrupteur carte 2D / voie 3D, indicateurs en temps réel (alertes, évènements, chocs, zones P1), « pouls » des 3 capteurs moteur façon électrocardiogramme, lecture guidée. Connexion internet requise (Leaflet, three.js, fonds de carte) |
+| `build_dashboard.py`, `dashboard_template.html` | Génèrent le tableau de bord à partir de `outputs/` (dernière cellule du notebook, ou seul : `python build_dashboard.py`) |
 | `carte_template.html` | Gabarit HTML/CSS/JS de la carte de présentation (rempli par `alstom_vib.build_presentation_map`) |
 | `outputs/troncons_20m.csv` | Indicateurs par tronçon de 20 m et par sens (statistique et IA) |
 | `outputs/zones_de_choc.csv` | Zones de choc habituel ou ponctuel, avec récurrence et confirmation multi-capteurs |

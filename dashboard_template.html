@@ -1,0 +1,1912 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>__TITLE__</title>
+<script>document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="importmap">
+{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+             "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<style>
+:root{
+  color-scheme:light;
+  --plane:#f2f3f5;--surface:#ffffff;--surface2:#f7f8f9;--ink:#191919;--ink2:#5f6368;--ink3:#868b93;
+  --grid:#e7e7e7;--axis:#c2c2c2;--border:rgba(11,11,11,.10);--shadow:0 1px 2px rgba(16,24,40,.05),0 6px 18px rgba(16,24,40,.06);
+  --accent:#257de0;--accent-ink:#ffffff;
+  --crit:#dc3c3d;--serious:#f18a59;--warn:#fbb315;--good:#0aac23;--mat:#6a4ce2;--surv:#7b828c;--neutral:#a9adb4;--aqua:#00b894;
+  --div-lo:#257de0;--div-mid:#c6c9ce;--r1:#f19a9a;--r2:#ec4647;--r3:#a8201f;
+  --seq1:#b6d5f8;--seq2:#84b9f3;--seq3:#338ced;--seq4:#1b64be;--seq5:#0e3d7e;
+  --ecg-bg:#fffaf7;--ecg-grid:#f7e2dd;--ecg-grid2:#efc6bd;--ecg-trace:#1f2328;--ecg-ink:#6b5f5c;--ecg-fade:255,250,247;
+  --ballast:#b2ada5;--ground:#d8decf;--sky:#dbe7f2;--sleeper:#7a6f64;--rail:#a9b1ba;--casing:#ffffff;--embank:#c7c1b4;--platform:#d5d8dc;
+}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){
+  color-scheme:dark;
+  --plane:#0b0b0b;--surface:#191919;--surface2:#141414;--ink:#efefef;--ink2:#a3a3a3;--ink3:#7a7a7a;
+  --grid:#303030;--axis:#474747;--border:rgba(255,255,255,.10);--shadow:none;
+  --accent:#338ced;--accent-ink:#ffffff;
+  --crit:#e04b4c;--serious:#f18a59;--warn:#fbb315;--good:#0aac23;--mat:#9887ef;--surv:#8c939c;--neutral:#5e636a;--aqua:#00a888;
+  --div-lo:#338ced;--div-mid:#4b4f55;--r1:#9a3a3a;--r2:#e05555;--r3:#ff9e9e;
+  --seq1:#1757ac;--seq2:#2370cd;--seq3:#338ced;--seq4:#6aabf1;--seq5:#b6d5f8;
+  --ecg-bg:#04100c;--ecg-grid:#0b2219;--ecg-grid2:#123624;--ecg-trace:#19d3a5;--ecg-ink:#7fa596;--ecg-fade:4,16,12;
+  --ballast:#4d535c;--ground:#1c2530;--sky:#0f1825;--sleeper:#3e3934;--rail:#b2bcc6;--casing:#191919;--embank:#2b3440;--platform:#5a646f;
+}}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --plane:#0b0b0b;--surface:#191919;--surface2:#141414;--ink:#efefef;--ink2:#a3a3a3;--ink3:#7a7a7a;
+  --grid:#303030;--axis:#474747;--border:rgba(255,255,255,.10);--shadow:none;
+  --accent:#338ced;--accent-ink:#ffffff;
+  --crit:#e04b4c;--serious:#f18a59;--warn:#fbb315;--good:#0aac23;--mat:#9887ef;--surv:#8c939c;--neutral:#5e636a;--aqua:#00a888;
+  --div-lo:#338ced;--div-mid:#4b4f55;--r1:#9a3a3a;--r2:#e05555;--r3:#ff9e9e;
+  --seq1:#1757ac;--seq2:#2370cd;--seq3:#338ced;--seq4:#6aabf1;--seq5:#b6d5f8;
+  --ecg-bg:#04100c;--ecg-grid:#0b2219;--ecg-grid2:#123624;--ecg-trace:#19d3a5;--ecg-ink:#7fa596;--ecg-fade:4,16,12;
+  --ballast:#4d535c;--ground:#1c2530;--sky:#0f1825;--sleeper:#3e3934;--rail:#b2bcc6;--casing:#191919;--embank:#2b3440;--platform:#5a646f;
+}
+[data-tone]{--tone-ink:#ffffff}
+[data-tone="crit"]{--tone:var(--crit)}
+[data-tone="serious"]{--tone:var(--serious);--tone-ink:#191919}
+[data-tone="warn"]{--tone:var(--warn);--tone-ink:#191919}
+[data-tone="good"]{--tone:var(--good)}
+[data-tone="mat"]{--tone:var(--mat)}
+[data-tone="surv"]{--tone:var(--surv)}
+[data-tone="neutral"]{--tone:var(--neutral)}
+[data-tone="accent"]{--tone:var(--accent)}
+[data-tone="aqua"]{--tone:var(--aqua)}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--plane);color:var(--ink);font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.app{display:flex;flex-direction:column;min-height:100vh}
+h2.ph{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);margin:0 0 8px;display:flex;align-items:center;gap:8px}
+
+/* ---------- en-tête ---------- */
+.top{display:flex;align-items:center;gap:14px;padding:8px 14px;background:var(--surface);border-bottom:1px solid var(--border);flex-wrap:wrap;position:sticky;top:0;z-index:1000}
+.brand{display:flex;align-items:center;gap:10px;min-width:44px;flex:1 1 0}
+.logo{width:34px;height:34px;border-radius:9px;background:var(--accent);color:#fff;display:grid;place-items:center;flex:none}
+.logo svg{width:20px;height:20px}
+.brand-t{min-width:0}
+.brand h1{font-size:15px;margin:0;font-weight:650;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand p{margin:0;color:var(--ink2);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mode{position:relative;display:grid;grid-template-columns:1fr 1fr;background:var(--surface2);border:1px solid var(--border);border-radius:999px;padding:3px;flex:none}
+.mode button{position:relative;z-index:1;border:0;background:none;padding:6px 16px;border-radius:999px;font-weight:650;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;color:var(--ink2);min-height:32px;transition:color .25s}
+.mode button svg{width:16px;height:16px}
+.mode button[aria-checked="true"]{color:var(--accent-ink)}
+.mode .thumb{position:absolute;z-index:0;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:999px;background:var(--accent);transition:transform .3s cubic-bezier(.3,.7,.2,1);box-shadow:0 1px 4px rgba(0,0,0,.22)}
+.mode[data-mode="3d"] .thumb{transform:translateX(100%)}
+.player{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap}
+.ib{width:34px;height:34px;border-radius:9px;border:1px solid var(--border);background:var(--surface);display:grid;place-items:center;cursor:pointer;color:var(--ink);flex:none}
+.ib svg{width:18px;height:18px}
+.play{width:42px;height:42px;border-radius:50%;border:0;background:var(--accent);color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 2px 8px rgba(37,125,224,.35);flex:none}
+.play svg{width:20px;height:20px}
+.speeds{display:flex;background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:2px}
+.speeds button{border:0;background:none;padding:4px 7px;border-radius:7px;cursor:pointer;color:var(--ink2);font-weight:650;font-variant-numeric:tabular-nums;min-width:34px;min-height:28px}
+.speeds button[aria-checked="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.clock{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1;flex:none;min-width:128px}
+#guidedLbl{min-width:128px;font-variant-numeric:tabular-nums}
+#guidedLbl.on{color:var(--accent);font-weight:650}
+.clock span{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.clock small{color:var(--ink2);font-size:11.5px;white-space:nowrap}
+.sw{display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;color:var(--ink2);font-size:12.5px;min-height:28px;position:relative}
+.sw input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.sw-t{width:30px;height:18px;border-radius:999px;background:var(--axis);position:relative;flex:none;transition:background .2s}
+.sw-t::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.sw input:checked + .sw-t{background:var(--accent)}
+.sw input:checked + .sw-t::after{transform:translateX(12px)}
+.sw input:focus-visible + .sw-t{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- chronologie et bandeau des arrêts ---------- */
+.timeline{position:relative;height:48px;margin:10px 10px 0;background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.timeline canvas{position:absolute;inset:0;width:100%;height:100%}
+.timeline input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;-webkit-appearance:none;appearance:none}
+.timeline input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:40px}
+.timeline input::-moz-range-thumb{width:16px;height:40px;border:0}
+.timeline:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.tl-tip{position:absolute;top:-1px;transform:translateX(-50%);background:var(--ink);color:var(--surface);font-size:11px;padding:1px 6px;border-radius:5px;pointer-events:none;font-variant-numeric:tabular-nums;white-space:nowrap}
+.strip{display:flex;align-items:center;gap:14px;margin:8px 10px 0;padding:6px 14px;background:var(--surface);border:1px solid var(--border);border-radius:12px;min-height:66px}
+.strip-info{display:flex;flex-direction:column;min-width:210px;max-width:260px;line-height:1.3}
+.strip-info b{font-size:13.5px}
+.strip-info span{color:var(--ink2);font-size:12px}
+#stripSvg{flex:1;height:54px;min-width:0;overflow:visible}
+.stx{font-size:10.5px;fill:var(--ink2)}
+
+/* ---------- zone principale ---------- */
+.main{display:grid;grid-template-columns:272px minmax(0,1fr) 300px;gap:10px;padding:10px;height:max(400px,calc(100vh - 456px))}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:16px;min-height:0}
+.stage{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--border);background:var(--surface2);min-height:0}
+#map,#view3d{position:absolute;inset:0}
+.stage[data-mode="2d"] #view3d{display:none}
+.stage[data-mode="3d"] #map{visibility:hidden}
+.stage[data-mode="2d"] .tools-3d,.stage[data-mode="3d"] .tools-2d{display:none}
+.v3-msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink2);font-size:13px;padding:20px;text-align:center}
+.gl3d{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;outline:none}
+.labels3d{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+
+/* indicateurs */
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kpi{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.kpi.wide{grid-column:1 / -1}
+.kl{font-size:11.5px;color:var(--ink2);display:flex;align-items:center;gap:5px}
+.kl i{width:8px;height:8px;border-radius:50%;background:var(--tone);flex:none}
+.kv{display:flex;align-items:baseline;gap:4px;min-width:0}
+.kv b{font-size:22px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.kpi.wide .kv b{font-size:30px}
+.kv span{color:var(--ink2);font-size:12px;white-space:nowrap}
+.pb{height:4px;border-radius:4px;background:var(--grid);overflow:hidden;margin-top:5px}
+.pb i{display:block;height:100%;width:0;border-radius:4px;background:var(--accent);transition:width .25s linear}
+.kpi small{color:var(--ink3);font-size:11px;margin-top:2px}
+.kpi.bump{animation:bump .7s ease-out}
+@keyframes bump{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 50%,transparent)}100%{box-shadow:0 0 0 9px transparent}}
+.live{display:inline-flex;align-items:center;gap:5px;font-weight:650;letter-spacing:0;text-transform:none;color:var(--ink2);font-size:11px}
+.live i{width:7px;height:7px;border-radius:50%;background:var(--ink3)}
+.playing .live i{background:var(--crit);animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.25}}
+.layers{display:flex;flex-direction:column;gap:6px}
+.lay{display:flex;gap:10px;align-items:flex-start;text-align:left;width:100%;border:1px solid var(--border);background:var(--surface);border-radius:10px;padding:7px 10px;cursor:pointer;min-height:40px}
+.lay[aria-checked="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface));box-shadow:inset 0 0 0 1px var(--accent)}
+.ramp{flex:none;display:flex;gap:2px;margin-top:3px}
+.ramp i{width:6px;height:14px;border-radius:2px}
+.lay b{display:block;font-size:12.5px;font-weight:650}
+.lay small{display:block;color:var(--ink2);font-size:11px;line-height:1.3}
+.seg3{display:grid;grid-template-columns:repeat(3,1fr);background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:2px}
+.seg3 button{border:0;background:none;border-radius:7px;padding:5px 4px;cursor:pointer;color:var(--ink2);font-weight:650;font-size:12px;min-height:28px}
+.seg3 button[aria-checked="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.legend{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.legend li{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:8px;font-size:12px;line-height:1.25}
+.legend .lsw{width:22px;height:6px;border-radius:3px}
+.legend .n{color:var(--ink2);font-variant-numeric:tabular-nums}
+.hint{margin:6px 0 0;color:var(--ink3);font-size:11px;line-height:1.35}
+.opts{display:flex;flex-direction:column;gap:4px}
+.relist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--ink2);line-height:1.35}
+.relist b{color:var(--ink);font-variant-numeric:tabular-nums}
+
+/* panneau de droite */
+.gauge-wrap{display:flex;flex-direction:column;align-items:center;gap:6px}
+#gauge{width:196px;height:146px;display:block}
+.g-val{font-size:38px;font-weight:750;fill:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.g-unit{font-size:12px;fill:var(--ink2)}
+.g-st{font-size:11px;fill:var(--ink2)}
+.g-tk{font-size:9.5px;fill:var(--ink3)}
+.pos{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:0;width:100%;font-size:12.5px}
+.pos dt{color:var(--ink2)}
+.pos dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:650;min-width:0}
+.sensors{display:flex;flex-direction:column;gap:7px}
+.sr{border:1px solid var(--border);border-radius:10px;padding:7px 10px 9px;background:var(--surface2)}
+.sr.alerted{animation:srflash 1.2s ease-out}
+@keyframes srflash{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--crit) 65%,transparent)}100%{box-shadow:0 0 0 10px transparent}}
+.sr-h{display:flex;align-items:center;gap:6px}
+.sr-h b{font-size:12.5px}
+.sr-h small{color:var(--ink3);font-size:11px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:650;padding:2px 8px 2px 3px;border-radius:999px;background:var(--surface);border:1px solid var(--border);color:var(--ink);white-space:nowrap}
+.badge i{width:15px;height:15px;border-radius:50%;display:grid;place-items:center;color:var(--tone-ink,#fff);background:var(--tone,var(--neutral))}
+.badge i svg{width:10px;height:10px}
+.sr-v{display:flex;align-items:baseline;gap:8px;margin:3px 0 6px;font-size:11.5px;color:var(--ink2);flex-wrap:wrap}
+.sr-v .big{font-size:17px;font-weight:700;color:var(--ink)}
+.bullet{position:relative;height:8px;border-radius:4px;background:var(--grid)}
+.bullet .bv{position:absolute;left:0;top:0;bottom:0;border-radius:0 4px 4px 0;background:var(--accent);width:0;transition:width .2s}
+.bullet .bt{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--ink);border-radius:1px;left:0;transition:left .2s}
+.nz{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;border:1px solid var(--border);border-left:4px solid var(--tone);border-radius:10px;padding:8px 10px;background:var(--surface2)}
+.nz b{display:block;font-size:12.5px}
+.nz span{display:block;color:var(--ink2);font-size:11.5px}
+.nz-d{text-align:right}
+.nz-d b{font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.nz-d small{color:var(--ink2);font-size:11px}
+.empty{color:var(--ink3);font-size:12px;margin:0}
+.pbadge{display:inline-grid;place-items:center;min-width:26px;height:20px;padding:0 5px;border-radius:6px;background:var(--tone,var(--neutral));color:var(--tone-ink,#fff);font-weight:750;font-size:11px;flex:none}
+.feed{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.feed li{display:grid;grid-template-columns:auto auto 1fr;gap:7px;align-items:start;font-size:11.5px;padding:6px 8px;border-radius:8px;background:var(--surface2);border:1px solid var(--border)}
+.feed li.new{animation:srflash 1.4s ease-out}
+.feed time{color:var(--ink2);font-variant-numeric:tabular-nums;line-height:20px}
+.feed p{margin:0;line-height:1.35;padding-top:1px}
+
+/* ---------- bas de page : pouls + barres ---------- */
+.bottom{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:10px;padding:0 10px 10px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 14px}
+.ch{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+.ch h2{font-size:14px;margin:0;font-weight:650}
+.ch h2 small{font-weight:400;color:var(--ink2);font-size:12px;margin-left:6px}
+.heart{display:flex;align-items:center;gap:6px;color:var(--ink2);font-size:11.5px}
+.heart span{color:var(--crit);display:grid}
+.heart span svg{width:20px;height:20px}
+.heart.beat span{animation:hb .34s ease-out}
+@keyframes hb{0%{transform:scale(1)}30%{transform:scale(1.4)}100%{transform:scale(1)}}
+.heart b{font-size:16px;color:var(--ink)}
+.ecg-wrap{display:grid;grid-template-columns:136px minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:168px;border-radius:10px;overflow:hidden;background:var(--ecg-bg);border:1px solid var(--border)}
+.ecg-leads{display:grid;grid-template-rows:repeat(3,1fr) 16px;border-right:1px solid var(--ecg-grid2)}
+.lead{padding:4px 9px;display:flex;flex-direction:column;justify-content:center;gap:0;color:var(--ecg-ink);font-size:11px;line-height:1.3;border-bottom:1px solid var(--ecg-grid2);min-width:0}
+.lead b{color:var(--ecg-trace);font-size:12.5px}
+.lead span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ecg{width:100%;height:100%;min-height:0;display:block}
+.ecg-key{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;color:var(--ink2);font-size:11.5px}
+.ecg-key i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle;background:var(--tone)}
+.bars{position:relative;height:120px;overflow:hidden}
+.br{position:absolute;left:0;right:0;top:0;height:28px;display:grid;grid-template-columns:128px 1fr 28px;gap:8px;align-items:center;transition:transform .45s cubic-bezier(.3,.7,.2,1),opacity .3s}
+.bl{font-size:12px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.bl small{display:block;color:var(--ink2);font-size:10.5px;overflow:hidden;text-overflow:ellipsis}
+.btk{height:14px;position:relative}
+.btk i{position:absolute;left:0;top:0;bottom:0;border-radius:0 4px 4px 0;background:var(--tone);transition:width .35s;width:0}
+.br > b{text-align:right;font-variant-numeric:tabular-nums;font-size:13px}
+.bars .empty{position:absolute;inset:0;display:grid;place-items:center}
+.split{margin-top:8px;border-top:1px solid var(--grid);padding-top:8px}
+.split h3{margin:0 0 6px;font-size:12px;font-weight:650;color:var(--ink2)}
+.split-bar{display:flex;gap:2px;height:12px;border-radius:4px;overflow:hidden;background:var(--grid)}
+.split-bar i{height:100%;background:var(--tone);transition:flex-grow .35s;flex-basis:0}
+.split-leg{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;color:var(--ink2)}
+.split-leg b{color:var(--ink);font-variant-numeric:tabular-nums;margin-left:3px}
+.split-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--tone);margin-right:5px;vertical-align:-1px}
+.tbl{margin:0 10px 10px}
+.tbl summary{cursor:pointer;font-weight:650;min-height:24px}
+.tbl-wrap{overflow:auto;margin-top:10px;max-height:420px}
+.tbl table{border-collapse:collapse;width:100%;font-size:12.5px}
+.tbl th,.tbl td{padding:6px 10px;border-bottom:1px solid var(--grid);text-align:left;white-space:nowrap}
+.tbl th{color:var(--ink2);font-weight:650;position:sticky;top:0;background:var(--surface)}
+.tbl td.n,.tbl th.n{text-align:right;font-variant-numeric:tabular-nums}
+.foot{padding:2px 16px 22px;color:var(--ink3);font-size:11.5px;line-height:1.5;max-width:1200px}
+
+/* ---------- couches flottantes de la scène ---------- */
+.tools{position:absolute;top:10px;right:10px;z-index:700;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 70px)}
+.tb{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--surface);border-radius:9px;padding:5px 10px;font-size:12px;font-weight:650;cursor:pointer;color:var(--ink);box-shadow:var(--shadow);min-height:32px}
+.tb svg{width:15px;height:15px}
+.tb[aria-checked="true"],.tb[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:transparent}
+.toasts{position:absolute;left:10px;bottom:26px;z-index:650;display:flex;flex-direction:column-reverse;gap:6px;width:min(390px,calc(100% - 20px));pointer-events:none}
+.toast{display:grid;grid-template-columns:26px 1fr;gap:9px;align-items:start;background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--tone);border-radius:10px;padding:8px 10px;box-shadow:0 6px 20px rgba(0,0,0,.16);font-size:12px;animation:tin .3s ease-out;transition:opacity .35s,transform .35s}
+.toast .ti{width:26px;height:26px;border-radius:50%;background:var(--tone);color:var(--tone-ink,#fff);display:grid;place-items:center}
+.toast .ti svg{width:15px;height:15px}
+.toast b{display:block;font-size:12.5px}
+.toast span{color:var(--ink2);display:block;line-height:1.35}
+.toast.out{opacity:0;transform:translateX(-14px)}
+@keyframes tin{from{opacity:0;transform:translateY(10px)}}
+.start{position:absolute;inset:0;z-index:800;display:grid;place-items:center;background:color-mix(in srgb,var(--plane) 52%,transparent);backdrop-filter:blur(3px)}
+.start-card{max-width:460px;margin:16px;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px 22px;box-shadow:0 14px 44px rgba(0,0,0,.2)}
+.start-card h2{margin:0 0 4px;font-size:18px}
+.start-card p{margin:0 0 10px;color:var(--ink2)}
+.start-card ul{margin:0 0 14px;padding-left:18px;display:flex;flex-direction:column;gap:6px;line-height:1.4}
+.start-card small{display:block;color:var(--ink3);font-size:11.5px}
+.go{display:inline-flex;align-items:center;gap:8px;border:0;background:var(--accent);color:#fff;border-radius:999px;padding:10px 20px;font-weight:700;font-size:14px;cursor:pointer;margin:0 0 10px}
+.go svg{width:18px;height:18px}
+
+/* marqueurs de la carte 2D */
+.leaflet-container{background:var(--surface2);font:inherit}
+.trn,.zmk,.evring-w{background:none;border:0}
+.trn-in{position:absolute;left:0;top:0;width:0;height:0}
+.trn-in .halo{position:absolute;left:-24px;top:-24px;width:48px;height:48px;border-radius:50%;background:var(--accent);opacity:.2;animation:halo 1.8s ease-out infinite}
+@keyframes halo{0%{transform:scale(.6);opacity:.35}100%{transform:scale(1.25);opacity:0}}
+.trn-in .dot{position:absolute;left:-15px;top:-15px;width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;border:2px solid var(--surface);box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.trn-in .dot svg{width:17px;height:17px}
+.trn-in .arr{position:absolute;left:-24px;top:-24px;width:48px;height:48px}
+.trn-in .arr svg{position:absolute;left:50%;top:-8px;width:14px;height:14px;margin-left:-7px;color:var(--accent);filter:drop-shadow(0 0 1.5px var(--surface))}
+.zb{position:absolute;left:0;top:0;transform:translate(-50%,-50%);display:flex;align-items:center;gap:3px;padding:2px 7px 2px 2px;border-radius:999px;background:var(--surface);border:2px solid var(--tone,var(--neutral));font-weight:750;font-size:11px;box-shadow:0 1px 5px rgba(0,0,0,.28);white-space:nowrap;cursor:pointer;color:var(--ink)}
+.zb i{width:18px;height:18px;border-radius:50%;background:var(--tone,var(--neutral));color:var(--tone-ink,#fff);display:grid;place-items:center}
+.zb i svg{width:11px;height:11px}
+.zb.pulse::after{content:"";position:absolute;inset:-7px;border-radius:999px;border:2px solid var(--tone);animation:ring 1.3s ease-out 2}
+@keyframes ring{from{opacity:.95;transform:scale(.85)}to{opacity:0;transform:scale(1.7)}}
+.evring{position:absolute;left:-26px;top:-26px;width:52px;height:52px;border-radius:50%;border:3px solid var(--tone);animation:ring 1.5s ease-out forwards}
+.leaflet-tooltip.tip,.leaflet-tooltip.stop-lbl{background:var(--surface);color:var(--ink);border:1px solid var(--border);box-shadow:0 6px 18px rgba(0,0,0,.18);border-radius:8px}
+.leaflet-tooltip.tip{padding:8px 10px;font-size:12px;max-width:340px;white-space:normal}
+.leaflet-tooltip-top.tip::before{border-top-color:var(--surface)}
+.leaflet-tooltip-bottom.stop-lbl::before{border-bottom-color:var(--surface)}
+.leaflet-tooltip-top.stop-lbl::before{border-top-color:var(--surface)}
+.leaflet-tooltip.stop-lbl{padding:1px 6px;font-size:11px;box-shadow:none;font-weight:600}
+.tipc b{display:block;margin-bottom:4px;font-size:12.5px}
+.tipr{display:flex;flex-direction:column;padding:4px 0;border-top:1px solid var(--grid)}
+.tipr .tipd{font-weight:650}
+.tipr .tips{color:var(--ink2);font-size:11.5px}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--surface);color:var(--ink)}
+.leaflet-popup-content{margin:12px 14px;font-size:12.5px}
+.leaflet-container a.leaflet-popup-close-button{color:var(--ink2)}
+.zc-h{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.zc p{margin:4px 0;color:var(--ink2)}
+.zc ol{margin:6px 0 0;padding-left:16px;color:var(--ink2);font-size:11.5px;display:flex;flex-direction:column;gap:3px}
+.leaflet-bar a,.leaflet-bar a:hover{background:var(--surface);color:var(--ink);border-color:var(--border)}
+.leaflet-control-attribution{background:color-mix(in srgb,var(--surface) 82%,transparent)!important;color:var(--ink3)!important}
+.leaflet-control-attribution a{color:var(--ink2)!important}
+
+/* étiquettes 3D */
+.zl3{padding-bottom:14px;position:relative}
+.zl3::after{content:"";position:absolute;left:50%;bottom:0;width:2px;height:14px;margin-left:-1px;background:var(--tone)}
+.zl{display:flex;gap:6px;align-items:flex-start;background:color-mix(in srgb,var(--surface) 92%,transparent);border:1px solid var(--border);border-left:3px solid var(--tone);border-radius:8px;padding:5px 9px 5px 6px;font-size:11.5px;line-height:1.25;color:var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.18);white-space:nowrap}
+.zl b{display:block;font-size:12px}
+.zl span{color:var(--ink2);display:block}
+.zl em{font-style:normal;font-weight:750;display:block;font-variant-numeric:tabular-nums;margin-top:1px}
+.stl,.trl{padding-bottom:6px}
+.stl > div,.trl > div{background:color-mix(in srgb,var(--surface) 90%,transparent);border:1px solid var(--border);border-radius:7px;padding:3px 8px;font-size:11px;line-height:1.25;white-space:nowrap;color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.14);text-align:center}
+.stl b,.trl b{display:block;font-size:11.5px}
+.stl span,.trl span{color:var(--ink2)}
+.trl > div{border-color:var(--accent)}
+
+/* ---------- adaptatif ---------- */
+@media (max-width:1240px){
+  .main{grid-template-columns:244px minmax(0,1fr) 276px}
+  .top{gap:10px}
+  .brand p{display:none}
+  .clock{min-width:0}
+  .clock span{font-size:21px}
+  .mode button{padding:6px 12px}
+}
+@media (max-width:1020px){
+  .main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:auto}
+  .stage{grid-column:1 / -1;order:-1;height:60vh;min-height:380px}
+  .panel{overflow:visible}
+  .bottom{grid-template-columns:1fr}
+}
+@media (max-width:700px){
+  .main{grid-template-columns:1fr}
+  .top{gap:8px;padding:8px 10px}
+  .brand p,.player .sw-l,.strip-info{display:none}
+  .clock{min-width:0}
+  .clock span{font-size:19px}
+  .ecg-wrap{grid-template-columns:92px minmax(0,1fr)}
+  .tb .lbl{display:none}
+  .mode button{padding:6px 12px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<noscript>Ce tableau de bord a besoin de JavaScript.</noscript>
+<div class="app" id="app">
+<header class="top">
+  <div class="brand">
+    <span class="logo" data-ic="anom"></span>
+    <div class="brand-t"><h1>Métro de Pau · vibrations des moteurs</h1><p id="sub">Rejeu de la nuit d’essais</p></div>
+  </div>
+  <div class="mode" id="mode" data-mode="2d" role="radiogroup" aria-label="Type de vue">
+    <span class="thumb" aria-hidden="true"></span>
+    <button type="button" role="radio" aria-checked="true" data-mode="2d" title="Carte 2D (touche 2)"><span data-ic="overview"></span>Carte 2D</button>
+    <button type="button" role="radio" aria-checked="false" data-mode="3d" title="Voie 3D (touche 3)"><span data-ic="cube"></span>Voie 3D</button>
+  </div>
+  <div class="player">
+    <button type="button" class="ib" id="btnRestart" aria-label="Revenir au début de la nuit" title="Revenir au début"><span data-ic="restart"></span></button>
+    <button type="button" class="play" id="btnPlay" aria-label="Lancer le rejeu" title="Lecture / pause (espace)"></button>
+    <div class="speeds" id="speeds" role="radiogroup" aria-label="Vitesse du rejeu"></div>
+    <label class="sw" title="Ralentit autour des alertes importantes, accélère pendant les arrêts"><input type="checkbox" id="chkGuided" checked><span class="sw-t" aria-hidden="true"></span><span class="sw-l" id="guidedLbl">Lecture guidée</span></label>
+  </div>
+  <div class="clock"><span id="clock">--:--:--</span><small id="clockSub">&nbsp;</small></div>
+  <button type="button" class="ib" id="btnTheme" aria-label="Basculer entre thème clair et sombre" title="Thème clair / sombre"></button>
+</header>
+
+<section class="timeline" aria-label="Chronologie de la nuit">
+  <canvas id="tl"></canvas>
+  <input id="scrub" type="range" min="0" max="100" step="0.5" value="0" aria-label="Moment de la nuit">
+  <span class="tl-tip" id="tlTip" hidden></span>
+</section>
+
+<section class="strip" aria-label="Position de la rame sur la ligne">
+  <div class="strip-info"><b id="stripPass">&nbsp;</b><span id="stripNext">&nbsp;</span></div>
+  <svg id="stripSvg" role="img" aria-label="Ligne, arrêts, zones connues et position de la rame"></svg>
+</section>
+
+<main class="main">
+  <aside class="panel left" aria-label="Indicateurs et couches">
+    <section>
+      <h2 class="ph">En direct <span class="live"><i></i><span id="liveTxt">en pause</span></span></h2>
+      <div class="kpis">
+        <div class="kpi wide" id="tDist"><span class="kl">Distance parcourue par la rame</span><div class="kv"><b id="kDist">0,0</b><span>km</span></div><div class="pb"><i id="kDistB"></i></div><small id="kDistS">&nbsp;</small></div>
+        <div class="kpi" id="tAl"><span class="kl">Alertes capteurs</span><div class="kv"><b id="kAl">0</b><span id="kAlT"></span></div><div class="pb"><i id="kAlB"></i></div></div>
+        <div class="kpi" id="tEv"><span class="kl">Évènements</span><div class="kv"><b id="kEv">0</b><span id="kEvT"></span></div><div class="pb"><i id="kEvB"></i></div><small id="kEvS">&nbsp;</small></div>
+        <div class="kpi" id="tSh"><span class="kl">Fenêtres de choc</span><div class="kv"><b id="kSh">0</b><span id="kShT"></span></div><div class="pb"><i id="kShB"></i></div></div>
+        <div class="kpi" id="tP1"><span class="kl" data-tone="crit"><i></i>Zones priorité 1</span><div class="kv"><b id="kP1">0</b><span id="kP1T"></span></div><div class="pb"><i id="kP1B"></i></div><small id="kP1S">&nbsp;</small></div>
+      </div>
+    </section>
+    <section>
+      <h2 class="ph">Couleur de la voie</h2>
+      <div class="layers" id="layers" role="radiogroup" aria-label="Indicateur affiché sur la voie"></div>
+    </section>
+    <section>
+      <h2 class="ph">Sens de circulation</h2>
+      <div class="seg3" id="dirs" role="radiogroup" aria-label="Sens de circulation"></div>
+    </section>
+    <section>
+      <h2 class="ph" id="legT">Légende</h2>
+      <ul class="legend" id="legend"></ul>
+      <p class="hint" id="legHint"></p>
+    </section>
+    <section class="opts">
+      <label class="sw"><input type="checkbox" id="chkReveal" checked><span class="sw-t" aria-hidden="true"></span><span class="sw-l">Colorer la voie au passage de la rame</span></label>
+      <label class="sw"><input type="checkbox" id="chkIso"><span class="sw-t" aria-hidden="true"></span><span class="sw-l">Montrer les alertes d’un seul capteur</span></label>
+    </section>
+    <section id="rel"></section>
+  </aside>
+
+  <section class="stage" id="stage" data-mode="2d" aria-label="Vue principale">
+    <div id="map" aria-label="Carte de la ligne"></div>
+    <div id="view3d"><div class="v3-msg" id="v3msg" hidden></div></div>
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+    <div class="tools tools-2d">
+      <button type="button" class="tb" id="btnFollow" aria-pressed="false" title="Zoomer sur la rame et la suivre"><span data-ic="follow"></span><span class="lbl">Suivre la rame</span></button>
+      <button type="button" class="tb" id="btnFit" title="Voir toute la ligne"><span data-ic="overview"></span><span class="lbl">Toute la ligne</span></button>
+      <button type="button" class="tb" id="btnSat" aria-pressed="false" title="Fond satellite"><span data-ic="sat"></span><span class="lbl">Satellite</span></button>
+    </div>
+    <div class="tools tools-3d" id="tools3d" role="radiogroup" aria-label="Caméra de la vue 3D">
+      <button type="button" class="tb" role="radio" aria-checked="true" data-cam="follow"><span data-ic="follow"></span><span class="lbl">Suivre la rame</span></button>
+      <button type="button" class="tb" role="radio" aria-checked="false" data-cam="free"><span data-ic="orbit"></span><span class="lbl">Vue libre</span></button>
+      <button type="button" class="tb" role="radio" aria-checked="false" data-cam="overview"><span data-ic="overview"></span><span class="lbl">Vue d’ensemble</span></button>
+    </div>
+    <div class="start" id="start">
+      <div class="start-card">
+        <h2>Rejouer la nuit d’essais</h2>
+        <p id="startSub"></p>
+        <ul>
+          <li><b>Carte 2D ou voie 3D</b> (bouton en haut) : la rame avance à sa position mesurée ; la couleur de la voie donne l’état de chaque tronçon de 20 m.</li>
+          <li><b>Compteurs en direct</b> : alertes, évènements, chocs et zones prioritaires s’ajoutent à l’heure où les agents les ont émis.</li>
+          <li><b>Pouls de la voie</b> (en bas) : un battement par tronçon de 20 m ; plus le pic est haut, plus le choc est fort.</li>
+        </ul>
+        <button type="button" class="go" id="btnGo"><span data-ic="play"></span>Lancer le rejeu</button>
+        <small>Espace : lecture / pause · ← → : ±30 s · touches 2 / 3 : changer de vue</small>
+      </div>
+    </div>
+  </section>
+
+  <aside class="panel right" aria-label="État de la rame">
+    <section class="gauge-wrap">
+      <svg id="gauge" viewBox="0 0 200 150" role="img" aria-label="Vitesse de la rame"></svg>
+      <dl class="pos" id="pos"></dl>
+    </section>
+    <section>
+      <h2 class="ph">Vibration en ce moment</h2>
+      <div class="sensors" id="sensors"></div>
+    </section>
+    <section>
+      <h2 class="ph">Prochaine zone à risque connue</h2>
+      <div id="nextZone"></div>
+    </section>
+    <section>
+      <h2 class="ph">Décisions du coordinateur</h2>
+      <ol class="feed" id="feed"></ol>
+      <p class="empty" id="feedEmpty">Aucune décision pour l’instant.</p>
+    </section>
+  </aside>
+</main>
+
+<section class="bottom">
+  <div class="card">
+    <div class="ch">
+      <h2>Pouls de la voie <small>3 capteurs moteur · un battement = 20 m de voie</small></h2>
+      <div class="heart" id="heart" title="Rythme réel de la nuit : un battement par tronçon de 20 m, donc plus la rame roule vite, plus le pouls est rapide"><span data-ic="heart"></span><b id="bpm" class="num">–</b>battements / min</div>
+    </div>
+    <div class="ecg-wrap">
+      <div class="ecg-leads" id="leads"></div>
+      <canvas id="ecg" role="img" aria-label="Tracé défilant du niveau vibratoire des 3 capteurs"></canvas>
+    </div>
+    <div class="ecg-key">
+      <span><i style="background:var(--ecg-trace)"></i>tracé normal</span>
+      <span data-tone="serious"><i></i>écart au jumeau z ≥ 2</span>
+      <span data-tone="crit"><i></i>alerte de l’agent (z ≥ 2,5 ou choc)</span>
+      <span data-tone="serious"><i style="height:1px"></i>seuil de choc <b id="thrTxt"></b></span>
+      <span>hauteur du pic = a_peak mesuré · agitation de fond = Vrms</span>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ch"><h2>Évènements par zone <small>cumul en direct, 4 premières</small></h2></div>
+    <div class="bars" id="bars"></div>
+    <div class="split"><h3>Qui a vu l’évènement ?</h3><div class="split-bar" id="splitBar"></div><ul class="split-leg" id="splitLeg"></ul></div>
+  </div>
+</section>
+
+<details class="card tbl" id="tbl">
+  <summary>Tableau des zones (état au moment du rejeu)</summary>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>Zone</th><th>Verdict actuel</th><th class="n">Priorité</th><th class="n">Évènements</th><th class="n">dont 2 bogies</th><th>Destinataire</th><th>Détectée à</th></tr></thead>
+    <tbody id="tbody"></tbody>
+  </table></div>
+</details>
+<footer class="foot" id="foot"></footer>
+</div>
+
+<script>
+const DATA = /*__DATA__*/null;
+</script>
+<script>
+(function () {
+'use strict';
+const D = DATA;
+if (!D) { document.body.textContent = 'Données manquantes : lancer python build_dashboard.py.'; return; }
+const M = D.map;
+
+/* =================================================================== utilitaires */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  if (attrs) for (const k in attrs) {
+    const v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k === 'html') e.innerHTML = v;            /* icônes statiques uniquement */
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) { if (c == null || c === false) continue; e.append(c.nodeType ? c : document.createTextNode(String(c))); }
+  return e;
+}
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, u) => a + (b - a) * u;
+const nf = d => new Intl.NumberFormat('fr-FR', {minimumFractionDigits: d, maximumFractionDigits: d});
+const F0 = nf(0), F1 = nf(1), F2 = nf(2), F3 = nf(3);
+const sgn = (x, f = F1) => x == null ? '–' : (x > 0 ? '+' : x < 0 ? '−' : '') + f.format(Math.abs(x));
+const pct = (x, d = 0) => x == null ? '–' : nf(d).format(x * 100) + ' %';
+const pkR = (a, b) => `PK ${F0.format(a)} – ${F0.format(b)}`;
+const kmPk = pk => `PK ${F0.format(pk)}`;
+const dist = m => m < 1000 ? `${F0.format(Math.max(0, Math.round(m / 10) * 10))} m` : `${F1.format(m / 1000)} km`;
+function upper(a, x) { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] <= x) lo = m + 1; else hi = m; } return lo; }
+const CLK = new Intl.DateTimeFormat('fr-FR', {timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'});
+const CLKM = new Intl.DateTimeFormat('fr-FR', {timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+const clock = t => CLK.format(new Date((D.t0 + t) * 1000));
+const clockHM = t => CLKM.format(new Date((D.t0 + t) * 1000));
+function setTxt(e, s) { if (e && e.textContent !== s) e.textContent = s; }
+function restartAnim(e, cls) { if (!e) return; e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
+
+/* =================================================================== icônes */
+const S = (inner, fill) => fill
+  ? `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${inner}</svg>`
+  : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+const IC = {
+  voie: S('<path d="M8 2v20M16 2v20M5 6h14M5 12h14M5 18h14"/>'),
+  materiel: S('<path d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z"/>', 1),
+  surv: S('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  choc: S('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>', 1),
+  anom: S('<path d="M2 12h4l2.5-6 4 12 3-8 2 2H22"/>'),
+  sensor: S('<circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 000 8.4M16.2 7.8a6 6 0 010 8.4M4.9 4.9a10 10 0 000 14.2M19.1 4.9a10 10 0 010 14.2"/>'),
+  train: S('<path d="M12 2c-4 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h2.23l2-2H14l2 2h2v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm3.5-7H6V6h5v4zm2 0V6h5v4h-5zm3.5 7c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/>', 1),
+  overview: S('<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>'),
+  cube: S('<path d="M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z"/><path d="M12 21.5V12M20.5 7.25L12 12 3.5 7.25"/>'),
+  play: S('<path d="M7 4.5v15l13-7.5z"/>', 1),
+  pause: S('<path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/>', 1),
+  restart: S('<path d="M3.5 12a8.5 8.5 0 1 0 2.8-6.3"/><path d="M3 3.5V9h5.5"/>'),
+  sun: S('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+  moon: S('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
+  heart: S('<path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>', 1),
+  follow: S('<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/>'),
+  orbit: S('<ellipse cx="12" cy="12" rx="10" ry="4.5"/><circle cx="12" cy="12" r="2.5"/>'),
+  sat: S('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'),
+  check: S('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  coord: S('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M7 9h4M7 12h7"/>'),
+};
+function fillIcons(root = document) { $$('[data-ic]', root).forEach(e => { e.innerHTML = IC[e.dataset.ic] || ''; }); }
+const TRAIN_HTML = `<div class="trn-in"><span class="halo"></span><span class="arr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 16H4z" fill="currentColor"/></svg></span><span class="dot">${IC.train}</span></div>`;
+
+/* =================================================================== couleurs */
+const CV = ['plane', 'surface', 'surface2', 'ink', 'ink2', 'ink3', 'grid', 'axis', 'border', 'accent', 'crit', 'serious', 'warn', 'good',
+  'mat', 'surv', 'neutral', 'aqua', 'div-lo', 'div-mid', 'r1', 'r2', 'r3', 'seq1', 'seq2', 'seq3', 'seq4', 'seq5', 'ecg-bg', 'ecg-grid',
+  'ecg-grid2', 'ecg-trace', 'ecg-ink', 'ecg-fade', 'ballast', 'ground', 'sky', 'sleeper', 'rail', 'casing', 'embank', 'platform'];
+const C = {};
+function readColors() { const cs = getComputedStyle(document.documentElement); for (const k of CV) C[k] = cs.getPropertyValue('--' + k).trim(); }
+
+/* =================================================================== verdicts et classes */
+const VERD = {
+  'Défaut de voie habituel': ['crit', 'Défaut de voie habituel'],
+  'Défaut de voie ponctuel': ['serious', 'Défaut de voie ponctuel'],
+  'Récurrent, vu par un seul bogie': ['warn', 'Vu par un seul bogie'],
+  'Récurrent, un seul capteur': ['mat', 'Un seul capteur (matériel)'],
+  'Alertes répétées, jamais simultanées': ['surv', 'Alertes jamais simultanées'],
+  'Isolé, non confirmé': ['neutral', 'Isolé, non confirmé'],
+};
+const vInfo = v => M.verdicts[v] || [4, '', 'Surveillance', 'surv'];
+const vPrio = v => v ? vInfo(v)[0] : 9;
+const vTone = v => (VERD[v] || ['neutral'])[0];
+const vShort = v => (VERD[v] || [null, v || '–'])[1];
+const ETONE = {'2 bogies (voie)': 'crit', '2 moteurs du même bogie': 'serious', 'Capteur isolé': 'neutral', 'Non vérifiable': 'surv'};
+const eLabel = c => (M.event_classes[c] || [null, c])[1];
+
+/* =================================================================== données */
+const STEP = M.line_step, LINE = M.line, NL = LINE.length, L_PK = (NL - 1) * STEP;
+const T_END = D.t_end;
+const FR = M.frames, FT = FR.map(f => f[0]), T_LAST = FT[FT.length - 1];
+const N_PASS = M.kpi.n_pass || Math.max(...FR.map(f => f[5]));
+const N_TRIPS = M.kpi.n_trips;
+const PASSES = D.passes;
+const STOPS = M.stops.slice().sort((a, b) => a.pk - b.pk);
+
+/* Entre deux positions connues : roulage continu, ou freinage + arrêt + redémarrage.
+   Les fenêtres de 20 m s'interrompent à basse vitesse, donc un arrêt en station (ou un demi-tour) se cache
+   dans un trou entre deux positions, parfois avec la distance de freinage et de redémarrage. On le
+   reconnaît quand le trou dure bien plus longtemps que le trajet aux vitesses mesurées de part et d'autre. */
+/* sens de chaque passage : celui de la majorité de ses positions (une position isolée peut porter le mauvais sens) */
+const PASS_DIR = {};
+for (const f of FR) PASS_DIR[f[5]] = (PASS_DIR[f[5]] || 0) + (f[4] || 0);
+for (const k in PASS_DIR) PASS_DIR[k] = PASS_DIR[k] >= 0 ? 1 : -1;
+const fdir = f => PASS_DIR[f[5]] || f[4] || 1;
+function planGap(a, b) {
+  const dt = b[0] - a[0], dA = fdir(a), dB = fdir(b), turn = dA !== dB;
+  if (dt < 10 && !turn) return null;
+  const va = Math.max(1.5, (a[2] || 0) / 3.6), vb = Math.max(1.5, (b[2] || 0) / 3.6);   /* m/s */
+  const lo = Math.min(a[1], b[1]), hi = Math.max(a[1], b[1]), dpk = hi - lo;
+  /* point d'arrêt : la station compatible (devant la rame avant le trou, derrière elle après), sinon une estimation */
+  const lim = turn ? dpk + 2 * Math.max(40, va * va / 1.6, vb * vb / 1.6) : dpk + 60;
+  let s = null, best = Infinity;
+  for (const x of STOPS) {
+    if ((x.pk - a[1]) * dA < -30 || (b[1] - x.pk) * dB < -30) continue;
+    const path = Math.abs(x.pk - a[1]) + Math.abs(b[1] - x.pk);
+    if (path <= lim && path < best) { best = path; s = x.pk; }
+  }
+  if (turn) {                                   /* demi-tour : l'arrêt est au-delà des deux positions */
+    const brake = Math.max(5, va * va / 2), over = Math.min(10, va * va / 2.6);
+    if (s === null) s = dA > 0 ? hi + brake : lo - brake;
+    s = dA > 0 ? Math.max(s, hi + over) : Math.min(s, lo - over);
+    s = clamp(s, Math.min(0, lo), Math.max(L_PK, hi));
+  } else {
+    if (s === null) s = a[1] + (b[1] - a[1]) * va * va / (va * va + vb * vb);
+    s = clamp(s, lo, hi);
+  }
+  /* approche : roulage à la vitesse mesurée puis freinage ; départ : accélération puis roulage
+     (1 m/s², ordre de grandeur d'un métro : ne sert qu'à l'animation, aucun chiffre n'en dépend) */
+  const da = Math.abs(s - a[1]), db = Math.abs(b[1] - s);
+  const dbr = Math.min(da, va * va / 2), dac = Math.min(db, vb * vb / 2);
+  let c1 = (da - dbr) / va, tb = 2 * dbr / va, ta = 2 * dac / vb, c2 = (db - dac) / vb, VA = va, VB = vb;
+  const need = c1 + tb + ta + c2;
+  if (!turn && dt - need < 6) return null;      /* pas de place pour un arrêt : roulage continu */
+  if (dt - need < 2 && need > 0) { const k = Math.max(0.05, dt - 2) / need; c1 *= k; tb *= k; ta *= k; c2 *= k; VA /= k; VB /= k; }
+  return {s, da, db, dbr, dac, c1, tb, ta, c2, va: VA, vb: VB, tA: c1 + tb, tB: ta + c2};
+}
+const GAP = FR.map((f, i) => i + 1 < FR.length ? planGap(f, FR[i + 1]) : null);
+const FCUM = new Float64Array(FR.length);
+for (let i = 1; i < FR.length; i++) {
+  const g = GAP[i - 1];
+  FCUM[i] = FCUM[i - 1] + (g ? g.da + g.db : Math.abs(FR[i][1] - FR[i - 1][1]));
+}
+/* après la dernière position : freinage jusqu'à l'arrêt (au plus jusqu'au terminus) */
+const TAIL = (() => {
+  const f = FR[FR.length - 1], v = Math.max(0, (f[2] || 0) / 3.6), dir = fdir(f);
+  if (v < 0.5 || !STOPS.length) return null;
+  const room = ((dir > 0 ? STOPS[STOPS.length - 1].pk : STOPS[0].pk) - f[1]) * dir;
+  const d = room > 1 ? Math.min(v * v / 2, room) : v * v / 2;
+  return {v, d, dir, tb: 2 * d / v};
+})();
+const KM_END = FCUM[FR.length - 1] + (TAIL ? TAIL.d : 0);
+const SEGS = M.segs;
+const ZONES = M.zones;
+for (const z of ZONES) {
+  z.tKnown = z.states.length ? z.states[0][0] : Infinity;
+  const p1 = z.states.find(s => vPrio(s[1]) === 1);
+  z.tP1 = p1 ? p1[0] : Infinity;
+  z.pkEnd = Math.max(z.pk1, z.pk0 + 20);
+  z.pkc = (z.pk0 + z.pkEnd) / 2;
+}
+function zoneVerdict(z, t) { let v = null; for (const s of z.states) { if (s[0] <= t) v = s[1]; else break; } return v; }
+const EVENTS = M.events.slice().sort((a, b) => a.t - b.t), EV_T = EVENTS.map(e => e.t);
+const DECS = M.decisions.slice().sort((a, b) => a.t - b.t), DEC_T = DECS.map(d => d.t);
+const SENS = D.sensors, WIN = D.win;
+for (const s of SENS) { const w = WIN[s]; w.e = w.t.map((x, i) => x + w.d[i]); w.m = w.t.map((x, i) => x + w.d[i] / 2); }
+const ALERT_T = [], SHOCK_T = [];
+for (const s of SENS) { const w = WIN[s]; for (let i = 0; i < w.t.length; i++) { if (w.al[i] > 0) ALERT_T.push(w.e[i]); if (w.sh[i]) SHOCK_T.push(w.e[i]); } }
+ALERT_T.sort((a, b) => a - b); SHOCK_T.sort((a, b) => a - b);
+const P1_T = ZONES.map(z => z.tP1).filter(Number.isFinite).sort((a, b) => a - b);
+const EV2B_T = EVENTS.filter(e => e.cls === '2 bogies (voie)').map(e => e.t);
+const IMPORTANT_T = [...EVENTS.filter(e => ETONE[e.cls] === 'crit' || ETONE[e.cls] === 'serious').map(e => e.t), ...SHOCK_T,
+  ...DECS.filter(d => vPrio(d.verdict) <= 2).map(d => d.t)].sort((a, b) => a - b);
+const TOT = {al: ALERT_T.length, ev: EVENTS.length, sh: SHOCK_T.length, p1: P1_T.length, km: KM_END / 1000};
+
+/* premier passage de la rame sur chaque tronçon (pour colorer la voie au fil du rejeu) */
+const segSeen = new Float64Array(SEGS.length).fill(Infinity);
+{
+  /* même trajectoire que la rame affichée (arrêts compris) : la voie ne se colore jamais devant une rame à quai */
+  const idx = new Map(SEGS.map((s, i) => [s.seg, i]));
+  let t0 = FT[0], p0 = trainAt(t0).pk;
+  for (let t = t0 + 0.25; t0 < T_LAST; t = Math.min(T_LAST, t + 0.25)) {
+    const p1 = trainAt(t).pk;
+    if (p1 !== p0) {
+      const lo = Math.min(p0, p1), hi = Math.max(p0, p1);
+      for (let s = Math.ceil((lo - 10) / 20); s * 20 + 10 <= hi; s++) {
+        const k = idx.get(s); if (k === undefined) continue;
+        const tc = t0 + (t - t0) * (s * 20 + 10 - p0) / (p1 - p0);
+        if (tc < segSeen[k]) segSeen[k] = tc;
+      }
+    }
+    t0 = t; p0 = p1;
+  }
+}
+const SEEN_SORTED = Array.from(segSeen).filter(Number.isFinite).sort((a, b) => a - b);
+const segRevealed = (i, t) => !st.reveal || segSeen[i] <= t || t >= T_LAST;
+
+/* =================================================================== position de la rame */
+function trainAt(t) {
+  const n = FR.length;
+  if (t <= FT[0]) { const f = FR[0]; return {pk: f[1], v: 0, dir: fdir(f), pass: f[5], trip: f[3], stopped: true, dist: 0}; }
+  if (t >= FT[n - 1]) {
+    const f = FR[n - 1], g = TAIL, x = g ? Math.min(1, (t - FT[n - 1]) / g.tb) : 1, c = g ? g.d * (2 * x - x * x) : 0;
+    return {pk: f[1] + (g ? g.dir * c : 0), v: g ? g.v * (1 - x) * 3.6 : 0, dir: fdir(f), pass: f[5], trip: f[3], stopped: x >= 1,
+      dist: FCUM[n - 1] + c};
+  }
+  const i = upper(FT, t) - 1, a = FR[i], b = FR[i + 1], g = GAP[i];
+  const dt = b[0] - a[0], el = t - a[0];
+  if (!g) {                                             /* roulage continu */
+    const u = el / dt, pk = a[1] + (b[1] - a[1]) * u, side = u < 0.5 ? a : b;
+    return {pk, v: a[2] + (b[2] - a[2]) * u, dir: fdir(side), pass: side[5], trip: side[3], stopped: false,
+      dist: FCUM[i] + Math.abs(pk - a[1])};
+  }
+  const rem = b[0] - t;                                 /* freinage, arrêt (station ou demi-tour), redémarrage */
+  let pk, v, c, cov, side, stopped = false;
+  if (el < g.tA) {                                      /* approche : roulage puis freinage */
+    if (el < g.c1) { c = g.va * el; v = g.va; }
+    else { const x = (el - g.c1) / g.tb; c = g.da - g.dbr + g.dbr * (2 * x - x * x); v = g.va * (1 - x); }
+    pk = a[1] + Math.sign(g.s - a[1]) * c; cov = c; side = a;
+  } else if (rem < g.tB) {                              /* départ : accélération puis roulage */
+    const u = g.tB - rem;
+    if (u < g.ta) { const x = u / g.ta; c = g.dac * x * x; v = g.vb * x; }
+    else { c = g.dac + g.vb * (u - g.ta); v = g.vb; }
+    pk = g.s + Math.sign(b[1] - g.s) * c; cov = g.da + c; side = b;
+  } else { pk = g.s; v = 0; stopped = true; cov = g.da; side = el - g.tA < (dt - g.tA - g.tB) / 2 ? a : b; }
+  return {pk, v: v * 3.6, dir: fdir(side), pass: side[5], trip: side[3], stopped, dist: FCUM[i] + cov};
+}
+function stopName(s) {
+  const i = STOPS.indexOf(s);
+  if (i === 0) return 'Terminus ouest';
+  if (i === STOPS.length - 1) return 'Terminus est';
+  return s.turn ? 'Arrêt de demi-tour' : 'Arrêt';
+}
+function nextStop(tr) {
+  if (tr.v < 1) { const s = STOPS.find(s => Math.abs(s.pk - tr.pk) < 70); if (s) return {s, d: 0}; }
+  if (tr.dir > 0) { const s = STOPS.find(s => s.pk > tr.pk + 15); return s ? {s, d: s.pk - tr.pk} : null; }
+  for (let i = STOPS.length - 1; i >= 0; i--) if (STOPS[i].pk < tr.pk - 15) return {s: STOPS[i], d: tr.pk - STOPS[i].pk};
+  return null;
+}
+function zoneAhead(z, tr) {
+  const ahead = tr.dir > 0 ? z.pk0 - tr.pk : tr.pk - z.pkEnd;
+  const behind = tr.dir > 0 ? tr.pk - z.pkEnd : z.pk0 - tr.pk;
+  return {ahead, behind};
+}
+function nextZone(tr, t) {
+  let best = null;
+  for (const z of ZONES) {
+    if (z.tKnown > t) continue;
+    const v = zoneVerdict(z, t), p = vPrio(v);
+    if (p > 2) continue;
+    const {ahead, behind} = zoneAhead(z, tr);
+    if (behind > 25) continue;
+    const d = Math.max(0, ahead);
+    if (!best || d < best.d) best = {z, v, p, d};
+  }
+  return best;
+}
+
+/* =================================================================== mesures d'un capteur à l'instant t */
+function sensorState(s, t) {
+  const w = WIN[s], i = upper(w.e, t) - 1;
+  if (i < 0) return null;
+  const age = t - w.e[i];
+  if (age > 8) return null;
+  return {i, r: w.r[i], p: w.p[i], a: w.a[i], z: w.z[i], al: w.al[i], v: w.v[i], d: w.d[i]};
+}
+function sensTone(sv) {
+  if (!sv) return ['neutral', 'En attente', 'surv'];
+  if (sv.al === 2) return ['crit', 'Choc', 'choc'];
+  if (sv.al === 1) return ['crit', 'Alerte', 'anom'];
+  if (sv.z != null && sv.z >= 2) return ['serious', 'Élevé', 'anom'];
+  if (sv.z != null && sv.z <= -2) return ['accent', 'Bas', 'surv'];
+  return ['good', 'Normal', 'check'];
+}
+const TONE_RANK = {neutral: 0, good: 1, accent: 1, serious: 2, crit: 3};
+
+/* =================================================================== couches de la voie */
+function bin(x, edges) { if (x == null || !isFinite(x)) return -1; let i = 0; while (i < edges.length && x >= edges[i]) i++; return i; }
+const LAYERS = {
+  crit: {name: 'Criticité statistique', sub: 'Vrms, a_peak et Drel classés entre tronçons',
+    classes: [['Faible', 'neutral', 1], ['Modérée', 'warn'], ['Élevée', 'serious'], ['Critique', 'crit']],
+    idx: d => ['Faible', 'Modérée', 'Élevée', 'Critique'].indexOf(d.criticite),
+    hint: 'Méthode statistique : le tronçon vibre-t-il plus que les autres ?'},
+  ia: {name: 'Écart au jumeau (IA)', sub: 'mesuré contre attendu à la même vitesse',
+    classes: [['Nominal', 'div-mid', 1], ['Sous le nominal', 'div-lo'], ['À surveiller', 'r1'], ['Anomalie', 'r2'], ['Anomalie forte', 'r3']],
+    idx: d => ['Nominal', 'Sous le nominal', 'À surveiller', 'Anomalie', 'Anomalie forte'].indexOf(d.classe_ia),
+    hint: 'Jumeau numérique : vibre-t-il plus que prévu pour sa vitesse ?'},
+  cmp: {name: 'Statistique ou IA ?', sub: 'les deux méthodes sont-elles d’accord ?',
+    classes: [['Accord : normal', 'neutral', 1], ["Expliqué par l'exploitation (stat seule)", 'accent'], ['Anomalie masquée (IA seule)', 'aqua'], ['Point chaud confirmé (stat + IA)', 'crit']],
+    idx: d => ['Accord : normal', "Expliqué par l'exploitation (stat seule)", 'Anomalie masquée (IA seule)', 'Point chaud confirmé (stat + IA)'].indexOf(d.comparaison),
+    hint: '« Stat seule » : forte vibration normale pour la vitesse ; « IA seule » : faible vibration mais anormale pour la vitesse.'},
+  vrms: {name: 'Vrms médian', sub: 'niveau vibratoire brut',
+    classes: [['moins de 0,10 g', 'seq1', 1], ['0,10 à 0,15 g', 'seq2'], ['0,15 à 0,20 g', 'seq3'], ['0,20 à 0,25 g', 'seq4'], ['0,25 g et plus', 'seq5']],
+    idx: d => bin(d.vrms_med, [0.10, 0.15, 0.20, 0.25]),
+    hint: 'Médiane des passages, toutes vitesses confondues.'},
+  drel: {name: 'Dommage relatif Drel', sub: 'par passage, sans unité',
+    classes: [['moins de 0,020', 'seq1', 1], ['0,020 à 0,030', 'seq2'], ['0,030 à 0,045', 'seq3'], ['0,045 à 0,10', 'seq4'], ['0,10 et plus', 'seq5']],
+    idx: d => bin(d.drel_pass, [0.02, 0.03, 0.045, 0.1]),
+    hint: 'Σ R·(a_RMS/g)²·Δt par passage : relatif, sert à comparer les tronçons.'},
+};
+function segClass(s, L, df) {
+  let best = -1;
+  for (const k of (df === 'both' ? ['1', '-1'] : [df])) { const d = s.d[k]; if (!d) continue; const i = L.idx(d); if (i > best) best = i; }
+  return best;
+}
+
+/* =================================================================== état */
+const st = {t: 0, playing: false, speed: 15, eff: 15, guided: true, mode: '2d', layer: 'crit', dir: 'both', reveal: true,
+  showIso: false, follow: false, sat: false, theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light', cam: 'follow'};
+let dirty = true, ecgDirty = true;
+const E = id => document.getElementById(id);
+
+/* =================================================================== lecture */
+function targetSpeed(t, tr) {
+  if (!st.guided) return st.speed;
+  const k = upper(IMPORTANT_T, t + 2.5);
+  if (k > 0 && IMPORTANT_T[k - 1] >= t - 1.5 && st.speed > 2) return 2;   /* ralenti autour d'une alerte importante */
+  if (tr.stopped) return Math.max(st.speed, 60);                           /* arrêts en accéléré */
+  return st.speed;
+}
+function setPlaying(p) {
+  if (p && st.t >= T_END - 0.5) setTime(0);
+  st.playing = p;
+  if (p) { st.eff = Math.min(st.speed, targetSpeed(st.t, trainAt(st.t))); E('start').hidden = true; }
+  E('btnPlay').innerHTML = IC[p ? 'pause' : 'play'];
+  E('btnPlay').setAttribute('aria-label', p ? 'Mettre en pause' : 'Lancer le rejeu');
+  E('app').classList.toggle('playing', p);
+  setTxt(E('liveTxt'), p ? 'rejeu en cours' : 'en pause');
+  dirty = true;
+}
+function setTime(t) {
+  st.t = clamp(t, 0, T_END);
+  dirty = true; ecgDirty = true;
+}
+function setSpeed(v) {
+  st.speed = v; if (!st.playing) st.eff = v;
+  $$('#speeds button').forEach(b => b.setAttribute('aria-checked', String(+b.dataset.v === v)));
+  dirty = true; ecgDirty = true;
+}
+function setMode(m) {
+  if (m === st.mode) return;
+  st.mode = m;
+  E('mode').dataset.mode = m;
+  $$('#mode button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === m)));
+  E('stage').dataset.mode = m;
+  if (m === '3d') {
+    ensure3D().then(ok => {
+      if (!ok) { toast('neutral', 'cube', 'Vue 3D indisponible', 'Elle a besoin de WebGL et d’une connexion internet (three.js).'); setTimeout(() => setMode('2d'), 1500); }
+      else if (G3) { G3.resize(); G3.theme(); }
+    });
+  } else if (map) { map.invalidateSize(); }
+  dirty = true;
+}
+function setTheme(th) {
+  st.theme = th;
+  document.documentElement.dataset.theme = th;
+  readColors();
+  E('btnTheme').innerHTML = IC[th === 'dark' ? 'sun' : 'moon'];
+  if (map) themeMap();
+  buildStrip(); buildGauge();
+  if (G3) G3.theme();
+  dirty = true; ecgDirty = true;
+}
+
+/* =================================================================== notifications */
+function toast(tone, icon, title, text) {
+  const box = E('toasts');
+  const n = h('div', {class: 'toast', 'data-tone': tone}, h('span', {class: 'ti', html: IC[icon] || IC.anom}), h('div', null, h('b', {text: title}), h('span', {text})));
+  box.prepend(n);
+  while (box.children.length > 3) box.lastChild.remove();
+  setTimeout(() => { n.classList.add('out'); setTimeout(() => n.remove(), 400); }, 4300);
+}
+let lastHeart = 0;
+function fireBetween(a, b) {
+  for (let i = upper(EV_T, a); i < EVENTS.length && EV_T[i] <= b; i++) onEvent(EVENTS[i]);
+  for (let i = upper(DEC_T, a); i < DECS.length && DEC_T[i] <= b; i++) onDecision(DECS[i]);
+  for (const s of SENS) {
+    const w = WIN[s];
+    for (let i = upper(w.e, a); i < w.e.length && w.e[i] <= b; i++) if (w.al[i] > 0) onAlert(s);
+  }
+  const w = WIN[SENS[0]];
+  if (upper(w.m, b) > upper(w.m, a)) {
+    const now = performance.now();
+    if (now - lastHeart > 330) { lastHeart = now; restartAnim(E('heart'), 'beat'); }
+  }
+}
+function onEvent(e) {
+  const tone = ETONE[e.cls], imp = tone === 'crit' || tone === 'serious';
+  if (imp || st.showIso) {
+    toast(tone, e.kinds && e.kinds.includes('choc') ? 'choc' : 'anom', `${eLabel(e.cls)} · PK ${F0.format(e.pk)}`,
+      `${e.heure} · ${F0.format(e.v)} km/h · ${e.sensors.join(' + ')}`);
+    flash2D(e);
+  }
+  if (G3 && imp) G3.pulseZone(e.zone);
+}
+function onDecision(d) {
+  const p = vPrio(d.verdict), tone = vTone(d.verdict);
+  if (p <= 3 || st.showIso) toast(tone, vInfo(d.verdict)[3] || 'coord', `Coordinateur · priorité ${p}`, d.msg);
+  newFeed = true;
+  const m = zoneMk.get(d.zone); if (m && m.__el) restartAnim(m.__el, 'pulse');
+  if (G3) G3.pulseZone(d.zone);
+}
+function onAlert(s) {
+  const row = sensorRows[s]; if (row) restartAnim(row.el, 'alerted');
+  if (G3) G3.flash(s);
+}
+
+/* =================================================================== en-tête et contrôles */
+function initControls() {
+  fillIcons();
+  E('btnPlay').innerHTML = IC.play;
+  E('btnTheme').innerHTML = IC[st.theme === 'dark' ? 'sun' : 'moon'];
+  for (const v of [1, 5, 15, 30, 60]) {
+    E('speeds').append(h('button', {type: 'button', role: 'radio', 'aria-checked': String(v === st.speed), 'data-v': v,
+      title: v === 1 ? 'Temps réel' : `${v} fois plus vite que la réalité`, text: '×' + v, onclick: () => setSpeed(v)}));
+  }
+  E('btnPlay').addEventListener('click', () => setPlaying(!st.playing));
+  E('btnGo').addEventListener('click', () => setPlaying(true));
+  E('btnRestart').addEventListener('click', () => { setTime(0); E('toasts').textContent = ''; });
+  E('btnTheme').addEventListener('click', () => setTheme(st.theme === 'dark' ? 'light' : 'dark'));
+  E('chkGuided').addEventListener('change', e => { st.guided = e.target.checked; });
+  $$('#mode button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  const sc = E('scrub');
+  sc.max = String(T_END);
+  sc.addEventListener('input', () => { setTime(+sc.value); E('start').hidden = true; });
+  const tip = E('tlTip');
+  sc.addEventListener('pointermove', ev => {
+    const r = sc.getBoundingClientRect(), x = ev.clientX - r.left, t = clamp((x - 8) / (r.width - 16), 0, 1) * T_END;
+    tip.hidden = false; tip.style.left = clamp(x, 30, r.width - 30) + 'px'; setTxt(tip, clock(t));
+  });
+  sc.addEventListener('pointerleave', () => { tip.hidden = true; });
+  /* couches, sens, options */
+  for (const [k, L] of Object.entries(LAYERS)) {
+    const ramp = h('span', {class: 'ramp', 'aria-hidden': 'true'}, L.classes.map(c => h('i', {style: `background:var(--${c[1]})`})));
+    E('layers').append(h('button', {type: 'button', class: 'lay', role: 'radio', 'aria-checked': String(k === st.layer), 'data-k': k,
+      onclick: () => setLayer(k)}, ramp, h('span', null, h('b', {text: L.name}), h('small', {text: L.sub}))));
+  }
+  for (const [k, lbl] of [['both', 'Les deux'], ['1', '→ Est'], ['-1', '← Ouest']]) {
+    E('dirs').append(h('button', {type: 'button', role: 'radio', 'aria-checked': String(k === st.dir), 'data-k': k, text: lbl,
+      onclick: () => { st.dir = k; $$('#dirs button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.k === k))); layerChanged(); }}));
+  }
+  E('chkReveal').addEventListener('change', e => { st.reveal = e.target.checked; layerChanged(); });
+  E('chkIso').addEventListener('change', e => { st.showIso = e.target.checked; dirty = true; });
+  /* outils de la carte */
+  E('btnFollow').addEventListener('click', () => setFollow(!st.follow, true));
+  E('btnFit').addEventListener('click', () => { setFollow(false); if (map) map.flyToBounds(L.latLngBounds(LINE), {padding: [24, 24], duration: 0.8}); });
+  E('btnSat').addEventListener('click', () => { st.sat = !st.sat; E('btnSat').setAttribute('aria-pressed', String(st.sat)); setBase(); });
+  $$('#tools3d button').forEach(b => b.addEventListener('click', () => {
+    st.cam = b.dataset.cam;
+    $$('#tools3d button').forEach(x => x.setAttribute('aria-checked', String(x === b)));
+    if (G3) G3.setCam(st.cam);
+  }));
+  /* clavier */
+  document.addEventListener('keydown', ev => {
+    if (ev.target.closest && ev.target.closest('input[type="range"]')) { if (ev.key === ' ') { ev.preventDefault(); setPlaying(!st.playing); } return; }
+    if (ev.target.closest && ev.target.closest('button,summary,a,input,select,textarea') && ev.key === ' ') return;
+    if (ev.key === ' ') { ev.preventDefault(); setPlaying(!st.playing); }
+    else if (ev.key === 'ArrowRight') { setTime(st.t + (ev.shiftKey ? 300 : 30)); }
+    else if (ev.key === 'ArrowLeft') { setTime(st.t - (ev.shiftKey ? 300 : 30)); }
+    else if (ev.key === '2') setMode('2d');
+    else if (ev.key === '3') setMode('3d');
+  });
+  /* textes fixes */
+  const sub = `Nuit du ${D.date} · ${clockHM(FT[0])} → ${clockHM(T_END)} · ${N_PASS} passages · ${SENS.length} capteurs moteur`;
+  setTxt(E('sub'), sub);
+  setTxt(E('startSub'), `${D.date}, ${clockHM(FT[0])} → ${clockHM(T_END)} : ${N_PASS} passages de la rame instrumentée, ${F0.format(TOT.km)} km parcourus environ. À ×15 avec la lecture guidée, le rejeu dure environ 5 minutes.`);
+  setTxt(E('kAlT'), '/ ' + TOT.al); setTxt(E('kEvT'), '/ ' + TOT.ev); setTxt(E('kShT'), '/ ' + TOT.sh); setTxt(E('kP1T'), '/ ' + TOT.p1);
+  setTxt(E('kDistS'), `sur ${F1.format(TOT.km)} km dans la nuit`);
+  setTxt(E('thrTxt'), F2.format(D.thr.apeak) + ' g');
+  const R = D.reliability || {};
+  E('rel').append(h('h2', {class: 'ph', text: 'Fiabilité des alertes'}), h('ul', {class: 'relist'},
+    h('li', null, h('b', {text: pct(R.fa, 1)}), ' de fausses alertes sur les fenêtres normales (seuil z ≥ 2,5)'),
+    h('li', null, h('b', {text: pct(R.det)}), ' des fenêtres de choc détectées par les agents'),
+    h('li', null, h('b', {text: `${R.top20_ia ?? '–'}/20`}), ` tronçons du top 20 de l’IA retrouvés d’une moitié de nuit à l’autre, contre ${R.top20_vrms ?? '–'}/20 pour le Vrms brut`),
+    h('li', null, 'Jumeau : ', h('b', {text: D.model || '–'}))));
+  E('foot').append(
+    h('p', {text: `Rejeu accéléré des mesures de la nuit du ${D.date} (${clockHM(FT[0])}–${clockHM(T_END)}), rame instrumentée, capteurs ${SENS.join(', ')}. Les compteurs, évènements et décisions apparaissent à l’heure où les agents les ont émis ; « Lecture guidée » ralentit autour des alertes importantes et accélère les arrêts.`}),
+    h('p', {text: 'Couleur de la voie : bilan de toute la nuit pour chaque tronçon de 20 m, affiché au premier passage de la rame. Coordonnées déplacées par confidentialité : le fond de carte et la voie 3D (double voie schématique) sont indicatifs. Pouls stylisé : un battement par fenêtre de 20 m, pic = a_peak mesuré, agitation de fond proportionnelle au Vrms.'}),
+    h('p', {text: 'Données confidentielles Alstom, usage limité au Data Challenge IA PAU 2026. Carte : Leaflet et fonds Esri ; 3D : three.js (connexion internet nécessaire pour ces bibliothèques).'}));
+}
+function setLayer(k) {
+  st.layer = k;
+  $$('#layers .lay').forEach(b => b.setAttribute('aria-checked', String(b.dataset.k === k)));
+  layerChanged();
+}
+function layerChanged() { renderLegend(); if (map) paintSegments(true); dirty = true; }
+function renderLegend() {
+  const L = LAYERS[st.layer], counts = new Array(L.classes.length).fill(0);
+  let none = 0;
+  SEGS.forEach(s => { const k = segClass(s, L, st.dir); if (k < 0) none++; else counts[k]++; });
+  setTxt(E('legT'), 'Légende · ' + L.name);
+  const ul = E('legend'); ul.textContent = '';
+  for (let i = L.classes.length - 1; i >= 0; i--) {
+    const c = L.classes[i];
+    ul.append(h('li', null, h('span', {class: 'lsw', style: `background:var(--${c[1]})`}), h('span', {text: c[0]}), h('span', {class: 'n', text: F0.format(counts[i])})));
+  }
+  if (none) ul.append(h('li', null, h('span', {class: 'lsw', style: 'background:var(--grid)'}), h('span', {text: 'pas de mesure dans ce sens'}), h('span', {class: 'n', text: F0.format(none)})));
+  setTxt(E('legHint'), L.hint + ' Nombre de tronçons de 20 m' + (st.dir === 'both' ? ', pire des deux sens.' : ' dans ce sens.'));
+}
+
+/* =================================================================== chronologie */
+const tlCv = E('tl');
+function sizeCanvas(cv) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, hh = cv.clientHeight;
+  if (!w || !hh) return null;
+  const W = Math.round(w * dpr), H = Math.round(hh * dpr);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return {ctx, w, h: hh};
+}
+function rr(ctx, x, y, w, hh, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, hh, r) : ctx.rect(x, y, w, hh); }
+function drawTimeline() {
+  const c = sizeCanvas(tlCv); if (!c) return;
+  const {ctx, w, h: hh} = c, pad = 8, X = t => pad + clamp(t / T_END, 0, 1) * (w - 2 * pad);
+  ctx.clearRect(0, 0, w, hh);
+  ctx.font = '600 10.5px system-ui,sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  for (const p of PASSES) {
+    const x0 = X(p.t0), x1 = X(p.t1);
+    ctx.fillStyle = p.n % 2 ? C.surface2 : C.grid; rr(ctx, x0, 5, Math.max(2, x1 - x0), 17, 4); ctx.fill();
+    if (x1 - x0 > 34) { ctx.fillStyle = C.ink2; ctx.fillText(`${p.n} ${p.dir > 0 ? '→' : '←'}`, (x0 + x1) / 2, 13.5); }
+  }
+  for (const e of EVENTS) {
+    const tone = ETONE[e.cls], imp = tone === 'crit' || tone === 'serious';
+    if (!imp && !st.showIso) continue;
+    const x = Math.round(X(e.t)) + 0.5;
+    ctx.strokeStyle = C[tone]; ctx.lineWidth = imp ? 2 : 1;
+    ctx.beginPath(); ctx.moveTo(x, imp ? 24 : 27); ctx.lineTo(x, 33); ctx.stroke();
+  }
+  ctx.fillStyle = C.crit;
+  for (const d of DECS) {
+    if (vPrio(d.verdict) !== 1) continue;
+    const x = X(d.t); ctx.beginPath(); ctx.moveTo(x, 24); ctx.lineTo(x + 4.5, 28.5); ctx.lineTo(x, 33); ctx.lineTo(x - 4.5, 28.5); ctx.closePath(); ctx.fill();
+  }
+  ctx.font = '10px system-ui,sans-serif'; ctx.fillStyle = C.ink3;
+  const first = Math.ceil((D.t0 + FT[0]) / 600) * 600;
+  for (let a = first; a - D.t0 <= T_END; a += 600) { const x = X(a - D.t0); if (x < 18 || x > w - 18) continue; ctx.fillText(clockHM(a - D.t0), x, 41.5); }
+  /* progression */
+  const xc = X(st.t);
+  ctx.fillStyle = C.accent; ctx.globalAlpha = 0.10; ctx.fillRect(pad, 2, xc - pad, hh - 4); ctx.globalAlpha = 1;
+  ctx.fillStyle = C.accent; ctx.fillRect(Math.round(xc) - 1, 2, 2, hh - 4);
+  ctx.beginPath(); ctx.arc(xc, 4, 4, 0, Math.PI * 2); ctx.fill();
+}
+
+/* =================================================================== bandeau des arrêts */
+const NS = 'http://www.w3.org/2000/svg';
+const sv = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
+let STRIP = null;
+function buildStrip() {
+  const svg = E('stripSvg'), w = svg.clientWidth || 600, hh = 54;
+  svg.setAttribute('viewBox', `0 0 ${w} ${hh}`); svg.textContent = '';
+  const pad = 30, y = 22, X = pk => pad + clamp(pk / L_PK, 0, 1) * (w - 2 * pad);
+  svg.append(sv('line', {x1: X(0), y1: y, x2: X(L_PK), y2: y, stroke: C.axis, 'stroke-width': 4, 'stroke-linecap': 'round'}));
+  const trav = sv('line', {x1: X(0), y1: y, x2: X(0), y2: y, stroke: C.accent, 'stroke-width': 4, 'stroke-linecap': 'round'});
+  const zg = sv('g', {});
+  svg.append(trav, zg);
+  /* étiquettes sur deux rangées (dessous, puis dessus), termini d'abord ; version courte ou rien si la place manque */
+  const nS = STOPS.length, isEnd = i => i === 0 || i === nS - 1;
+  const full = (s, i) => i === 0 ? 'Terminus ouest' : i === nS - 1 ? 'Terminus est' : `${F2.format(s.pk / 1000)} km${s.turn ? ' · demi-tour' : ''}`;
+  const placed = [[], []], free = (r, a, b) => placed[r].every(([p, q]) => b + 6 < p || a > q + 6);
+  STOPS.forEach((s, i) => {
+    const c = sv('circle', {cx: X(s.pk), cy: y, r: 5.5, fill: C.surface, stroke: C.ink, 'stroke-width': 2});
+    c.append(sv('title', {})); c.firstChild.textContent = `${stopName(s)} · ${kmPk(s.pk)}`; svg.append(c);
+  });
+  for (const i of STOPS.map((s, i) => i).sort((i, j) => isEnd(j) - isEnd(i))) {
+    const s = STOPS[i], x = X(s.pk), anchor = i === 0 ? 'start' : i === nS - 1 ? 'end' : 'middle', tx = i === 0 ? x - 6 : i === nS - 1 ? x + 6 : x;
+    for (const txt of [full(s, i), i === 0 ? 'Ouest' : i === nS - 1 ? 'Est' : `${F2.format(s.pk / 1000)} km`]) {
+      const tw = txt.length * 5.8, a = anchor === 'start' ? tx : anchor === 'end' ? tx - tw : tx - tw / 2, b = a + tw;
+      const r = free(0, a, b) ? 0 : free(1, a, b) ? 1 : -1;
+      if (r < 0) continue;
+      placed[r].push([a, b]);
+      const t = sv('text', {x: tx, y: r ? y - 11 : y + 21, 'text-anchor': anchor, class: 'stx'}); t.textContent = txt; svg.append(t);
+      break;
+    }
+  }
+  const tg = sv('g', {});
+  tg.append(sv('rect', {x: -14, y: -8.5, width: 28, height: 17, rx: 5, fill: C.accent, stroke: C.surface, 'stroke-width': 2}));
+  tg.append(sv('path', {d: 'M-8 -3.5h8M-8 0h8M-8 3.5h8', stroke: '#fff', 'stroke-width': 1.4, 'stroke-linecap': 'round'}));
+  tg.append(sv('path', {d: 'M4 -4.5L9 0L4 4.5', fill: 'none', stroke: '#fff', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'}));
+  svg.append(tg);
+  STRIP = {X, y, trav, zg, tg, zoneEls: new Map()};
+}
+function updateStrip(tr, t) {
+  if (!STRIP) return;
+  const {X, y, trav, tg} = STRIP, p = PASSES.find(p => p.n === tr.pass);
+  trav.setAttribute('x1', X(p ? p.pk0 : tr.pk)); trav.setAttribute('x2', X(tr.pk));
+  tg.setAttribute('transform', `translate(${X(tr.pk).toFixed(1)},${y}) scale(${tr.dir > 0 ? 1 : -1},1)`);
+  for (const z of ZONES) {
+    const v = z.tKnown <= t ? zoneVerdict(z, t) : null, pr = vPrio(v);
+    let el = STRIP.zoneEls.get(z.zone);
+    if (!v || pr > 2) { if (el) el.setAttribute('visibility', 'hidden'); continue; }
+    if (!el) { el = sv('rect', {y: y - 9, height: 18, rx: 2}); el.append(sv('title', {})); STRIP.zg.append(el); STRIP.zoneEls.set(z.zone, el); }
+    const x0 = X(z.pk0), x1 = X(z.pkEnd);
+    el.setAttribute('x', (x0 - 1.5).toFixed(1)); el.setAttribute('width', Math.max(3, x1 - x0 + 3).toFixed(1));
+    el.setAttribute('fill', C[vTone(v)]); el.setAttribute('visibility', 'visible');
+    el.firstChild.textContent = `Priorité ${pr} · ${v} · ${pkR(z.pk0, z.pk1)}`;
+  }
+  setTxt(E('stripPass'), `Passage ${tr.pass}/${N_PASS} · ${tr.dir > 0 ? 'vers l’est →' : '← vers l’ouest'}`);
+  const ns = nextStop(tr);
+  setTxt(E('stripNext'), !ns ? 'fin de ligne' : ns.d === 0 ? `À l’arrêt · ${stopName(ns.s).toLowerCase()} (${kmPk(ns.s.pk)})`
+    : `Prochain arrêt ${kmPk(ns.s.pk)}${ns.s.turn ? ' (demi-tour)' : ''} dans ${dist(ns.d)}`);
+}
+
+/* =================================================================== jauge de vitesse */
+const GA = {cx: 100, cy: 82, r: 64, max: 90};
+const gP = a => [GA.cx + GA.r * Math.cos(a * Math.PI / 180), GA.cy + GA.r * Math.sin(a * Math.PI / 180)];
+const gArc = (a0, a1) => { const p0 = gP(a0), p1 = gP(a1); return `M${p0[0].toFixed(2)} ${p0[1].toFixed(2)}A${GA.r} ${GA.r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${p1[0].toFixed(2)} ${p1[1].toFixed(2)}`; };
+let gauge = null;
+function buildGauge() {
+  const g = E('gauge'); g.textContent = '';
+  g.append(sv('path', {d: gArc(135, 405), fill: 'none', stroke: C.grid, 'stroke-width': 11, 'stroke-linecap': 'round'}));
+  const val = sv('path', {d: '', fill: 'none', stroke: C.accent, 'stroke-width': 11, 'stroke-linecap': 'round'});
+  g.append(val);
+  for (let v = 0; v <= GA.max; v += 10) {
+    const a = 135 + 270 * v / GA.max, c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180), big = v % 30 === 0;
+    g.append(sv('line', {x1: GA.cx + c * (GA.r - 10), y1: GA.cy + s * (GA.r - 10), x2: GA.cx + c * (GA.r - (big ? 16 : 13)), y2: GA.cy + s * (GA.r - (big ? 16 : 13)), stroke: C.axis, 'stroke-width': big ? 1.6 : 1}));
+    if (big) { const t = sv('text', {x: GA.cx + c * (GA.r - 25), y: GA.cy + s * (GA.r - 25) + 3.5, 'text-anchor': 'middle', class: 'g-tk'}); t.textContent = String(v); g.append(t); }
+  }
+  const tv = sv('text', {x: GA.cx, y: GA.cy + 10, 'text-anchor': 'middle', class: 'g-val'});
+  const tu = sv('text', {x: GA.cx, y: GA.cy + 27, 'text-anchor': 'middle', class: 'g-unit'}); tu.textContent = 'km/h';
+  const ts = sv('text', {x: GA.cx, y: GA.cy + 58, 'text-anchor': 'middle', class: 'g-st'});
+  g.append(tv, tu, ts);
+  gauge = {val, tv, ts, last: -1};
+}
+function setGauge(v, tr) {
+  if (!gauge) return;
+  const r = Math.round(v);
+  if (r !== gauge.last) { gauge.last = r; gauge.val.setAttribute('d', v < 0.5 ? '' : gArc(135, 135 + 270 * clamp(v / GA.max, 0, 1))); setTxt(gauge.tv, String(r)); }
+  setTxt(gauge.ts, tr.v < 1 ? 'à l’arrêt' : tr.dir > 0 ? 'en marche vers l’est' : 'en marche vers l’ouest');
+}
+
+/* =================================================================== panneau de droite */
+const sensorRows = {};
+function buildRight() {
+  const box = E('sensors');
+  for (const s of SENS) {
+    const m = /B(\d)-TM(\d)/.exec(s) || [];
+    const badge = h('span', {class: 'badge'}, h('i'), h('span'));
+    const big = h('span', {class: 'big num'}), exp = h('span', {class: 'num'}), zt = h('span', {class: 'num'});
+    const bv = h('i', {class: 'bv'}), bt = h('i', {class: 'bt'});
+    const el = h('div', {class: 'sr'}, h('div', {class: 'sr-h'}, h('b', {text: s}), h('small', {text: `bogie ${m[1]} · moteur ${m[2]}`}), badge),
+      h('div', {class: 'sr-v'}, big, exp, zt), h('div', {class: 'bullet', title: 'Barre : Vrms mesuré · trait : Vrms attendu par le jumeau (échelle 0 – 0,40 g)'}, bv, bt));
+    box.append(el);
+    sensorRows[s] = {el, badge, big, exp, zt, bv, bt, key: ''};
+  }
+  const pos = E('pos');
+  for (const [k, lbl] of [['pk', 'Position'], ['dir', 'Sens'], ['pass', 'Passage'], ['stop', 'Prochain arrêt']]) {
+    pos.append(h('dt', {text: lbl}), h('dd', {id: 'pos-' + k}));
+  }
+}
+let feedKey = '', newFeed = false;
+function updateRight(tr, t) {
+  setGauge(tr.v, tr);
+  setTxt(E('pos-pk'), `${F0.format(tr.pk)} m`);
+  setTxt(E('pos-dir'), tr.dir > 0 ? 'vers l’est →' : '← vers l’ouest');
+  setTxt(E('pos-pass'), `${tr.pass} / ${N_PASS} · trajet ${tr.trip + 1} / ${N_TRIPS}`);
+  const ns = nextStop(tr);
+  setTxt(E('pos-stop'), !ns ? '–' : ns.d === 0 ? 'à quai' : `${kmPk(ns.s.pk)} · ${dist(ns.d)}`);
+  for (const s of SENS) {
+    const r = sensorRows[s], svv = sensorState(s, t), [tone, lbl, ic] = sensTone(svv);
+    const key = svv ? svv.i : 'x' + (tr.v < 1 ? 0 : tr.v < 16 ? 1 : 2);
+    if (key === r.key) continue;
+    r.key = key;
+    r.badge.dataset.tone = tone; r.badge.firstChild.innerHTML = IC[ic]; setTxt(r.badge.lastChild, lbl);
+    if (svv) {
+      setTxt(r.big, `${F3.format(svv.r)} g`);
+      setTxt(r.exp, svv.p != null ? `attendu ${F3.format(svv.p)} g` : 'attendu –');
+      setTxt(r.zt, svv.z != null ? `z ${sgn(svv.z)} · pic ${F2.format(svv.a)} g` : `pic ${F2.format(svv.a)} g`);
+      r.bv.style.width = (clamp(svv.r / 0.4, 0, 1) * 100).toFixed(1) + '%';
+      r.bt.style.left = svv.p != null ? (clamp(svv.p / 0.4, 0, 1) * 100).toFixed(1) + '%' : '-10px';
+    } else {
+      setTxt(r.big, '–');
+      setTxt(r.exp, tr.v < 1 ? 'rame à l’arrêt' : (s.startsWith('B2') && tr.v < 16 ? 'muet sous 15 km/h' : 'pas de mesure'));
+      setTxt(r.zt, ''); r.bv.style.width = '0'; r.bt.style.left = '-10px';
+    }
+  }
+  /* prochaine zone à risque */
+  const nz = nextZone(tr, t), box = E('nextZone'), k = nz ? `${nz.z.zone}|${nz.v}` : 'none';
+  if (box.dataset.k !== k) {
+    box.dataset.k = k; box.textContent = '';
+    if (!nz) box.append(h('p', {class: 'empty', text: 'Aucune zone de priorité 1 ou 2 connue devant la rame pour l’instant.'}));
+    else box.append(h('div', {class: 'nz', 'data-tone': vTone(nz.v)}, h('span', {class: 'pbadge', text: 'P' + nz.p}),
+      h('div', null, h('b', {text: vShort(nz.v)}), h('span', {class: 'num', text: pkR(nz.z.pk0, nz.z.pk1)}), h('span', {text: vInfo(nz.v)[2]})),
+      h('div', {class: 'nz-d'}, h('b', {class: 'num', id: 'nzD'}), h('small', {id: 'nzS'}))));
+  }
+  if (nz) { setTxt(E('nzD'), nz.d < 15 ? 'ici' : dist(nz.d)); setTxt(E('nzS'), nz.d < 15 ? 'rame sur la zone' : 'devant la rame'); }
+  /* fil du coordinateur */
+  const n = upper(DEC_T, t), fk = String(n);
+  if (fk !== feedKey) {
+    const grew = n > (+feedKey || 0) && newFeed; feedKey = fk; newFeed = false;
+    const ol = E('feed'); ol.textContent = '';
+    DECS.slice(Math.max(0, n - 5), n).reverse().forEach((d, i) => {
+      const p = vPrio(d.verdict);
+      ol.append(h('li', {class: grew && i === 0 ? 'new' : null, 'data-tone': vTone(d.verdict)}, h('time', {text: d.heure}), h('span', {class: 'pbadge', text: 'P' + p}), h('p', {text: d.msg})));
+    });
+    E('feedEmpty').hidden = n > 0;
+  }
+}
+
+/* =================================================================== indicateurs en direct */
+const prevK = {};
+function setKpi(id, val, total, tileId) {
+  setTxt(E(id), F0.format(val));
+  E(id + 'B').style.width = (total ? clamp(val / total, 0, 1) * 100 : 0).toFixed(1) + '%';
+  if (prevK[id] != null && val > prevK[id] && st.playing) restartAnim(E(tileId), 'bump');
+  prevK[id] = val;
+}
+function updateKPIs(tr, t) {
+  setTxt(E('kDist'), F1.format(tr.dist / 1000));
+  E('kDistB').style.width = (clamp(tr.dist / (TOT.km * 1000), 0, 1) * 100).toFixed(1) + '%';
+  setKpi('kAl', upper(ALERT_T, t), TOT.al, 'tAl');
+  const nEv = upper(EV_T, t), n2b = upper(EV2B_T, t);
+  setKpi('kEv', nEv, TOT.ev, 'tEv');
+  setTxt(E('kEvS'), `dont ${n2b} vu${n2b > 1 ? 's' : ''} par les 2 bogies`);
+  setKpi('kSh', upper(SHOCK_T, t), TOT.sh, 'tSh');
+  const nP1 = upper(P1_T, t);
+  setKpi('kP1', nP1, TOT.p1, 'tP1');
+  setTxt(E('kP1S'), nP1 ? 'défauts de voie habituels' : 'pas encore confirmée');
+}
+
+/* =================================================================== barres : évènements par zone */
+let barsKey = '';
+const barRows = new Map();
+function updateBars(t) {
+  const nEv = upper(EV_T, t), nDec = upper(DEC_T, t), key = nEv + '|' + nDec + '|' + st.theme;
+  if (key === barsKey) return;
+  barsKey = key;
+  const cnt = new Map(), cls = {};
+  for (let i = 0; i < nEv; i++) { const e = EVENTS[i]; cnt.set(e.zone, (cnt.get(e.zone) || 0) + 1); cls[e.cls] = (cls[e.cls] || 0) + 1; }
+  const top = [...cnt.entries()].map(([zid, n]) => ({z: ZONES.find(z => z.zone === zid), n})).filter(r => r.z)
+    .sort((a, b) => b.n - a.n || a.z.pk0 - b.z.pk0).slice(0, 4);
+  const box = E('bars'), max = top.length ? top[0].n : 1, shown = new Set();
+  let empty = box.querySelector('.empty');
+  if (!top.length) { if (!empty) box.append(h('p', {class: 'empty', text: 'Aucun évènement pour l’instant.'})); }
+  else if (empty) empty.remove();
+  top.forEach((r, i) => {
+    let row = barRows.get(r.z.zone);
+    if (!row) {
+      const lab = h('span', {class: 'bl'}, h('span', {text: pkR(r.z.pk0, r.z.pk1)}), h('small')), bar = h('i'), num = h('b');
+      row = {el: h('div', {class: 'br', style: 'opacity:0'}, lab, h('span', {class: 'btk'}, bar), num), lab, bar, num};
+      box.append(row.el); barRows.set(r.z.zone, row);
+      requestAnimationFrame(() => { row.el.style.opacity = '1'; });
+    }
+    const v = zoneVerdict(r.z, t) || r.z.verdict;
+    row.el.style.opacity = '1';
+    row.el.style.transform = `translateY(${i * 30}px)`;
+    row.el.dataset.tone = vTone(v);
+    setTxt(row.lab.lastChild, `P${vPrio(v)} · ${vShort(v)}`);
+    row.bar.style.width = (r.n / max * 100).toFixed(1) + '%';
+    setTxt(row.num, String(r.n));
+    shown.add(r.z.zone);
+  });
+  for (const [zid, row] of barRows) if (!shown.has(zid)) { row.el.style.opacity = '0'; row.el.style.transform = 'translateY(130px)'; }
+  /* qui a vu l'évènement */
+  const order = ['2 bogies (voie)', '2 moteurs du même bogie', 'Capteur isolé', 'Non vérifiable'];
+  const SHORT = {'2 bogies (voie)': '2 bogies', '2 moteurs du même bogie': '2 moteurs', 'Capteur isolé': '1 capteur', 'Non vérifiable': 'non vérifiable'};
+  const sb = E('splitBar'), sl = E('splitLeg');
+  if (!sb.childElementCount) {
+    order.forEach(c => { sb.append(h('i', {'data-tone': ETONE[c], title: eLabel(c)})); sl.append(h('li', {'data-tone': ETONE[c], title: eLabel(c)}, h('i'), SHORT[c], h('b'))); });
+  }
+  order.forEach((c, i) => {
+    const n = cls[c] || 0;
+    sb.children[i].style.flexGrow = String(n); sb.children[i].style.display = n ? '' : 'none';
+    setTxt(sl.children[i].lastChild, String(n));
+  });
+}
+
+/* =================================================================== tableau */
+let tblKey = '';
+function renderTable(t) {
+  if (!E('tbl').open) return;
+  const n = upper(EV_T, t), byZ = new Map(), by2 = new Map();
+  for (let i = 0; i < n; i++) { const e = EVENTS[i]; byZ.set(e.zone, (byZ.get(e.zone) || 0) + 1); if (e.cls === '2 bogies (voie)') by2.set(e.zone, (by2.get(e.zone) || 0) + 1); }
+  const rows = ZONES.map(z => { const v = z.tKnown <= t ? zoneVerdict(z, t) : null; return {z, v, p: vPrio(v)}; })
+    .sort((a, b) => a.p - b.p || a.z.pk0 - b.z.pk0);
+  const key = n + '|' + rows.map(r => r.v).join(',');
+  if (key === tblKey) return;
+  tblKey = key;
+  const tb = E('tbody'); tb.textContent = '';
+  for (const {z, v, p} of rows) {
+    tb.append(h('tr', null, h('td', {class: 'num', text: pkR(z.pk0, z.pk1)}), h('td', {text: v || 'pas encore détectée'}), h('td', {class: 'n', text: v ? 'P' + p : '–'}),
+      h('td', {class: 'n', text: String(byZ.get(z.zone) || 0)}), h('td', {class: 'n', text: String(by2.get(z.zone) || 0)}),
+      h('td', {text: v ? vInfo(v)[2] : '–'}), h('td', {class: 'num', text: v ? clock(z.tKnown) : '–'})));
+  }
+}
+
+/* =================================================================== pouls de la voie (électrocardiogramme) */
+const ecgCv = E('ecg'), leadVals = {};
+function buildLeads() {
+  const box = E('leads');
+  for (const s of SENS) {
+    const m = /B(\d)-TM(\d)/.exec(s) || [], v = h('span', {class: 'num'});
+    box.append(h('div', {class: 'lead'}, h('b', {text: s}), h('span', {text: `bogie ${m[1]} · moteur ${m[2]}`}), v));
+    leadVals[s] = v;
+  }
+  box.append(h('div'));
+}
+const ecgSpan = () => clamp(st.speed * 2.4, 12, 150);
+function qrs(u) {
+  if (u < -6.2 || u > 7.6) return 0;
+  return 0.10 * Math.exp(-(((u + 4.2) / 1.1) ** 2)) - 0.14 * Math.exp(-(((u + 1.05) / 0.42) ** 2)) + Math.exp(-((u / 0.5) ** 2))
+    - 0.26 * Math.exp(-(((u - 1.15) / 0.48) ** 2)) + 0.17 * Math.exp(-(((u - 4.6) / 1.35) ** 2));
+}
+const noise = a => 0.55 * Math.sin(a * 0.698 + 1.7) + 0.35 * Math.sin(a * 1.46 + 0.3) + 0.22 * Math.sin(a * 2.85 + 2.1);
+function drawECG() {
+  const c = sizeCanvas(ecgCv); if (!c) return;
+  const {ctx, w, h: hh} = c, t = st.t, span = ecgSpan(), t0 = t - span, spp = span / w, X = tau => (tau - t0) / spp;
+  const axisH = 16, nL = SENS.length, lh = (hh - axisH) / nL, dark = st.theme === 'dark';
+  ctx.fillStyle = C['ecg-bg']; ctx.fillRect(0, 0, w, hh);
+  /* papier millimétré qui défile */
+  const minor = 8, dtm = minor * spp;
+  for (const major of [false, true]) {
+    ctx.beginPath();
+    for (let k = Math.floor(t0 / dtm); ; k++) { const x = X(k * dtm); if (x > w) break; if (x < 0 || (k % 5 === 0) !== major) continue; const xx = Math.round(x) + 0.5; ctx.moveTo(xx, 0); ctx.lineTo(xx, hh - axisH); }
+    for (let k = 0; k * minor <= hh - axisH; k++) { if ((k % 5 === 0) !== major) continue; const y = Math.round(k * minor) + 0.5; ctx.moveTo(0, y); ctx.lineTo(w, y); }
+    ctx.strokeStyle = major ? C['ecg-grid2'] : C['ecg-grid']; ctx.lineWidth = 1; ctx.stroke();
+  }
+  /* bandes « vu par les 2 bogies » */
+  ctx.font = '600 10px system-ui,sans-serif'; ctx.textBaseline = 'top';
+  for (let i = upper(EV_T, t0 - 3); i < EVENTS.length && EV_T[i] <= t; i++) {
+    const e = EVENTS[i]; if (e.cls !== '2 bogies (voie)') continue;
+    const x = X(e.t);
+    ctx.fillStyle = C.crit; ctx.globalAlpha = dark ? 0.16 : 0.10; ctx.fillRect(x - 9, 0, 18, hh - axisH); ctx.globalAlpha = 1;
+    ctx.fillStyle = C.crit; ctx.textAlign = 'left'; if (x + 12 < w - 50) ctx.fillText('2 bogies', x + 11, 3);
+  }
+  const ys = new Float32Array(w + 1);
+  for (let li = 0; li < nL; li++) {
+    const s = SENS[li], wv = WIN[s], top = li * lh, base = top + lh * 0.76, Hp = lh * 0.6, gpx = g => g / 1.6 * Hp;
+    if (li) { ctx.strokeStyle = C['ecg-grid2']; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, Math.round(top) + 0.5); ctx.lineTo(w, Math.round(top) + 0.5); ctx.stroke(); }
+    /* seuil de choc */
+    const yThr = Math.round(base - gpx(D.thr.apeak)) + 0.5;
+    ctx.strokeStyle = C.serious; ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.moveTo(0, yThr); ctx.lineTo(w, yThr); ctx.stroke(); ctx.globalAlpha = 1;
+    const i0 = Math.max(0, upper(wv.e, t0) - 2), i1 = upper(wv.t, t);
+    const ds = []; for (let q = i0; q < i1; q++) ds.push(wv.d[q]);
+    ds.sort((a, b) => a - b);
+    const medD = ds.length ? ds[ds.length >> 1] : 1.2, bw = clamp(medD / spp / 12, 0.55, 3.2);
+    let j = i0, kb = i0;
+    for (let px = 0; px <= w; px++) {
+      const tau = t0 + px * spp;
+      while (j < i1 && wv.e[j] < tau) j++;
+      let y = 0;
+      if (j < i1 && wv.t[j] <= tau) y += noise(tau / spp) * gpx(wv.r[j]);
+      while (kb < i1 && X(wv.m[kb]) < px - 7.6 * bw) kb++;
+      for (let q = kb; q < i1; q++) { if (wv.m[q] > t) break; const xm = X(wv.m[q]); if (xm > px + 6.2 * bw) break; y += qrs((px - xm) / bw) * gpx(wv.a[q]); }
+      ys[px] = base - y;
+    }
+    ctx.save(); ctx.beginPath(); ctx.rect(0, top + 1, w, lh - 1); ctx.clip();
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    if (dark) { ctx.shadowColor = C['ecg-trace']; ctx.shadowBlur = 5; }
+    ctx.strokeStyle = C['ecg-trace']; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, ys[0]); for (let px = 1; px <= w; px++) ctx.lineTo(px, ys[px]); ctx.stroke();
+    ctx.textBaseline = 'top'; ctx.textAlign = 'left'; ctx.font = '600 10px system-ui,sans-serif';
+    for (let q = i0; q < i1; q++) {
+      if (wv.m[q] > t) break;
+      const tone = wv.al[q] > 0 ? 'crit' : (wv.z[q] != null && wv.z[q] >= 2 ? 'serious' : null);
+      if (!tone) continue;
+      const xm = X(wv.m[q]), a = Math.max(0, Math.floor(xm - 6.2 * bw)), b = Math.min(w, Math.ceil(xm + 7.6 * bw));
+      if (b <= 0 || a >= w) continue;
+      if (dark) ctx.shadowColor = C[tone];
+      ctx.strokeStyle = C[tone]; ctx.lineWidth = 2.3; ctx.beginPath(); ctx.moveTo(a, ys[a]); for (let px = a + 1; px <= b; px++) ctx.lineTo(px, ys[px]); ctx.stroke();
+      if (wv.al[q] === 2 || gpx(wv.a[q]) > lh * 0.72) { ctx.shadowBlur = 0; ctx.fillStyle = C[tone]; ctx.fillText(`${gpx(wv.a[q]) > lh * 0.72 ? '▲ ' : ''}${F2.format(wv.a[q])} g`, Math.min(xm + 5, w - 46), top + 3); if (dark) ctx.shadowBlur = 5; }
+    }
+    ctx.restore();
+    /* périodes sans mesure */
+    ctx.font = '10.5px system-ui,sans-serif'; ctx.fillStyle = C['ecg-ink']; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    let prevE = i0 > 0 ? wv.e[i0 - 1] : -Infinity;
+    const gaps = [];
+    for (let q = i0; q < i1; q++) { if (wv.t[q] - prevE > 3) gaps.push([prevE, wv.t[q]]); prevE = Math.max(prevE, wv.e[q]); }
+    if (t - prevE > 3) gaps.push([prevE, t]);
+    for (const [ga, gb] of gaps) {
+      const xa = Math.max(0, X(ga)), xb = Math.min(w, X(gb));
+      if (xb - xa < 80) continue;
+      const trm = trainAt((Math.max(ga, t0) + Math.min(gb, t)) / 2);
+      ctx.fillText(trm.v < 1 ? 'à l’arrêt' : (s.startsWith('B2') && trm.v < 16 ? 'muet sous 15 km/h' : 'pas de mesure'), (xa + xb) / 2, base - 5);
+    }
+    /* point lumineux au présent */
+    ctx.fillStyle = C['ecg-trace']; ctx.beginPath(); ctx.arc(w - 3, ys[w], 3, 0, Math.PI * 2); ctx.fill();
+  }
+  /* rémanence à gauche */
+  const g = ctx.createLinearGradient(0, 0, w * 0.22, 0);
+  g.addColorStop(0, `rgba(${C['ecg-fade']},0.92)`); g.addColorStop(1, `rgba(${C['ecg-fade']},0)`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w * 0.22, hh - axisH);
+  /* axe du temps */
+  ctx.fillStyle = C['ecg-ink']; ctx.font = '10px system-ui,sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  const step = [2, 5, 10, 15, 30, 60, 120, 300].find(s => s / spp >= 110) || 600;
+  for (let k = Math.ceil((D.t0 + t0) / step) * step; k - D.t0 <= t; k += step) { const x = X(k - D.t0); if (x > 24 && x < w - 30) ctx.fillText(clock(k - D.t0), x, hh - axisH / 2); }
+  ctx.textAlign = 'right'; ctx.fillText('maintenant', w - 4, hh - axisH / 2);
+}
+function updateLeads(t) {
+  for (const s of SENS) {
+    const svv = sensorState(s, t);
+    setTxt(leadVals[s], svv ? `pic ${F2.format(svv.a)} g · z ${sgn(svv.z)}` : '–');
+  }
+  const w = WIN[SENS[0]], i = upper(w.e, t) - 1, tr = trainAt(t);
+  setTxt(E('bpm'), i >= 0 && t - w.e[i] < 8 && tr.v >= 1 ? F0.format(60 / w.d[i]) : '–');
+}
+
+/* =================================================================== carte 2D */
+let map = null, canvasR = null, baseL = null, casing = null, trainMk = null, trainArr = null;
+const segLines = [], segKey = [], stopMks = [], evMk = [], zoneMk = new Map();
+const BASES = {
+  light: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', 'Esri, HERE, Garmin, © OpenStreetMap', 16],
+  dark: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', 'Esri, HERE, Garmin, © OpenStreetMap', 16],
+  sat: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', 'Esri, Maxar, Earthstar Geographics', 18],
+};
+function setBase() {
+  if (!map) return;
+  const k = st.sat ? 'sat' : st.theme;
+  if (baseL && baseL.__k === k) return;
+  if (baseL) map.removeLayer(baseL);
+  const [url, attr, nz] = BASES[k];
+  baseL = L.tileLayer(url, {maxZoom: 19, maxNativeZoom: nz, attribution: attr});
+  baseL.__k = k; baseL.addTo(map); baseL.bringToBack();
+}
+function pkToLL(pk) { const u = clamp(pk / STEP, 0, NL - 1), i = Math.min(NL - 2, Math.floor(u)), f = u - i; return [lerp(LINE[i][0], LINE[i + 1][0], f), lerp(LINE[i][1], LINE[i + 1][1], f)]; }
+function bearing(pk) {
+  const i = clamp(Math.round(pk / STEP), 0, NL - 1), a = LINE[Math.max(0, i - 4)], b = LINE[Math.min(NL - 1, i + 4)];
+  return Math.atan2((b[1] - a[1]) * Math.cos(a[0] * Math.PI / 180), b[0] - a[0]) * 180 / Math.PI;
+}
+function segTip(s) {
+  const box = h('div', {class: 'tipc'}, h('b', {text: `${pkR(s.pk0, s.pk1)} m`}));
+  for (const [k, lbl] of [['1', '→ vers l’est'], ['-1', '← vers l’ouest']]) {
+    const d = s.d[k]; if (!d) continue;
+    box.append(h('div', {class: 'tipr'}, h('span', {class: 'tipd', text: lbl}),
+      h('span', {class: 'num', text: `Vrms ${F3.format(d.vrms_med)} g · attendu ${d.vrms_pred_med != null ? F3.format(d.vrms_pred_med) : '–'} g · z ${sgn(d.z_med)}`}),
+      h('span', {class: 'tips', text: `${d.criticite} · ${d.classe_ia} · ${d.comparaison}`}),
+      h('span', {class: 'tips num', text: `${d.n_trips} passage${d.n_trips > 1 ? 's' : ''} · ${F0.format(d.speed_med)} km/h · pic max ${F2.format(d.apeak_max)} g · Drel ${F3.format(d.drel_pass)}`})));
+  }
+  return box;
+}
+function evTip(e) {
+  return h('div', {class: 'tipc'}, h('b', {text: `${eLabel(e.cls)} · PK ${F0.format(e.pk)}`}),
+    h('span', {class: 'tips num', text: `${e.heure} · passage ${e.ps} · ${F0.format(e.v)} km/h · ${e.sensors.join(' + ')}`}));
+}
+function zoneCard(z) {
+  const t = st.t, v = zoneVerdict(z, t) || z.verdict, p = vPrio(v), hm = clock(t);
+  const evs = EVENTS.filter(e => e.zone === z.zone && e.t <= t), n2 = evs.filter(e => e.cls === '2 bogies (voie)').length;
+  const box = h('div', {class: 'zc'}, h('div', {class: 'zc-h', 'data-tone': vTone(v)}, h('span', {class: 'pbadge', text: 'P' + p}), h('b', {text: v})),
+    h('p', {class: 'num', text: `${pkR(z.pk0, z.pk1)} m · ${vInfo(v)[2]}`}),
+    h('p', {text: `${evs.length} évènement${evs.length > 1 ? 's' : ''} jusqu’ici, dont ${n2} vu${n2 > 1 ? 's' : ''} par les 2 bogies`}));
+  const jr = (z.journal || []).filter(j => j[0] <= hm).slice(-4);
+  if (jr.length) box.append(h('ol', null, jr.map(j => h('li', {text: `${j[0]} · passage ${j[1]} · ${j[2]}`}))));
+  return box;
+}
+function initMap() {
+  if (typeof L === 'undefined') { E('map').append(h('div', {class: 'v3-msg', text: 'Carte indisponible : la bibliothèque Leaflet n’a pas pu être chargée (connexion internet nécessaire).'})); return; }
+  map = L.map('map', {zoomControl: true, zoomSnap: 0.25, wheelPxPerZoomLevel: 90, preferCanvas: true});
+  canvasR = L.canvas({tolerance: 6, padding: 0.4});
+  setBase();
+  map.fitBounds(L.latLngBounds(LINE), {padding: [24, 24]});
+  casing = L.polyline(LINE, {renderer: canvasR, color: C.casing, weight: 11, opacity: 0.95, interactive: false, lineJoin: 'round', lineCap: 'round'}).addTo(map);
+  SEGS.forEach(s => {
+    const pl = L.polyline(s.pts, {renderer: canvasR, color: C.neutral, weight: 6, opacity: 1, lineCap: 'round', lineJoin: 'round'});
+    pl.bindTooltip(() => segTip(s), {sticky: true, direction: 'top', offset: [0, -10], className: 'tip', opacity: 1});
+    pl.on('mouseover', () => pl.setStyle({weight: 10}));
+    pl.on('mouseout', () => pl.setStyle({weight: pl.__w || 6}));
+    pl.addTo(map); segLines.push(pl); segKey.push('');
+  });
+  STOPS.forEach((s, i) => {
+    const up = i % 2 === 1;
+    const m = L.circleMarker([s.lat, s.lon], {renderer: canvasR, radius: 6, color: C.ink, weight: 2, fillColor: C.surface, fillOpacity: 1})
+      .bindTooltip(`${stopName(s)} · ${kmPk(s.pk)}`, {permanent: true, direction: up ? 'top' : 'bottom', offset: [0, up ? -8 : 8], className: 'stop-lbl'}).addTo(map);
+    stopMks.push(m);
+  });
+  EVENTS.forEach(e => {
+    const tone = ETONE[e.cls], imp = tone === 'crit' || tone === 'serious';
+    const m = L.circleMarker([e.lat, e.lon], {renderer: canvasR, radius: imp ? 6 : 4, color: C.surface, weight: 1.5, fillColor: C[tone], fillOpacity: 1});
+    m.bindTooltip(() => evTip(e), {direction: 'top', className: 'tip', opacity: 1});
+    m.__on = false; m.__tone = tone; evMk.push(m);
+  });
+  trainMk = L.marker(pkToLL(FR[0][1]), {icon: L.divIcon({className: 'trn', html: TRAIN_HTML, iconSize: null}), interactive: false, keyboard: false, zIndexOffset: 1000}).addTo(map);
+  trainArr = trainMk.getElement().querySelector('.arr');
+  map.on('dragstart', () => setFollow(false));
+  paintSegments(true);
+}
+function themeMap() {
+  setBase();
+  casing.setStyle({color: C.casing});
+  stopMks.forEach(m => m.setStyle({color: C.ink, fillColor: C.surface}));
+  evMk.forEach(m => m.setStyle({color: C.surface, fillColor: C[m.__tone]}));
+  paintSegments(true);
+}
+function paintSegments(force) {
+  if (!map) return;
+  const L0 = LAYERS[st.layer], t = st.t;
+  SEGS.forEach((s, i) => {
+    const k = segClass(s, L0, st.dir), rev = segRevealed(i, t);
+    let col, w, op;
+    if (!rev) { col = C.neutral; w = 3; op = 0.55; }
+    else if (k < 0) { col = C.grid; w = 4; op = 1; }
+    else { col = C[L0.classes[k][1]]; w = 6; op = 1; }
+    const key = col + w + op;
+    if (!force && key === segKey[i]) return;
+    segKey[i] = key; segLines[i].__w = w;
+    segLines[i].setStyle({color: col, weight: w, opacity: op});
+  });
+}
+function setFollow(on, zoom) {
+  st.follow = on;
+  E('btnFollow').setAttribute('aria-pressed', String(on));
+  if (on && zoom && map) map.flyTo(pkToLL(trainAt(st.t).pk), Math.max(map.getZoom(), 16), {duration: 0.8});
+}
+function update2DTrain(tr) {
+  if (!map) return;
+  trainMk.setLatLng(pkToLL(tr.pk));
+  if (trainArr) trainArr.style.transform = `rotate(${(bearing(tr.pk) + (tr.dir < 0 ? 180 : 0)).toFixed(1)}deg)`;
+}
+function update2D(tr, t) {
+  if (!map) return;
+  paintSegments(false);
+  for (const z of ZONES) {
+    const v = z.tKnown <= t ? zoneVerdict(z, t) : null, p = vPrio(v), show = !!v && (p <= 3 || st.showIso);
+    let m = zoneMk.get(z.zone);
+    if (!show) { if (m && m.__on) { map.removeLayer(m); m.__on = false; } continue; }
+    if (!m) {
+      const el = h('div', {class: 'zb', role: 'button', tabindex: '0'}, h('i'), h('b'));
+      m = L.marker([z.lat, z.lon], {icon: L.divIcon({className: 'zmk', html: el, iconSize: null}), keyboard: false, riseOnHover: true});
+      m.__el = el; m.bindPopup(() => zoneCard(z), {maxWidth: 330});
+      zoneMk.set(z.zone, m);
+    }
+    if (!m.__on) { m.addTo(map); m.__on = true; }
+    if (m.__v !== v) {
+      m.__el.dataset.tone = vTone(v); m.__el.firstChild.innerHTML = IC[vInfo(v)[3]] || IC.surv; m.__el.lastChild.textContent = 'P' + p;
+      m.__el.title = `${v} · ${pkR(z.pk0, z.pk1)}`; m.__el.setAttribute('aria-label', m.__el.title);
+      m.setZIndexOffset(p === 1 ? 900 : p === 2 ? 600 : 300);
+      m.__v = v;
+    }
+  }
+  EVENTS.forEach((e, i) => {
+    const m = evMk[i], show = e.t <= t && (m.__tone === 'crit' || m.__tone === 'serious' || st.showIso);
+    if (show !== m.__on) { if (show) m.addTo(map); else map.removeLayer(m); m.__on = show; }
+  });
+  if (st.follow && st.mode === '2d') {
+    const ll = L.latLng(pkToLL(tr.pk));
+    if (!map.getBounds().pad(-0.28).contains(ll)) map.panTo(ll, {animate: true, duration: 0.7, noMoveStart: true});
+  }
+}
+function flash2D(e) {
+  if (!map || st.mode !== '2d') return;
+  const m = L.marker([e.lat, e.lon], {icon: L.divIcon({className: 'evring-w', html: h('div', {class: 'evring', 'data-tone': ETONE[e.cls]}), iconSize: null}), interactive: false, keyboard: false}).addTo(map);
+  setTimeout(() => map.removeLayer(m), 1600);
+}
+
+/* =================================================================== voie 3D (three.js, chargé à la demande) */
+let G3 = null, G3p = null;
+function ensure3D() {
+  if (G3p) return G3p;
+  const msg = E('v3msg'); msg.hidden = false; msg.textContent = 'Chargement de la vue 3D…';
+  G3p = (async () => {
+    const THREE = await import('three');
+    const {OrbitControls} = await import('three/addons/controls/OrbitControls.js');
+    const {CSS2DRenderer, CSS2DObject} = await import('three/addons/renderers/CSS2DRenderer.js');
+    G3 = make3D(THREE, OrbitControls, CSS2DRenderer, CSS2DObject);
+    msg.hidden = true;
+    return true;
+  })().catch(err => {
+    console.error(err);
+    msg.textContent = 'Vue 3D indisponible : elle a besoin de WebGL et d’une connexion internet (three.js).';
+    G3p = null; G3 = null;
+    return false;
+  });
+  return G3p;
+}
+function make3D(THREE, OrbitControls, CSS2DRenderer, CSS2DObject) {
+  const host = E('view3d');
+  const renderer = new THREE.WebGLRenderer({antialias: true, logarithmicDepthBuffer: true});
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.domElement.className = 'gl3d';
+  host.prepend(renderer.domElement);
+  const labels = new CSS2DRenderer();
+  labels.domElement.className = 'labels3d';
+  host.append(labels.domElement);
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0xdbe7f2, 300, 2600);
+  const camera = new THREE.PerspectiveCamera(46, 1, 1, 40000);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  Object.assign(controls, {enableDamping: true, dampingFactor: 0.08, maxPolarAngle: Math.PI * 0.47, minDistance: 12, maxDistance: 9000, enabled: false});
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x7d8578, 1.15); scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(-700, 1000, 500); scene.add(sun);
+
+  /* projection locale en mètres, tracé lissé */
+  let la0 = 0, lo0 = 0;
+  for (const p of LINE) { la0 += p[0]; lo0 += p[1]; }
+  la0 /= NL; lo0 /= NL;
+  const kx = 111320 * Math.cos(la0 * Math.PI / 180), kz = 110540;
+  let P = LINE.map(p => [(p[1] - lo0) * kx, -(p[0] - la0) * kz]);
+  for (let it = 0; it < 3; it++) {
+    const Q = P.map(p => [p[0], p[1]]);
+    for (let i = 2; i < NL - 2; i++) for (const c of [0, 1]) Q[i][c] = (P[i - 2][c] + P[i - 1][c] + P[i][c] + P[i + 1][c] + P[i + 2][c]) / 5;
+    P = Q;
+  }
+  const TX = new Float64Array(NL), TZ = new Float64Array(NL);
+  for (let i = 0; i < NL; i++) { const a = P[Math.max(0, i - 2)], b = P[Math.min(NL - 1, i + 2)], dx = b[0] - a[0], dz = b[1] - a[1], n = Math.hypot(dx, dz) || 1; TX[i] = dx / n; TZ[i] = dz / n; }
+  const at = (pk, off = 0) => {
+    const u = clamp(pk / STEP, 0, NL - 1), i = Math.min(NL - 2, Math.floor(u)), f = u - i;
+    let ux = lerp(TX[i], TX[i + 1], f), uz = lerp(TZ[i], TZ[i + 1], f); const n = Math.hypot(ux, uz) || 1; ux /= n; uz /= n;
+    return {x: lerp(P[i][0], P[i + 1][0], f) - uz * off, z: lerp(P[i][1], P[i + 1][1], f) + ux * off, ux, uz};
+  };
+  let cx = 0, cz = 0; for (const p of P) { cx += p[0]; cz += p[1]; } cx /= NL; cz /= NL;
+  let ext = 0; for (const p of P) ext = Math.max(ext, Math.hypot(p[0] - cx, p[1] - cz));
+
+  function quadStrip(pkA, pkB, offL, offR, y, step) {
+    const N = Math.max(1, Math.ceil((pkB - pkA) / step)), pos = new Float32Array((N + 1) * 6), uv = new Float32Array((N + 1) * 4), idx = [];
+    for (let k = 0; k <= N; k++) {
+      const pk = pkA + (pkB - pkA) * k / N, a = at(pk, offL), b = at(pk, offR);
+      pos.set([a.x, y, a.z, b.x, y, b.z], k * 6); uv.set([0, k / N, 1, k / N], k * 4);
+      if (k < N) { const i = 2 * k; idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  }
+  function wallGeo(pkA, pkB, off, y0, y1) {
+    const N = Math.max(1, Math.ceil((pkB - pkA) / 2.5)), pos = new Float32Array((N + 1) * 6), uv = new Float32Array((N + 1) * 4), idx = [];
+    for (let k = 0; k <= N; k++) {
+      const p = at(pkA + (pkB - pkA) * k / N, off);
+      pos.set([p.x, y0, p.z, p.x, y1, p.z], k * 6); uv.set([k / N, 0, k / N, 1], k * 4);
+      if (k < N) { const i = 2 * k; idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
+    return g;
+  }
+  const M3 = {
+    ground: new THREE.MeshLambertMaterial(), embank: new THREE.MeshLambertMaterial(), ballast: new THREE.MeshLambertMaterial(),
+    sleeper: new THREE.MeshLambertMaterial(), rail: new THREE.MeshLambertMaterial(), platform: new THREE.MeshLambertMaterial(),
+    strip: new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.DoubleSide}),
+    halo: new THREE.MeshBasicMaterial({vertexColors: true, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide}),
+    body: new THREE.MeshLambertMaterial({color: 0xf2f4f6}), win: new THREE.MeshLambertMaterial({color: 0x1b2430}),
+    stripe: new THREE.MeshLambertMaterial({color: 0x257de0}), roof: new THREE.MeshLambertMaterial({color: 0xc5ccd4}),
+    bogie: new THREE.MeshLambertMaterial({color: 0x2a2d32}),
+    shadow: new THREE.MeshBasicMaterial({color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false}),
+    lightW: new THREE.MeshBasicMaterial({color: 0xfff4cc}), lightR: new THREE.MeshBasicMaterial({color: 0xff3b30}),
+  };
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000), M3.ground);
+  ground.rotation.x = -Math.PI / 2; ground.position.set(cx, 0, cz); scene.add(ground);
+  /* quadrillage discret de 50 m au sol : donne l'échelle et la sensation de vitesse */
+  const gs = Math.ceil((ext * 2 + 4000) / 1000) * 1000, grid = new THREE.GridHelper(gs, gs / 50, 0x2f3b4a, 0x2f3b4a);
+  grid.material.transparent = true; grid.material.depthWrite = false; grid.position.set(cx, 0.02, cz); scene.add(grid);
+  scene.add(new THREE.Mesh(quadStrip(0, L_PK, -7.5, 7.5, 0.06, STEP), M3.embank));
+  const OFFS = {'1': 2.1, '-1': -2.1};
+  for (const off of Object.values(OFFS)) {
+    scene.add(new THREE.Mesh(quadStrip(0, L_PK, off - 1.75, off + 1.75, 0.14, STEP), M3.ballast));
+    for (const r of [-0.72, 0.72]) scene.add(new THREE.Mesh(quadStrip(0, L_PK, off + r - 0.07, off + r + 0.07, 0.46, STEP), M3.rail));
+  }
+  {
+    const SL = 1.3, nS = Math.floor(L_PK / SL) + 1;
+    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(2.5, 0.14, 0.26), M3.sleeper, nS * 2);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+    let j = 0;
+    for (const off of Object.values(OFFS)) for (let k = 0; k < nS; k++) {
+      const p = at(k * SL, off); eu.set(0, Math.atan2(-p.ux, -p.uz), 0); q.setFromEuler(eu); v.set(p.x, 0.27, p.z); m4.compose(v, q, one); mesh.setMatrixAt(j++, m4);
+    }
+    mesh.instanceMatrix.needsUpdate = true; scene.add(mesh);
+  }
+  /* bandes colorées entre les rails (une par sens) */
+  const strips = {};
+  for (const k of ['1', '-1']) { const m = new THREE.Mesh(new THREE.BufferGeometry(), M3.strip), hm = new THREE.Mesh(new THREE.BufferGeometry(), M3.halo); scene.add(m, hm); strips[k] = {m, hm, off: OFFS[k]}; }
+  /* vue d'ensemble : la voie à 2 × 3 m est invisible de 5 km, on la double d'un ruban large (un par sens) sur fond neutre */
+  const ribbonBase = new THREE.Mesh(quadStrip(0, L_PK, -32, 32, 0.3, STEP), new THREE.MeshBasicMaterial({color: 0x888888, transparent: true, opacity: 0.6, depthWrite: false}));
+  ribbonBase.visible = false; scene.add(ribbonBase);
+  for (const k of ['1', '-1']) { const wm = new THREE.Mesh(new THREE.BufferGeometry(), M3.strip); wm.visible = false; wm.renderOrder = 1; scene.add(wm); strips[k].wm = wm; }
+  let stripKey = '';
+  function setGeom(mesh, pos, col, idx) {
+    const g = new THREE.BufferGeometry();
+    if (pos.length) { g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); }
+    mesh.geometry.dispose(); mesh.geometry = g;
+  }
+  function buildStrips(t) {
+    const L0 = LAYERS[st.layer], nRev = st.reveal ? (t >= T_LAST ? -2 : upper(SEEN_SORTED, t)) : -1;
+    const key = [st.layer, st.dir, nRev, st.theme].join('|');
+    if (key === stripKey) return;
+    stripKey = key;
+    const c = new THREE.Color();
+    for (const k of ['1', '-1']) {
+      const S0 = strips[k], pos = [], col = [], idx = [], hp = [], hc = [], hi = [], wp = [], wc = [], wo = S0.off > 0 ? 16 : -16;
+      let n = 0;
+      if (st.dir === 'both' || st.dir === k) SEGS.forEach((s, i) => {
+        if (!segRevealed(i, t)) return;
+        const d = s.d[k]; if (!d) return;
+        const ci = L0.idx(d); if (ci < 0 || L0.classes[ci][2]) return;
+        c.set(C[L0.classes[ci][1]]);
+        const sub = 4;
+        for (let q = 0; q <= sub; q++) {
+          const pk = s.pk0 + (s.pk1 - s.pk0) * q / sub, a = at(pk, S0.off - 0.62), b = at(pk, S0.off + 0.62), ha = at(pk, S0.off - 2.3), hb = at(pk, S0.off + 2.3);
+          pos.push(a.x, 0.21, a.z, b.x, 0.21, b.z); hp.push(ha.x, 0.17, ha.z, hb.x, 0.17, hb.z);
+          col.push(c.r, c.g, c.b, c.r, c.g, c.b); hc.push(c.r, c.g, c.b, c.r, c.g, c.b);
+          const wa = at(pk, wo - 13), wb = at(pk, wo + 13); wp.push(wa.x, 0.6, wa.z, wb.x, 0.6, wb.z); wc.push(c.r, c.g, c.b, c.r, c.g, c.b);
+        }
+        for (let q = 0; q < sub; q++) { const a = n + 2 * q; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); hi.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+        n += 2 * (sub + 1);
+      });
+      setGeom(S0.m, pos, col, idx); setGeom(S0.hm, hp, hc, hi); setGeom(S0.wm, wp, wc, idx.slice());
+    }
+  }
+  /* quais et étiquettes des arrêts (avec la distance, comme les zones) */
+  const stopObjs = STOPS.map(s => {
+    for (const side of [1, -1]) { const p = at(s.pk, side * 5.6), b = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.95, 64), M3.platform); b.position.set(p.x, 0.48, p.z); b.rotation.y = Math.atan2(p.ux, p.uz); scene.add(b); }
+    const em = h('span'), el = h('div', {class: 'stl'}, h('div', null, h('b', {text: stopName(s)}), em));
+    const p = at(s.pk, 0), o = new CSS2DObject(el);
+    o.center.set(0.5, 1); o.position.set(p.x, 7, p.z); scene.add(o);
+    return {s, o, el, em};
+  });
+  /* zones à risque : pilier lumineux, murs translucides, étiquette avec distance */
+  const gcv = document.createElement('canvas'); gcv.width = 4; gcv.height = 64;
+  { const g2 = gcv.getContext('2d'), gr = g2.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(255,255,255,0.85)'); g2.fillStyle = gr; g2.fillRect(0, 0, 4, 64); }
+  const gradTex = new THREE.CanvasTexture(gcv);
+  const zoneObjs = [];
+  for (const z of ZONES) {
+    if (!z.states.some(s => vPrio(s[1]) <= 3)) continue;
+    const c0 = at(z.pkc, 0), grp = new THREE.Group();
+    const pm = new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide});
+    const gm = new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide});
+    const wm = new THREE.MeshBasicMaterial({color: 0xffffff, map: gradTex, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide});
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 60, 18, 1, true), pm); pillar.position.set(c0.x, 30, c0.z);
+    const glow = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 60, 24, 1, true), gm); glow.position.copy(pillar.position);
+    grp.add(pillar, glow, new THREE.Mesh(wallGeo(z.pk0, z.pkEnd, -4.6, 0.2, 3.4), wm), new THREE.Mesh(wallGeo(z.pk0, z.pkEnd, 4.6, 0.2, 3.4), wm));
+    scene.add(grp);
+    const pb = h('span', {class: 'pbadge'}), vb = h('b'), em = h('em');
+    const el = h('div', {class: 'zl3'}, h('div', {class: 'zl'}, pb, h('div', null, vb, h('span', {class: 'num', text: pkR(z.pk0, z.pk1)}), em)));
+    const lab = new CSS2DObject(el); lab.center.set(0.5, 1); lab.position.set(c0.x, 17, c0.z); scene.add(lab);
+    zoneObjs.push({z, grp, lab, el, pb, vb, em, pm, gm, wm, glow, pulse: 0, lastV: null});
+  }
+  /* rame : 3 voitures, la première porte les capteurs */
+  function car(cabFront, cabBack) {
+    const g = new THREE.Group();
+    const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+    add(new THREE.BoxGeometry(2.65, 2.85, 15.8), M3.body, 0, 2.3, 0);
+    add(new THREE.BoxGeometry(2.69, 0.92, 13.6), M3.win, 0, 2.75, 0);
+    add(new THREE.BoxGeometry(2.7, 0.2, 15.82), M3.stripe, 0, 1.45, 0);
+    add(new THREE.BoxGeometry(2.25, 0.26, 15.0), M3.roof, 0, 3.85, 0);
+    for (const zb of [-5.5, 5.5]) add(new THREE.BoxGeometry(2.0, 0.55, 2.6), M3.bogie, 0, 0.66, zb);
+    add(new THREE.PlaneGeometry(3.4, 16.8), M3.shadow, 0, 0.5, 0).rotation.x = -Math.PI / 2;
+    const lights = {};
+    for (const [end, has] of [[1, cabFront], [-1, cabBack]]) {
+      if (!has) continue;
+      add(new THREE.BoxGeometry(2.3, 1.15, 0.06), M3.win, 0, 2.7, end * 7.92);
+      lights[end] = [-0.85, 0.85].map(x => add(new THREE.BoxGeometry(0.34, 0.2, 0.06), M3.lightW, x, 1.15, end * 7.94));
+    }
+    g.userData.lights = lights; scene.add(g);
+    return g;
+  }
+  const cars = [car(true, false), car(false, false), car(false, true)];
+  const rings = {};
+  const ringGeo = new THREE.RingGeometry(1.8, 2.8, 40);
+  for (const [k, zl] of [['B1', 5.5], ['B2', -5.5]]) {
+    const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({color: 0x0aac23, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide}));
+    m.rotation.x = -Math.PI / 2; m.position.set(0, 0.55, zl); cars[0].add(m); rings[k] = {m, flash: 0};
+  }
+  const trSpan = h('span', {class: 'num'});
+  const trLab = new CSS2DObject(h('div', {class: 'trl'}, h('div', null, h('b', {text: 'Rame instrumentée'}), trSpan)));
+  trLab.center.set(0.5, 1); trLab.position.set(0, 6.4, 0); cars[0].add(trLab);
+  const beacon = new THREE.Mesh(new THREE.CylinderGeometry(24, 24, 700, 24, 1, true), new THREE.MeshBasicMaterial({color: 0x257de0, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide}));
+  beacon.visible = false; scene.add(beacon);
+
+  let cam = st.cam, first = true;
+  const look = new THREE.Vector3(), want = new THREE.Vector3(), wantLook = new THREE.Vector3(), prevTrain = new THREE.Vector3(), tp = new THREE.Vector3(), dv = new THREE.Vector3();
+  function setCam(m) {
+    cam = m; controls.enabled = m === 'free';
+    if (m === 'free') { controls.target.copy(look); controls.update(); }
+    beacon.visible = m === 'overview';
+    ribbonBase.visible = m === 'overview'; for (const k in strips) strips[k].wm.visible = m === 'overview';
+  }
+  function place(g, pk, off) { const p = at(pk, off); g.position.set(p.x, 0, p.z); g.rotation.y = Math.atan2(p.ux, p.uz); }
+  function update(tr, dt) {
+    const off = OFFS[tr.dir > 0 ? '1' : '-1'], pkA = tr.pk - 5.5, east = tr.dir > 0;
+    place(cars[0], pkA, off); place(cars[1], pkA - 16.2, off); place(cars[2], pkA - 32.4, off);
+    for (const l of cars[0].userData.lights[1] || []) l.material = east ? M3.lightW : M3.lightR;
+    for (const l of cars[2].userData.lights[-1] || []) l.material = east ? M3.lightR : M3.lightW;
+    for (const k in rings) { const r = rings[k]; r.flash = Math.max(0, r.flash - dt / 1.2); const s = 1 + 0.8 * r.flash; r.m.scale.set(s, s, 1); r.m.material.opacity = 0.72 + 0.28 * r.flash; }
+    for (const o of zoneObjs) if (o.pulse > 0) { o.pulse = Math.max(0, o.pulse - dt / 1.6); const s = 1 + 2.2 * o.pulse; o.glow.scale.set(s, 1, s); o.gm.opacity = 0.16 + 0.4 * o.pulse; }
+    const lead = at(east ? pkA + 8 : pkA - 40.4, off), fx = lead.ux * tr.dir, fz = lead.uz * tr.dir, rx = -fz, rz = fx;
+    tp.set(lead.x, 0, lead.z);
+    if (cam === 'follow') {
+      want.set(lead.x - fx * 78 + rx * 8, 24, lead.z - fz * 78 + rz * 8); wantLook.set(lead.x + fx * 60, 0, lead.z + fz * 60);
+      const k = first ? 1 : 1 - Math.exp(-dt * 2.2); camera.position.lerp(want, k); look.lerp(wantLook, k); camera.lookAt(look);
+    } else if (cam === 'free') {
+      if (!first) { dv.subVectors(tp, prevTrain); camera.position.add(dv); controls.target.add(dv); }
+      controls.update(); look.copy(controls.target);
+    } else {
+      want.set(cx, ext * 1.25 + 600, cz + ext * 1.15); wantLook.set(cx, 0, cz);
+      const k = first ? 1 : 1 - Math.exp(-dt * 1.6); camera.position.lerp(want, k); look.lerp(wantLook, k); camera.lookAt(look);
+      beacon.position.set(tp.x, 350, tp.z);
+    }
+    prevTrain.copy(tp); first = false;
+    const cd = camera.position.distanceTo(look);
+    scene.fog.near = cd + 200; scene.fog.far = cd + 2800 + (cam === 'overview' ? ext * 3 : 0);
+    renderer.render(scene, camera); labels.render(scene, camera);
+  }
+  function ringTone(svv) { return svv ? sensTone(svv)[0] : 'neutral'; }
+  function ui(tr, t) {
+    buildStrips(t);
+    const b1 = ringTone(sensorState('B1-TM2', t)), b2a = ringTone(sensorState('B2-TM1', t)), b2b = ringTone(sensorState('B2-TM2', t));
+    rings.B1.m.material.color.set(C[b1]); rings.B2.m.material.color.set(C[(TONE_RANK[b2a] || 0) >= (TONE_RANK[b2b] || 0) ? b2a : b2b]);
+    setTxt(trSpan, `${F0.format(tr.v)} km/h · ${tr.dir > 0 ? 'vers l’est →' : '← vers l’ouest'}`);
+    for (const o of zoneObjs) {
+      const z = o.z, v = z.tKnown <= t ? zoneVerdict(z, t) : null, p = vPrio(v);
+      const {ahead, behind} = zoneAhead(z, tr);
+      /* en suivi, seulement ce qui est devant (≤ 3 km) ou juste derrière : pas d'étiquettes entassées à l'horizon */
+      const near = cam === 'follow' ? ahead < 3000 && behind < 300 : cam === 'overview' ? p === 1 : (p === 1 || Math.abs(z.pkc - tr.pk) < 2200);
+      const vis = !!v && p <= 3 && near;
+      o.grp.visible = vis; o.lab.visible = vis;
+      if (!vis) continue;
+      if (o.lastV !== v) {
+        const col = C[vTone(v)]; o.pm.color.set(col); o.gm.color.set(col); o.wm.color.set(col);
+        o.el.dataset.tone = vTone(v); setTxt(o.pb, 'P' + p); setTxt(o.vb, vShort(v));
+        if (o.lastV && st.playing) o.pulse = 1;
+        o.lastV = v;
+      }
+      setTxt(o.em, ahead > 15 ? 'dans ' + dist(ahead) : behind > 30 ? 'derrière · ' + dist(behind) : 'rame sur la zone');
+      o.el.style.opacity = p === 1 ? '1' : clamp(1.5 - Math.abs(z.pkc - tr.pk) / 1800, 0.4, 1).toFixed(2);
+    }
+    for (const o of stopObjs) {
+      const ahead = (o.s.pk - tr.pk) * tr.dir, far = cam !== 'follow', i = STOPS.indexOf(o.s);
+      const vis = cam === 'overview' ? (i === 0 || i === STOPS.length - 1 || !!o.s.turn) : far || (ahead > -200 && ahead < 2600);
+      o.o.visible = vis; if (!vis) continue;
+      if (cam === 'overview') { setTxt(o.em, kmPk(o.s.pk)); o.el.style.opacity = '1'; continue; }
+      setTxt(o.em, Math.abs(ahead) <= 40 ? (tr.v < 1 ? 'rame à quai' : 'rame en station') : ahead > 0 ? 'dans ' + dist(ahead) : 'derrière · ' + dist(-ahead));
+      o.el.style.opacity = far ? '1' : clamp(1.45 - Math.max(0, ahead) / 2600, 0.5, 1).toFixed(2);
+    }
+  }
+  function theme() {
+    scene.background = new THREE.Color(C.sky); scene.fog.color.set(C.sky);
+    M3.ground.color.set(C.ground); M3.embank.color.set(C.embank); M3.ballast.color.set(C.ballast); M3.sleeper.color.set(C.sleeper);
+    M3.rail.color.set(C.rail); M3.platform.color.set(C.platform); M3.stripe.color.set(C.accent); beacon.material.color.set(C.accent);
+    ribbonBase.material.color.set(C.neutral);
+    const dark = st.theme === 'dark';
+    hemi.intensity = dark ? 1.0 : 1.15; sun.intensity = dark ? 0.85 : 1.5;
+    grid.material.color.set(dark ? 0x2f3b4a : 0xc2cabb); grid.material.opacity = dark ? 0.55 : 0.6;
+    stripKey = ''; for (const o of zoneObjs) o.lastV = null;
+  }
+  function resize() {
+    const w = host.clientWidth, hh = host.clientHeight;
+    if (!w || !hh) return;
+    renderer.setSize(w, hh, false); labels.setSize(w, hh);
+    camera.aspect = w / hh; camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(host);
+  resize(); theme(); setCam(st.cam);
+  return {
+    update, ui, theme, resize, setCam,
+    pulseZone(id) { const o = zoneObjs.find(o => o.z.zone === id); if (o) o.pulse = 1; },
+    flash(s) { const r = rings[s.startsWith('B1') ? 'B1' : 'B2']; if (r) r.flash = 1; },
+  };
+}
+
+/* =================================================================== boucle principale */
+let last = performance.now(), uiAcc = 1;
+function updateUI(tr) {
+  const t = st.t;
+  setTxt(E('clock'), clock(t));
+  const guided = st.playing && st.guided && Math.abs(st.eff - st.speed) / st.speed > 0.2;
+  setTxt(E('guidedLbl'), !guided ? 'Lecture guidée' : st.eff < st.speed ? `Ralenti ×${F0.format(Math.max(1, st.eff))} · alerte` : `Accéléré ×${F0.format(st.eff)} · arrêt`);
+  E('guidedLbl').classList.toggle('on', guided);
+  setTxt(E('clockSub'), `Passage ${tr.pass}/${N_PASS} · ${tr.v < 1 ? 'à l’arrêt' : F0.format(tr.v) + ' km/h'}`);
+  const sc = E('scrub'); if (+sc.value !== t) sc.value = String(t); sc.setAttribute('aria-valuetext', clock(t));
+  updateKPIs(tr, t); updateRight(tr, t); updateBars(t); updateStrip(tr, t); drawTimeline(); updateLeads(t); renderTable(t);
+  if (map) update2D(tr, t);
+  if (G3) G3.ui(tr, t);
+}
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  step(dt);
+  requestAnimationFrame(frame);
+}
+function step(dt) {
+  if (st.playing) {
+    const target = targetSpeed(st.t, trainAt(st.t));
+    st.eff += (target - st.eff) * (1 - Math.exp(-dt * 4));
+    const nt = Math.min(T_END, st.t + dt * st.eff);
+    fireBetween(st.t, nt);
+    st.t = nt;
+    if (st.t >= T_END) setPlaying(false);
+  }
+  const tr = trainAt(st.t);
+  if (st.mode === '2d') update2DTrain(tr);
+  uiAcc += dt;
+  if (uiAcc >= 0.1 || dirty) { uiAcc = 0; dirty = false; updateUI(tr); }
+  if (st.mode === '3d' && G3) G3.update(tr, dt);
+  if (st.playing || ecgDirty) { drawECG(); ecgDirty = false; }
+}
+
+/* =================================================================== démarrage */
+readColors();
+initControls();
+buildRight();
+buildLeads();
+buildGauge();
+buildStrip();
+renderLegend();
+initMap();
+new ResizeObserver(() => { buildStrip(); dirty = true; ecgDirty = true; }).observe(E('stripSvg'));
+new ResizeObserver(() => { ecgDirty = true; dirty = true; }).observe(ecgCv);
+new ResizeObserver(() => { if (map) map.invalidateSize(); }).observe(E('stage'));
+E('tbl').addEventListener('toggle', () => { tblKey = ''; dirty = true; });
+window.__dash = {st, trainAt, setTime, setMode, setPlaying, setLayer, setTheme, step};
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

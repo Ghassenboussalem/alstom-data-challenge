@@ -7,7 +7,7 @@
 * **Priorité 1 – PK 1 800–1 840** : défaut de voie habituel ; alerte sur 6/8 passages, dont 2 vus par les 2 bogies ; statistique : choc ponctuel (2/8 passages, a_peak 1,3 g).
 * **Priorité 1 – PK 5 340–5 440** : défaut de voie habituel ; alerte sur 8/8 passages, dont 8 vus par les 2 bogies ; statistique : choc habituel (6/8 passages, a_peak 2,9 g).
 * **Priorité 1 – PK 5 560–5 620** : défaut de voie habituel ; alerte sur 2/2 passages, dont 2 vus par les 2 bogies ; statistique : choc habituel (2/2 passages, a_peak 2,4 g).
-* **65 tronçons × sens** classés parmi les 15 % les plus sollicités par la statistique sont normaux pour leur vitesse (jumeau).
+* **66 tronçons × sens** classés parmi les 15 % les plus sollicités par la statistique sont normaux pour leur vitesse (jumeau).
 * **Fidélité test-retest** (deux moitiés indépendantes de la nuit) : top 20 commun 15/20 pour le jumeau, 7/20 pour le Vrms brut, 14/20 pour a_peak ; classement d'ensemble ρ = 0,73 (jumeau) contre 0,89 (Vrms).
 * **Calibration** : 1,1 % de fausses alertes par fenêtre normale à z ≥ 2,5 ; 87 % des fenêtres de choc détectées.
 
@@ -16,7 +16,7 @@
 * Signal 200 Hz filtré par un passe-haut de Butterworth à 2 Hz (ordre 4, phase nulle) ; une fenêtre = un capteur × un passage × un tronçon de 20 m.
 * **Vrms** = √(moyenne de ax² + ay² + az²) ; **a_peak** = maximum de la norme ; facteur de crête = a_peak / Vrms.
 * **Choc** : a_peak ≥ 1,01 g (médiane + 4σ robustes) et crête ≥ 4 ; habituel s'il revient sur ≥ 50 % des passages de sa zone.
-* **Drel** = Σ R·(a_RMS/g)²·Δt, R = 1/(1+CV) ; score de criticité = moyenne des rangs de Vrms médian, a_peak P90 et Drel.
+* **Drel** = Σ R·(a_RMS/g)²·Δt, R = 1/(1+CV) ; score de criticité (v2) = moyenne des rangs du niveau vibratoire (Vrms acc1, Vrms acc2, RMS gyromètre), de a_peak P90 et de Drel.
 * **Jumeau** : cible log Vrms ; modèle retenu Gradient Boosting robuste (médiane) (MAE de validation) ; anomalie z = (log(mesuré/attendu) − médiane) / σ robuste, hors échantillon.
 
 ## 3. Variables
@@ -38,7 +38,7 @@
 
 **Contrôle de fuite** : avec la courbure GPS, R² passages jamais vus 0,56 → 0,60, mais MAE endroits jamais vus 0,0267 → 0,0277 g : variable retirée.
 
-**Comparaison au tronçon** (ρ = 0,51) : points chauds confirmés 9, expliqués par l'exploitation 65, anomalies masquées 14, accord normal 599.
+**Comparaison au tronçon** (ρ = 0,54) : points chauds confirmés 9, expliqués par l'exploitation 66, anomalies masquées 14, accord normal 598.
 
 **Multi-agent** : 148 alertes locales → 85 évènements → 3 zones de priorité 1 ; panne simulée de B2-TM2 : 3 fausse(s) zone(s) P1 sans quarantaine, 0 avec.
 

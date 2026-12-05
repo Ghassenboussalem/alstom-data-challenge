@@ -826,7 +826,7 @@ def build(out_dir: str = "outputs", dest: str = "NOTE_DE_SYNTHESE.html") -> str:
     <li><b>a_peak</b> : maximum de la norme du vecteur accélération ; <b>facteur de crête</b> = a_peak / V<sub>rms</sub>.</li>
     <li><b>Choc</b> : a_peak ≥ {num(sh['apeak_thr'], 2, 'g')} (médiane + 4 écarts robustes) <b>et</b> crête ≥ {num(sh['crest_thr'])}. Il est <b>habituel</b> s’il revient sur au moins 50 % des passages de sa zone.</li>
     <li><b>Dommage relatif</b> : D<sub>rel</sub> = Σ R<sub>j</sub> (a<sub>RMS,j</sub>/g)² Δt<sub>j</sub>, avec R = 1/(1+CV) la répétabilité entre passages.</li>
-    <li><b>Score de criticité</b> : moyenne des rangs du V<sub>rms</sub> médian, du P90 de a_peak et de D<sub>rel</sub> ; classes faible, modérée, élevée, critique.</li>
+    <li><b>Score de criticité (v2)</b> : moyenne de trois rangs : niveau vibratoire (V<sub>rms</sub> médian des deux accéléromètres et RMS du gyromètre), P90 de a_peak et D<sub>rel</sub> ; classes faible, modérée, élevée, critique.</li>
    </ul>
   </div>
   <div>
@@ -1036,7 +1036,7 @@ def write_markdown(D, facts, path):
            "* Signal 200 Hz filtré par un passe-haut de Butterworth à 2 Hz (ordre 4, phase nulle) ; une fenêtre = un capteur × un passage × un tronçon de 20 m.",
            "* **Vrms** = √(moyenne de ax² + ay² + az²) ; **a_peak** = maximum de la norme ; facteur de crête = a_peak / Vrms.",
            f"* **Choc** : a_peak ≥ {num(K['seuils']['apeak_thr'], 2, 'g')} (médiane + 4σ robustes) et crête ≥ {num(K['seuils']['crest_thr'])} ; habituel s'il revient sur ≥ 50 % des passages de sa zone.",
-           "* **Drel** = Σ R·(a_RMS/g)²·Δt, R = 1/(1+CV) ; score de criticité = moyenne des rangs de Vrms médian, a_peak P90 et Drel.",
+           "* **Drel** = Σ R·(a_RMS/g)²·Δt, R = 1/(1+CV) ; score de criticité (v2) = moyenne des rangs du niveau vibratoire (Vrms acc1, Vrms acc2, RMS gyromètre), de a_peak P90 et de Drel.",
            f"* **Jumeau** : cible log Vrms ; modèle retenu {model_label(best)} (MAE de validation) ; anomalie z = (log(mesuré/attendu) − médiane) / σ robuste, hors échantillon.",
            "", "## 3. Variables", "",
            "* Utilisées : vitesse, accélération longitudinale et sa valeur absolue, sens, bogie et moteur du capteur.",

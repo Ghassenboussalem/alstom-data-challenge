@@ -222,7 +222,7 @@
   <p><code>Drel = Σ R × (Vrms/g)² × duration</code>. Strong shaking counts much more (squared), longer exposure counts more, and <b>R = 1/(1+CV)</b> (repeatability between passes) gives more weight to sections that shake the same way every time. <span class="pill-amber">Relative index — never a lifetime.</span></p>
 
   <h3>Step 7 · Ranking</h3>
-  <p>Score per section and direction = average of the percentile ranks of median Vrms, P90 a_peak and Drel → <b>0 = calmest, 1 = most stressed</b>. Habitual-shock zones are “Critique” automatically. This is what the map colours green → red.</p>
+  <p>Score per section and direction (v2) = average of the percentile ranks of the vibration level (median Vrms of both accelerometers and gyroscope RMS), P90 a_peak and Drel → <b>0 = calmest, 1 = most stressed</b>. Habitual-shock zones are “Critique” automatically. This is what the map colours green → red.</p>
   <h3>Operating regimes (asked by the brief)</h3>
   <p>Every window gets a regime: habitual shock, one-off shock, rare behaviour (isolation forest, 1 %), strong vibration (top 10 %), acceleration, braking, or normal running.</p>
   <figure><img src="outputs/figures/06_regimes.png" alt="Regimes"><figcaption>Operating regimes in the speed / vibration plane.</figcaption></figure>
@@ -277,11 +277,11 @@
   <table>
     <tr><th>Category</th><th class="num">Sections</th><th>Meaning</th></tr>
     <tr><td><b>Confirmed hot spot</b> (stats + AI)</td><td class="num">9</td><td>Shakes a lot <i>and</i> abnormal for the conditions → the shock zones</td></tr>
-    <tr><td><b>Explained by operations</b> (stats only)</td><td class="num">65</td><td>Strong vibration but normal at ~79 km/h → no track maintenance needed <span class="muted">(caveat in §7)</span></td></tr>
+    <tr><td><b>Explained by operations</b> (stats only)</td><td class="num">66</td><td>Strong vibration but normal at ~79 km/h → no track maintenance needed <span class="muted">(caveat in §7)</span></td></tr>
     <tr><td><b>Hidden anomaly</b> (AI only)</td><td class="num">14</td><td>Moderate absolute level but too high for the speed, e.g. PK 6 960 at 16 km/h, PK 1 060 and 1 820 westbound</td></tr>
-    <tr><td>Agreement: normal</td><td class="num">599</td><td>—</td></tr>
+    <tr><td>Agreement: normal</td><td class="num">598</td><td>—</td></tr>
   </table>
-  <p>Rank correlation between the two methods: <b>ρ = 0.51</b> — related but clearly not the same information.</p>
+  <p>Rank correlation between the two methods: <b>ρ = 0.54</b> — related but clearly not the same information.</p>
   <figure><img src="outputs/figures/10_comparaison_stat_ia.png" alt="Stats vs AI"><figcaption>Left: statistical score vs AI anomaly z. Right: the “explained by operations” sections are the fast ones; “hidden anomalies” shake too much for their speed.</figcaption></figure>
 </section>
 
@@ -291,7 +291,7 @@
   <div class="grid">
     <div class="box ok" style="margin:0"><p><b>The AI (digital twin) brings:</b></p>
       <ul>
-        <li><b>Speed normalisation</b>: stops sending maintenance to sections that are just driven fast (65 sections × direction).</li>
+        <li><b>Speed normalisation</b>: stops sending maintenance to sections that are just driven fast (66 sections × direction).</li>
         <li><b>Anomalies the absolute level hides</b> (14 sections × direction), including PK 1 820 westbound: about twice the expected level on every pass.</li>
         <li><b>A reproducible intervention list</b>: on two independent halves of the night, 15 of the top 20 sections are the same (7/20 for raw Vrms), with ≈ 1 % false alarms.</li>
         <li><b>A verdict from the first pass</b> — compatible with on-board, real-time use.</li>
@@ -487,7 +487,7 @@ python -m jupyter notebook DataChallenge_Alstom_Vibrations.ipynb   # then Run Al
     <p>The rear bogie feels the same bumps 11 m after the front bogie (cross-correlation finds 11.0 m, as the GPS does), and the sign flips with the direction of travel.</p></details>
   <details><summary>Are the shock zones switches?</summary>
     <p>Possibly, but we cannot confirm: the GPS coordinates have been relocated (the line crosses buildings on OpenStreetMap). We present it as a hypothesis and ask for the real track plan.</p></details>
-  <details><summary>Is “65 sections explained by speed” solid?</summary>
+  <details><summary>Is “66 sections explained by speed” solid?</summary>
     <p>Partly. The physics supports a strong speed effect (Campbell diagram: resonance crossed near 74 km/h), but at the same spot we can compare speeds on only 6 sections in Friday's data. It needs confirmation with more passes at varied speeds.</p></details>
   <details><summary>Could this run on board the train?</summary>
     <p>Yes in principle: the inputs (speed, acceleration, direction, sensor) are available live, and a verdict is possible from the first pass. A simple table of normal Vrms by speed and sensor could replace the model on an embedded device.</p></details>

@@ -221,7 +221,7 @@
   <p><code>Drel = Σ R × (Vrms/g)² × durée</code>. Une vibration forte compte beaucoup plus (au carré), une exposition longue compte plus, et <b>R = 1/(1+CV)</b> (répétabilité entre passages) donne plus de poids aux tronçons qui vibrent de la même façon à chaque passage. <span class="pill-amber">Indice relatif — jamais une durée de vie.</span></p>
 
   <h3>Étape 7 · Classement</h3>
-  <p>Score par tronçon et par sens = moyenne des rangs centiles du Vrms médian, de l'a_peak P90 et du Drel → <b>0 = le plus calme, 1 = le plus sollicité</b>. Les zones de choc habituel sont classées « Critique » d'office. C'est ce que la carte colore du vert au rouge.</p>
+  <p>Score par tronçon et par sens (v2) = moyenne des rangs centiles du niveau vibratoire (Vrms médian des deux accéléromètres et RMS du gyromètre), de l'a_peak P90 et du Drel → <b>0 = le plus calme, 1 = le plus sollicité</b>. Les zones de choc habituel sont classées « Critique » d'office. C'est ce que la carte colore du vert au rouge.</p>
   <h3>Régimes de fonctionnement (demandés par le sujet)</h3>
   <p>Chaque fenêtre reçoit un régime : choc habituel, choc ponctuel, comportement rare (forêt d'isolement, 1 %), fortes vibrations (10 % les plus fortes), démarrage / accélération, freinage, ou fonctionnement courant.</p>
   <figure><img src="outputs/figures/06_regimes.png" alt="Régimes"><figcaption>Régimes de fonctionnement dans le plan vitesse / niveau vibratoire.</figcaption></figure>
@@ -280,11 +280,11 @@
   <table>
     <tr><th>Catégorie</th><th class="num">Tronçons</th><th>Signification</th></tr>
     <tr><td><b>Point chaud confirmé</b> (stat + IA)</td><td class="num">9</td><td>Vibre beaucoup <i>et</i> anormal pour les conditions → les zones de choc</td></tr>
-    <tr><td><b>Expliqué par l'exploitation</b> (stat seule)</td><td class="num">65</td><td>Vibration forte mais normale vers 79 km/h → pas besoin de maintenance voie <span class="muted">(réserve en section 7)</span></td></tr>
+    <tr><td><b>Expliqué par l'exploitation</b> (stat seule)</td><td class="num">66</td><td>Vibration forte mais normale vers 79 km/h → pas besoin de maintenance voie <span class="muted">(réserve en section 7)</span></td></tr>
     <tr><td><b>Anomalie masquée</b> (IA seule)</td><td class="num">14</td><td>Niveau absolu modéré mais trop élevé pour la vitesse, ex. PK 6 960 à 16 km/h, PK 1 060 et 1 820 sens ouest</td></tr>
-    <tr><td>Accord : normal</td><td class="num">599</td><td>—</td></tr>
+    <tr><td>Accord : normal</td><td class="num">598</td><td>—</td></tr>
   </table>
-  <p>Corrélation de rang entre les deux méthodes : <b>ρ = 0,51</b> — liées, mais clairement pas la même information.</p>
+  <p>Corrélation de rang entre les deux méthodes : <b>ρ = 0,54</b> — liées, mais clairement pas la même information.</p>
   <figure><img src="outputs/figures/10_comparaison_stat_ia.png" alt="Stat vs IA"><figcaption>À gauche : score statistique vs anomalie IA (z). À droite : les tronçons « expliqués par l'exploitation » sont les tronçons rapides ; les « anomalies masquées » vibrent trop pour leur vitesse.</figcaption></figure>
 </section>
 
@@ -294,7 +294,7 @@
   <div class="grid">
     <div class="box ok" style="margin:0"><p><b>L'IA (jumeau numérique) apporte :</b></p>
       <ul>
-        <li><b>La normalisation par la vitesse</b> : on n'envoie plus la maintenance sur des tronçons simplement parcourus vite (65 tronçons × sens).</li>
+        <li><b>La normalisation par la vitesse</b> : on n'envoie plus la maintenance sur des tronçons simplement parcourus vite (66 tronçons × sens).</li>
         <li><b>Les anomalies que le niveau absolu masque</b> (14 tronçons × sens), dont PK 1 820 vers l'ouest : près de 2 fois le niveau attendu à chaque passage.</li>
         <li><b>Une liste d'intervention reproductible</b> : sur deux moitiés indépendantes de la nuit, 15 des 20 premiers tronçons sont les mêmes (7/20 pour le Vrms brut), avec ≈ 1 % de fausses alertes.</li>
         <li><b>Un jugement dès le premier passage</b> — compatible avec un usage embarqué en temps réel.</li>
@@ -490,7 +490,7 @@ python -m jupyter notebook DataChallenge_Alstom_Vibrations.ipynb   # puis Run Al
     <p>Le bogie arrière ressent les mêmes bosses 11 m après le bogie avant (la corrélation trouve 11,0 m, comme le GPS), et le signe s'inverse avec le sens de marche.</p></details>
   <details><summary>Les zones de choc sont-elles des aiguillages ?</summary>
     <p>Peut-être, mais on ne peut pas le confirmer : les coordonnées GPS ont été déplacées (la ligne traverse des bâtiments sur OpenStreetMap). On le présente comme une hypothèse et on demande le vrai plan de voie.</p></details>
-  <details><summary>Les « 65 tronçons expliqués par la vitesse », c'est solide ?</summary>
+  <details><summary>Les « 66 tronçons expliqués par la vitesse », c'est solide ?</summary>
     <p>En partie. La physique soutient un fort effet de la vitesse (diagramme de Campbell : résonance traversée vers 74 km/h), mais au même endroit on ne peut comparer les vitesses que sur 6 tronçons dans les données du vendredi. À confirmer avec plus de passages à vitesses variées.</p></details>
   <details><summary>Est-ce que cela pourrait tourner à bord du train ?</summary>
     <p>Oui en principe : les entrées (vitesse, accélération, sens, capteur) sont disponibles en direct, et un jugement est possible dès le premier passage. Une simple table du Vrms normal par vitesse et par capteur pourrait remplacer le modèle sur un calculateur embarqué.</p></details>
