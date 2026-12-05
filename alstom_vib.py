@@ -2505,3 +2505,20 @@ def residual_breakdown(W: pd.DataFrame, pred, normal, focus, by: str) -> pd.Data
     out = D.groupby([by, "_zone"], observed=True)["_r"].agg(
         n="size", biais=lambda x: float(np.exp(np.median(x))), dispersion=lambda x: robust_sigma(x.to_numpy()))
     return out.unstack("_zone")
+
+
+# ----------------------------------------------------------------------------------------
+# 16. Reglage des hyperparametres (validation spatiale) et cout de calcul
+# ----------------------------------------------------------------------------------------
+def tune_twin(est, X, y, groups, grid: dict) -> pd.DataFrame:
+    """Recherche sur grille des hyperparametres, chaque configuration evaluee par validation
+    croisee sur des blocs spatiaux (jamais de decoupage aleatoire). Retourne MAE / RMSE / R2
+    moyens par configuration, du meilleur au moins bon (MAE)."""
+    import itertools
+    from sklearn.base import clone
+    rows = []
+    for vals in itertools.product(*grid.values()):
+        p = dict(zip(grid, vals))
+        cv, _ = cross_validate(clone(est).set_params(**p), np.asarray(X, float), np.asarray(y, float), groups)
+        rows.append({**p, "MAE": cv["MAE"].mean(), "RMSE": cv["RMSE"].mean(), "R2": cv["R2"].mean()})
+    return pd.DataFrame(rows).sort_values("MAE").reset_index(drop=True)

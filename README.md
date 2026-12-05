@@ -42,11 +42,18 @@ Pipeline complet et reproductible :
 | `outputs/resultats_cles.json`, `outputs/agents_evenements.csv` | Tous les chiffres clés et les évènements du coordinateur (lus par `build_note.py`) |
 | `outputs/rapport_qualite_capteurs.csv` | Bilan qualité par boîtier |
 | `outputs/agents_zones.csv`, `outputs/agents_journal.csv` | Système multi-agent : verdict par zone (priorité, destinataire, passage de décision) et journal du coordinateur |
+| `outputs/cout_calcul_energie.csv`, `outputs/reglage_hyperparametres.csv` | Énergie et durée mesurées, coût du modèle (section 11) ; grille de réglage des hyperparamètres (section 7) |
 | `outputs/figures/` | Figures du notebook (PNG) |
 
 Les données brutes ne sont pas incluses (confidentielles).
 
 ## Exécution
+
+Le notebook est organisé en sections numérotées : 0. mode d'emploi, 1. imports, 2. chargement, 3. qualité et nettoyage, 4. analyse exploratoire, 5. cible et indicateurs, 6. étude statistique, 7. jumeau numérique (modèle IA), 8. détection d'anomalies, 9. comparaison, 10. multi-agent, 11. coût de calcul et impact environnemental, 12. conclusions, 13. livrables, puis des annexes.
+
+`alstom_vib.py` est la boîte à outils du projet : le notebook l'importe (`import alstom_vib as av`) pour rester lisible. Il doit se trouver dans le même dossier que le notebook.
+
+**En local**
 
 ```bash
 pip install -r requirements.txt
@@ -55,9 +62,18 @@ mkdir -p data
 jupyter notebook DataChallenge_Alstom_Vibrations.ipynb   # puis "Run All"
 ```
 
-* Durée : environ 3 minutes pour le dataset du vendredi (2 M d'échantillons).
+**Sur Google Colab**
+
+1. Copier le dossier du projet (le contenu de ce dépôt, plus le dossier `data/` avec les archives reçues) dans Google Drive, par exemple `MyDrive/alstom-data-challenge`.
+2. Ouvrir `DataChallenge_Alstom_Vibrations.ipynb` dans Colab (clic droit dans Drive > Ouvrir avec > Google Colaboratory).
+3. Si besoin, corriger `PROJECT_DIR` dans la cellule de la section 0, puis *Exécution > Tout exécuter*. La cellule monte Drive et installe les dépendances.
+
+**Remarques**
+
+* Durée : quelques minutes pour les sections 1 à 13 (mesurée par le notebook en section 11), plus quelques minutes pour les annexes.
 * Testé avec Python 3.13 (pandas 3.0 / numpy 2.5 / scikit-learn 1.9, et pandas 2.3 / numpy 1.26 / scikit-learn 1.5) et Python 3.10 (pandas 2.3 / numpy 2.2 / scikit-learn 1.7 / folium 0.20).
 * Sous Windows, si `jupyter` n'est pas reconnu : `python -m jupyter notebook`.
+* La mesure d'énergie (section 11) utilise CodeCarbon hors ligne. Sans CodeCarbon, le notebook tourne quand même et ne mesure que la durée.
 * **Ajout du second dataset** : déposer la nouvelle archive dans `data/` et relancer *Run All*. Tous les CSV présents sont traités ensemble. La ligne de référence, les seuils et les modèles sont recalculés. Avec plusieurs journées, le test temporel devient automatiquement « dernière journée ».
 * Les chiffres du texte généré (sections « Synthèse chiffrée », commentaires produits par le code, note de synthèse) se mettent à jour automatiquement. Les commentaires rédigés à la main, dans les cellules de texte, ont été écrits sur le dataset du vendredi.
 
