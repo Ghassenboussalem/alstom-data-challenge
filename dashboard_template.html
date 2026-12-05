@@ -248,6 +248,11 @@ h2.ph{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:upperca
 .tbl th,.tbl td{padding:6px 10px;border-bottom:1px solid var(--grid);text-align:left;white-space:nowrap}
 .tbl th{color:var(--ink2);font-weight:650;position:sticky;top:0;background:var(--surface)}
 .tbl td.n,.tbl th.n{text-align:right;font-variant-numeric:tabular-nums}
+.tbl td.wrap{white-space:normal;min-width:220px}
+.tbl tr.site{cursor:pointer}.tbl tr.site:hover td{background:var(--grid)}
+.rk{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#ffd54f;color:#111;font-weight:800;border:1.5px solid #111}
+.rk.watch{background:var(--grid);color:var(--ink2);border-color:var(--ink2)}
+.dec{font-weight:700;color:var(--crit, #d32f2f)}.dec.watch{color:var(--ink2)}
 .foot{padding:2px 16px 22px;color:var(--ink3);font-size:11.5px;line-height:1.5;max-width:1200px}
 
 /* ---------- couches flottantes de la scène ---------- */
@@ -490,6 +495,13 @@ h2.ph{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:upperca
   </div>
 </section>
 
+<details class="card tbl" id="top10card" open hidden>
+  <summary>Top 10 des sites à inspecter <small>(bilan de la nuit : 4 preuves à poids égaux, sévérité, anomalie pour la vitesse, répétition, confirmation par les 2 bogies ; un clic centre la carte)</small></summary>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th class="n">Rang</th><th>Site</th><th>Décision</th><th>Problème</th><th>Confiance</th><th class="n">Passages en alerte</th><th>Action proposée</th></tr></thead>
+    <tbody id="tbody10"></tbody>
+  </table></div>
+</details>
 <details class="card tbl" id="tbl">
   <summary>Tableau des zones (état au moment du rejeu)</summary>
   <div class="tbl-wrap"><table>
@@ -821,6 +833,24 @@ const st = {t: 0, playing: false, speed: 15, eff: 15, guided: true, mode: '2d', 
   showIso: false, follow: false, sat: false, theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light', cam: 'follow'};
 let dirty = true, ecgDirty = true;
 const E = id => document.getElementById(id);
+function renderTop10(){
+  const S = D.sites || [];
+  if (!S.length) return;
+  E('top10card').hidden = false;
+  const tb = E('tbody10'); tb.textContent = '';
+  S.forEach(t => {
+    const tr = document.createElement('tr'); tr.className = 'site';
+    const w = t.decision === 'Inspecter' ? '' : ' watch';
+    const cells = [[`<span class="rk${w}">${t.rank}</span>`, 'n'], [`PK ${t.pk0} – ${t.pk1} m`, ''], [`<span class="dec${w}">${t.decision}</span>`, ''],
+                   [null, 'wrap', t.prob], [null, '', t.conf], [`${t.n_al}/${t.n_pass}`, 'n'], [null, 'wrap', t.action]];
+    cells.forEach(([h, c, txt]) => { const td = document.createElement('td'); if (c) td.className = c;
+      if (h !== null) td.innerHTML = h; else td.textContent = txt; tr.appendChild(td); });
+    tr.title = t.preuves;
+    tr.addEventListener('click', () => { if (typeof map !== 'undefined' && map) { E('stage').scrollIntoView({behavior: 'smooth'}); map.flyTo([t.lat, t.lon], 17, {duration: 0.8}); } });
+    tb.appendChild(tr);
+  });
+}
+setTimeout(renderTop10, 0);
 
 /* =================================================================== lecture */
 function targetSpeed(t, tr) {

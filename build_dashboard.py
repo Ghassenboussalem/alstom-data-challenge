@@ -143,6 +143,7 @@ def build(out_dir: str | None = None, out_html: str | None = None) -> str:
         thr=dict(apeak=round(float(thr["apeak_thr"]), 3), crest=float(thr["crest_thr"]), z=Z_ALERT),
         n_alerts=n_alerts, n_shocks=int(W["shock"].astype(bool).sum()), passes=passes,
         reliability=reliability, model=K.get("modele"),
+        sites=M.get("sites", []),   # top 10 des sites a inspecter (section 11 du notebook)
         map=dict(line=M["line"], line_step=M["line_step"], segs=M["segs"], shock=M["shock"], stops=stops,
                  zones=zones, events=events, decisions=decisions, frames=frames, verdicts=M["verdicts"],
                  event_classes=M["event_classes"], kpi=M["kpi"], bounds=M["bounds"], health=M["health"]),

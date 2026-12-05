@@ -2,6 +2,23 @@
 
 *Version texte de `NOTE_DE_SYNTHESE.html` (graphiques interactifs), générée par `build_note.py` à partir des résultats du notebook. Nuit du 24 août 2026, 8 passages (4 allers-retours, 21 trajets entre arrêts), 3 capteurs moteur.*
 
+## Top 10 des sites à inspecter
+
+27 sites candidats ; classement par la moyenne à poids égaux de 4 critères (sévérité, anomalie pour la vitesse, répétition, confirmation par les 2 bogies).
+
+| rang | site | décision | problème | preuves | confiance | action |
+|---|---|---|---|---|---|---|
+| 1 | PK 5 340–5 440 | Inspecter | Chocs répétés | 8/8 passages en alerte ; chocs sur 6/8 ; 2 bogies sur 8/8 ; niveau ×4.6 l'attendu (z = 7.9) ; a_peak max 2.95 g à 49 km/h | Élevée | Inspection voie prioritaire : rechercher un point singulier (joint, appareil de voie, défaut de rail) |
+| 2 | PK 5 560–5 620 | Inspecter | Chocs répétés | 2/2 passages en alerte ; chocs sur 2/2 ; 2 bogies sur 2/2 ; niveau ×4.1 l'attendu (z = 7.3) ; a_peak max 2.41 g à 35 km/h | Moyenne (seulement 2 passages) | Inspection voie prioritaire : rechercher un point singulier (joint, appareil de voie, défaut de rail) |
+| 3 | PK 0–160 | Inspecter | Choc isolé + vibration anormale | 8/8 passages en alerte ; chocs sur 1/8 ; 2 bogies sur 5/8 ; niveau ×1.7 l'attendu (z = 2.7) ; a_peak max 1.11 g à 49 km/h | Élevée | Inspection voie : point singulier probable ; confirmer au prochain passage |
+| 4 | PK 1 800–1 840 | Inspecter | Chocs répétés | 6/8 passages en alerte ; chocs sur 2/8 ; 2 bogies sur 2/8 ; niveau ×1.4 l'attendu (z = 1.7) ; a_peak max 1.28 g à 76 km/h | Élevée | Inspection voie prioritaire : rechercher un point singulier (joint, appareil de voie, défaut de rail) |
+| 5 | PK 6 960–7 000 | Surveiller | Vibration élevée, un peu au-dessus de l'attendu | 2/2 passages en alerte ; chocs sur 0/2 ; 2 bogies sur 0/2 ; niveau ×1.4 l'attendu (z = 1.7) ; a_peak max 0.67 g à 17 km/h | Moyenne (seulement 2 passages) | Surveiller : à confirmer sur les prochains passages, pas d'intervention immédiate |
+| 6 | PK 5 100–5 160 | Surveiller | Vibration élevée, un peu au-dessus de l'attendu | 4/8 passages en alerte ; chocs sur 0/8 ; 2 bogies sur 1/8 ; niveau ×1.4 l'attendu (z = 1.9) ; a_peak max 0.87 g à 73 km/h | Moyenne | Surveiller : à confirmer sur les prochains passages, pas d'intervention immédiate |
+| 7 | PK 3 580–3 640 | Surveiller | Vibration élevée, un peu au-dessus de l'attendu | 4/8 passages en alerte ; chocs sur 0/8 ; 2 bogies sur 0/8 ; niveau ×1.4 l'attendu (z = 1.6) ; a_peak max 0.97 g à 85 km/h | Moyenne | Surveiller : à confirmer sur les prochains passages, pas d'intervention immédiate |
+| 8 | PK 1 180–1 200 | Surveiller | Vibration élevée, un peu au-dessus de l'attendu | 3/8 passages en alerte ; chocs sur 0/8 ; 2 bogies sur 0/8 ; niveau ×1.4 l'attendu (z = 1.9) ; a_peak max 1.03 g à 77 km/h | Faible | Surveiller : à confirmer sur les prochains passages, pas d'intervention immédiate |
+| 9 | PK 1 040–1 080 | Surveiller | Vibration forte, expliquée par la vitesse | 4/8 passages en alerte ; chocs sur 0/8 ; 2 bogies sur 0/8 ; niveau ×1.2 l'attendu (z = 1.0) ; a_peak max 0.91 g à 78 km/h | Moyenne | Pas d'intervention voie : surveiller (niveau dû à la vitesse pratiquée) |
+| 10 | PK 680–700 | Surveiller | Vibration élevée, un peu au-dessus de l'attendu | 3/8 passages en alerte ; chocs sur 0/8 ; 2 bogies sur 0/8 ; niveau ×1.4 l'attendu (z = 1.7) ; a_peak max 1.00 g à 77 km/h | Faible | Surveiller : à confirmer sur les prochains passages, pas d'intervention immédiate |
+
 ## 1. L'essentiel
 
 * **Priorité 1 – PK 1 800–1 840** : défaut de voie habituel ; alerte sur 6/8 passages, dont 2 vus par les 2 bogies ; statistique : choc ponctuel (2/8 passages, a_peak 1,3 g).

@@ -46,6 +46,11 @@ button{font:inherit;color:inherit}
 h3{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:18px 0 8px;font-weight:600}
 .item{display:flex;gap:11px;align-items:center;padding:9px 10px;border-radius:12px;cursor:pointer;border:1px solid transparent;transition:.15s}
 .item:hover{background:var(--panel2);border-color:var(--line)}
+.rk{flex:none;width:26px;height:26px;border-radius:50%;background:#ffd54f;color:#111;font-weight:800;font-size:13px;display:grid;place-items:center;border:1.5px solid #111}
+.rk.watch{background:#3a4150;color:#cfd6e4;border-color:#5b6476}
+.dec{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;margin-right:4px;vertical-align:1px;background:var(--red);color:#fff}
+.dec.watch{background:#5b6476}
+.site-pop b{font-size:13px}.site-pop .s{font-size:11.5px;color:#444;margin-top:4px}
 .item .t{font-size:13px;font-weight:600}
 .item .s{font-size:11.5px;color:var(--muted);margin-top:1px}
 .item .r{margin-left:auto;font-size:11px;color:var(--muted);text-align:right;white-space:nowrap}
@@ -200,7 +205,10 @@ body.light .station{border-color:#18212f}
       <section class="view on" id="v-synth">
         <p class="lead">Un train instrumenté (3 capteurs sur les moteurs) a roulé toute la nuit. Voici <b>où la voie sollicite les moteurs</b> et <b>quelles zones traiter en premier</b>.</p>
         <div class="kpis" id="kpis"></div>
-        <h3>Zones à traiter en priorité</h3>
+        <div id="top10wrap" style="display:none"><h3>Top 10 des sites à inspecter</h3>
+        <p class="lead" style="font-size:11.5px;margin:-2px 0 6px">Classés sur 4 preuves à poids égaux : sévérité, anomalie pour la vitesse (jumeau), répétition d'un passage à l'autre, confirmation par les 2 bogies.</p>
+        <div id="top10"></div></div>
+        <h3 id="todo-h">Zones à traiter en priorité</h3>
         <div id="todo"></div>
         <details class="more"><summary>Voir les zones signalées au matériel roulant et en surveillance</summary><div id="todo2"></div></details>
       </section>
@@ -367,6 +375,13 @@ const finalLayer = L.layerGroup();
 D.zones.filter(z => z.prio <= 2).sort((a,b) => b.prio-a.prio).forEach(z => L.marker([z.lat, z.lon], {icon:zoneIcon(z.verdict), zIndexOffset:(5-z.prio)*100})
   .bindTooltip(`<b>${esc(z.verdict)}</b><br>PK ${fmtN(z.pk0)}–${fmtN(z.pk1)} m · ${esc(z.dest)}`, {className:'tt', direction:'top', offset:[0,-14]})
   .on('click', () => showZone(z)).addTo(finalLayer));
+// top 10 des sites a inspecter (synthese)
+const SITES = D.sites || [];
+const siteMarkers = SITES.map(t => L.marker([t.lat, t.lon], {zIndexOffset:2000 - t.rank,
+    icon:L.divIcon({className:'', html:`<div class="rk ${t.decision === 'Inspecter' ? '' : 'watch'}">${t.rank}</div>`, iconSize:[26,26], iconAnchor:[13,13]})})
+  .bindPopup(`<div class="site-pop"><b>${t.rank}. PK ${fmtN(t.pk0)} – ${fmtN(t.pk1)} m</b><br><span class="dec ${t.decision === 'Inspecter' ? '' : 'watch'}">${esc(t.decision)}</span>${esc(t.prob)} · confiance ${esc(t.conf)}
+     <div class="s">${esc(t.preuves)}</div><div class="s"><b>Action</b> : ${esc(t.action)}</div></div>`, {maxWidth:340})
+  .addTo(finalLayer));
 // zones de choc (statistique)
 const shockLayer = L.layerGroup();
 D.shock.forEach(z => { const c = z.type === 'Choc habituel' ? '#ff4d4f' : '#ff9f43';
@@ -382,7 +397,7 @@ $('kpis').innerHTML = [
   [fmtN(K.length_km,1)+' km', 'de ligne, en '+K.n_seg+' tronçons de 20 m'],
   [K.n_pass, 'passages de la rame (allers ou retours)'],
   [K.n_alerts !== null ? K.n_alerts+' → '+K.n_events : K.n_events, K.n_alerts !== null ? 'alertes capteurs → évènements' : 'évènements'],
-  [K.n_p1, 'zones de priorité 1 (voie)', 'hot'],
+  SITES.length ? [K.n_inspect + ' / ' + SITES.length, 'sites du top 10 à inspecter (les autres : surveiller)', 'hot'] : [K.n_p1, 'zones de priorité 1 (voie)', 'hot'],
 ].map(([b,s,c]) => `<div class="kpi ${c||''}"><b>${b}</b><span>${s}</span></div>`).join('');
 function zoneItem(z){ const v = VER[z.verdict];
   return `<div class="item" data-z="${z.zone}"><div class="badge" style="background:${v[1]}">${IC[v[3]]}</div>
@@ -391,6 +406,14 @@ function zoneItem(z){ const v = VER[z.verdict];
 const byPrio = [...D.zones].sort((a,b) => a.prio-b.prio || b.n_al/b.n_pass - a.n_al/a.n_pass);
 $('todo').innerHTML = byPrio.filter(z => z.prio <= 2).map(zoneItem).join('') || '<div class="lead">Aucune zone prioritaire.</div>';
 $('todo2').innerHTML = byPrio.filter(z => z.prio === 3).map(zoneItem).join('');
+if (SITES.length){
+  $('top10wrap').style.display = '';
+  $('todo-h').textContent = 'Zones des agents embarqués (priorité 1 et 2)';
+  $('top10').innerHTML = SITES.map((t, i) => `<div class="item" data-site="${i}"><div class="rk ${t.decision === 'Inspecter' ? '' : 'watch'}">${t.rank}</div>
+    <div><div class="t"><span class="dec ${t.decision === 'Inspecter' ? '' : 'watch'}">${esc(t.decision)}</span>PK ${fmtN(t.pk0)} – ${fmtN(t.pk1)} m</div>
+    <div class="s">${esc(t.prob)} · confiance ${esc(t.conf)}</div></div><div class="r">${t.n_al}/${t.n_pass}<br>passages</div></div>`).join('');
+  document.querySelectorAll('[data-site]').forEach(e => e.onclick = () => { const i = +e.dataset.site; flyTo([SITES[i].lat, SITES[i].lon]); siteMarkers[i].openPopup(); });
+}
 document.querySelectorAll('[data-z]').forEach(e => e.onclick = () => { const z = D.zones.find(q => q.zone == e.dataset.z); flyTo([z.lat, z.lon]); showZone(z); });
 $('shocklist').innerHTML = [...D.shock].sort((a,b) => b.rec-a.rec).map((z,i) => { const c = z.type === 'Choc habituel' ? '#ff4d4f' : '#ff9f43';
   return `<div class="item" data-sh="${D.shock.indexOf(z)}"><div class="badge" style="background:${c}">${IC.choc}</div><div><div class="t">PK ${fmtN(z.pk0)} – ${fmtN(z.pk1)} m</div>

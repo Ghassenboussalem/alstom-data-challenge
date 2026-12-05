@@ -31,6 +31,7 @@ Pipeline complet et reproductible :
 | `outputs/tableau_de_bord.html` | **Tableau de bord en direct** (présentation) : rejeu de la nuit avec interrupteur carte 2D / voie 3D, indicateurs en temps réel (alertes, évènements, chocs, zones P1), « pouls » des 3 capteurs moteur façon électrocardiogramme, lecture guidée. Connexion internet requise (Leaflet, three.js, fonds de carte) |
 | `build_dashboard.py`, `dashboard_template.html` | Génèrent le tableau de bord à partir de `outputs/` (dernière cellule du notebook, ou seul : `python build_dashboard.py`) |
 | `carte_template.html` | Gabarit HTML/CSS/JS de la carte de présentation (rempli par `alstom_vib.build_presentation_map`) |
+| `outputs/top10_sites.csv`, `outputs/figures/14_top10_sites.png` | **Top 10 des sites à inspecter** (section 11) : tronçons voisins regroupés en sites, classés sur 4 critères à poids égaux (sévérité, anomalie pour la vitesse, répétition, confirmation par les 2 bogies), avec problème, preuves, confiance, action et décision ; carte de chaleur PK × passage |
 | `outputs/troncons_20m.csv` | Indicateurs par tronçon de 20 m et par sens (statistique et IA) |
 | `outputs/zones_de_choc.csv` | Zones de choc habituel ou ponctuel, avec récurrence et confirmation multi-capteurs |
 | `outputs/fenetres_20m.csv.gz` | Une ligne par (capteur × passage × tronçon), avec les résidus du jumeau numérique |
@@ -42,7 +43,7 @@ Pipeline complet et reproductible :
 | `outputs/resultats_cles.json`, `outputs/agents_evenements.csv` | Tous les chiffres clés et les évènements du coordinateur (lus par `build_note.py`) |
 | `outputs/rapport_qualite_capteurs.csv` | Bilan qualité par boîtier |
 | `outputs/agents_zones.csv`, `outputs/agents_journal.csv` | Système multi-agent : verdict par zone (priorité, destinataire, passage de décision) et journal du coordinateur |
-| `outputs/cout_calcul_energie.csv`, `outputs/reglage_hyperparametres.csv` | Énergie et durée mesurées, coût du modèle (section 11) ; grille de réglage des hyperparamètres (section 7) |
+| `outputs/cout_calcul_energie.csv`, `outputs/reglage_hyperparametres.csv` | Énergie et durée mesurées, coût du modèle (section 12) ; grille de réglage des hyperparamètres (section 7) |
 | `outputs/figures/` | Figures du notebook (PNG) |
 
 Les données brutes ne sont pas incluses (confidentielles).
@@ -70,10 +71,10 @@ jupyter notebook DataChallenge_Alstom_Vibrations.ipynb   # puis "Run All"
 
 **Remarques**
 
-* Durée : quelques minutes pour les sections 1 à 13 (mesurée par le notebook en section 11), plus quelques minutes pour les annexes.
+* Durée : quelques minutes pour les sections 1 à 14 (mesurée par le notebook en section 12), plus quelques minutes pour les annexes.
 * Testé avec Python 3.13 (pandas 3.0 / numpy 2.5 / scikit-learn 1.9, et pandas 2.3 / numpy 1.26 / scikit-learn 1.5) et Python 3.10 (pandas 2.3 / numpy 2.2 / scikit-learn 1.7 / folium 0.20).
 * Sous Windows, si `jupyter` n'est pas reconnu : `python -m jupyter notebook`.
-* La mesure d'énergie (section 11) utilise CodeCarbon hors ligne. Sans CodeCarbon, le notebook tourne quand même et ne mesure que la durée.
+* La mesure d'énergie (section 12) utilise CodeCarbon hors ligne. Sans CodeCarbon, le notebook tourne quand même et ne mesure que la durée.
 * **Ajout du second dataset** : déposer la nouvelle archive dans `data/` et relancer *Run All*. Tous les CSV présents sont traités ensemble. La ligne de référence, les seuils et les modèles sont recalculés. Avec plusieurs journées, le test temporel devient automatiquement « dernière journée ».
 * Les chiffres du texte généré (sections « Synthèse chiffrée », commentaires produits par le code, note de synthèse) se mettent à jour automatiquement. Les commentaires rédigés à la main, dans les cellules de texte, ont été écrits sur le dataset du vendredi.
 

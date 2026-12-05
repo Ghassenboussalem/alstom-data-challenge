@@ -98,7 +98,39 @@ def load(out_dir):
         print("modele non charge :", exc)
     fig = p(os.path.join("figures", "08_performance_modeles.png"))
     D["fig08"] = base64.b64encode(open(fig, "rb").read()).decode() if os.path.exists(fig) else None
+    # top 10 des sites a inspecter (section 11 du notebook) ; la note reste generable sans
+    D["T10"] = pd.read_csv(p("top10_sites.csv")) if os.path.exists(p("top10_sites.csv")) else None
+    fig = p(os.path.join("figures", "14_top10_sites.png"))
+    D["fig14"] = base64.b64encode(open(fig, "rb").read()).decode() if os.path.exists(fig) else None
     return D
+
+
+def top10_html(D):
+    """Section d'ouverture : les 10 sites a inspecter, leurs preuves et la carte de chaleur."""
+    T = D.get("T10")
+    if T is None or not len(T):
+        return "", None
+    n_insp = int((T["decision"] == "Inspecter").sum())
+    dec = lambda d: (f'<span class="prio"><i style="background:var(--crit)"></i>{E(d)}</span>' if d == "Inspecter"
+                     else f'<span class="prio"><i style="background:var(--muted)"></i>{E(d)}</span>')
+    rows = [[f"<b>{int(r.rang)}</b>", f"<b class='nw'>{E(pkr(r.pk_min, r.pk_max))}</b><br><span class='small nw'>≈{NB}{num(r.vitesse_med)} km/h</span>",
+             dec(r.decision), f"<b>{E(r.probleme)}</b><br><span class='small'>{E(r.preuves)}</span>", E(r.confiance), E(r.action),
+             E(getattr(r, "verdict_agents", "–"))] for r in T.itertuples()]
+    tbl = table(["rang", "site", "décision", "problème et preuves", "confiance", "action proposée", "agents"], rows, scroll=False)
+    fig = (f'<details class="data" open><summary>Carte de chaleur : position sur la ligne × passage du train (un défaut de voie forme une bande verticale)</summary>'
+           f'<img src="data:image/png;base64,{D["fig14"]}" alt="Carte de chaleur PK × passage avec les 10 sites encadrés" style="width:100%;border-radius:10px;background:#fff"></details>') if D.get("fig14") else ""
+    n_cand = int(T["n_sites_candidats"].iloc[0]) if "n_sites_candidats" in T else len(T)
+    html = f"""
+<section id="top10">
+ <h2>Top 10 des sites à inspecter</h2>
+ <p class="sub">{n_cand} sites candidats (tronçons de 20{NB}m voisins regroupés, signalés par la statistique, le jumeau numérique, une zone de choc ou les agents).
+ Classement par la moyenne, à poids égaux, de quatre critères : <b>sévérité</b> du niveau, <b>anomalie pour la vitesse</b> (écart au jumeau),
+ <b>répétition</b> d’un passage à l’autre et <b>confirmation</b> par les deux bogies. <b>{n_insp} sites</b> justifient d’envoyer une équipe ; les autres sont à surveiller.</p>
+ {tbl}
+ {fig}
+</section>
+"""
+    return html, n_insp
 
 
 def overlaps(a0, a1, Z, tol=20.0):
@@ -766,6 +798,8 @@ def build(out_dir: str = "outputs", dest: str = "NOTE_DE_SYNTHESE.html") -> str:
                   (f"{K['n_passages']} passages", f"{K['n_passages'] // 2} allers-retours de la rame, {K['n_trajets']} trajets entre arrêts"),
                   (num(K["n_echantillons"] / 1e6, 1, "M"), "mesures à 200 Hz sur 3 capteurs moteur"),
                   (num(K["n_fenetres"]), "fenêtres de 20 m analysées (capteur × passage × tronçon)")]
+    top10_sec, n_insp10 = top10_html(D)
+    toc_top10 = '<a href="#top10">Top 10</a>' if top10_sec else ""
     hero_tiles_html = "".join(f'<div class="ht"><b>{v}</b><span>{E(t)}</span></div>' for v, t in hero_tiles)
     fig08 = (f'<details class="data"><summary>Graphiques imposés par le sujet (notebook) : réel contre prédit, distribution des erreurs, MAE et RMSE validation / test</summary>'
              f'<img src="data:image/png;base64,{D["fig08"]}" alt="Réel contre prédit, distribution des erreurs, MAE et RMSE en validation et en test" style="width:100%;border-radius:10px;background:#fff"></details>') if D["fig08"] else ""
@@ -784,11 +818,11 @@ def build(out_dir: str = "outputs", dest: str = "NOTE_DE_SYNTHESE.html") -> str:
  <p class="meta">Nuit du {date_fr}, {t_start.strftime('%H h %M')} – {t_end.strftime('%H h %M')} · rame 2, voiture M1, bogies B1 et B2 · données confidentielles Alstom</p>
 </div></header>
 <nav class="toc"><div class="wrap">
- <a href="#essentiel">L’essentiel</a><a href="#nuit">La nuit</a><a href="#cible">Cible</a><a href="#variables">Variables</a>
+ {toc_top10}<a href="#essentiel">L’essentiel</a><a href="#nuit">La nuit</a><a href="#cible">Cible</a><a href="#variables">Variables</a>
  <a href="#resultats">Résultats</a><a href="#ia">Statistique ou IA ?</a><a href="#limites">Limites</a><a href="#recommandations">Recommandations</a><a href="#methode">Méthode</a>
 </div></nav>
 <main class="wrap">
-
+{top10_sec}
 <section id="essentiel">
  <h2>L’essentiel</h2>
  <p class="sub">Quatre constats, tous vérifiables dans le notebook et sur la carte interactive.</p>
@@ -1023,7 +1057,16 @@ def write_markdown(D, facts, path):
           "",
           f"*Version texte de `NOTE_DE_SYNTHESE.html` (graphiques interactifs), générée par `build_note.py` à partir des résultats du notebook. "
           f"Nuit du {t0.day} {mois[t0.month - 1]} {t0.year}, {K['n_passages']} passages ({K['n_passages'] // 2} allers-retours, {K['n_trajets']} trajets entre arrêts), 3 capteurs moteur.*",
-          "", "## 1. L'essentiel", ""]
+          ""]
+    T = D.get("T10")
+    if T is not None and len(T):
+        md += ["## Top 10 des sites à inspecter", "",
+               f"{int(T['n_sites_candidats'].iloc[0])} sites candidats ; classement par la moyenne à poids égaux de 4 critères "
+               "(sévérité, anomalie pour la vitesse, répétition, confirmation par les 2 bogies).", "",
+               "| rang | site | décision | problème | preuves | confiance | action |", "|---|---|---|---|---|---|---|"]
+        md += [f"| {int(r.rang)} | {pkr(r.pk_min, r.pk_max)} | {r.decision} | {r.probleme} | {r.preuves} | {r.confiance} | {r.action} |" for r in T.itertuples()]
+        md.append("")
+    md += ["## 1. L'essentiel", ""]
     for f in p1:
         z, s = f["zone"], f["stat"]
         md.append(f"* **Priorité 1 – {pkr(z.pk_min, z.pk_max)}** : {z.verdict.lower()} ; alerte sur {z.n_passages_alerte}/{z.n_passages} passages, "

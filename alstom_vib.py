@@ -2108,7 +2108,7 @@ def _jv(v, nd=None):
 def build_presentation_map(st: pd.DataFrame, line: pd.DataFrame, zones: pd.DataFrame, stops: pd.DataFrame,
                            agents: dict, frames: pd.DataFrame, out_html: str, n_alerts: int | None = None,
                            title: str = "Métro de Pau · Surveillance vibratoire des moteurs",
-                           template: str | None = None):
+                           template: str | None = None, sites: pd.DataFrame | None = None):
     """Carte de presentation, autonome (Leaflet) : 4 vues (synthese, statistique, jumeau
     numerique, agents en direct), une seule a la fois, avec sa propre legende ; fiche detaillee
     au clic ; rejeu de la nuit avec la rame animee et les alertes illustrees par type."""
@@ -2200,6 +2200,10 @@ def build_presentation_map(st: pd.DataFrame, line: pd.DataFrame, zones: pd.DataF
 
     data = dict(
         title=title, line=line_pts, line_step=step, segs=segs, shock=shock, stops=stp, zones=azones,
+        sites=[dict(rank=int(rk), pk0=_jv(r["pk_min"]), pk1=_jv(r["pk_max"]), lat=_jv(r["lat"], 6), lon=_jv(r["lon"], 6),
+                    decision=str(r["decision"]), prob=str(r["probleme"]), conf=str(r["confiance"]), preuves=str(r["preuves"]),
+                    action=str(r["action"]), n_al=_jv(r["passages_alerte"]), n_pass=_jv(r["passages"]))
+               for rk, r in (sites.iterrows() if sites is not None else [])],
         events=events, decisions=decisions, frames=fr, health=health,
         verdicts={k: list(v) for k, v in _PRES_VERDICT.items()},
         event_classes={k: list(v) for k, v in _PRES_EVENT.items()},
@@ -2208,7 +2212,8 @@ def build_presentation_map(st: pd.DataFrame, line: pd.DataFrame, zones: pd.DataF
                  n_alerts=_jv(n_alerts), n_events=len(E), n_p1=int((Z["priorite"] == 1).sum()),
                  n_p2=int((Z["priorite"] == 2).sum()), n_mat=int((Z["verdict"] == "Récurrent, un seul capteur").sum()),
                  n_crit=int((st.groupby("seg")["criticite"].apply(lambda s: (s == "Critique").any())).sum()),
-                 n_seg=int(st["seg"].nunique())),
+                 n_seg=int(st["seg"].nunique()),
+                 n_inspect=int((sites["decision"] == "Inspecter").sum()) if sites is not None else None),
         bounds=[[float(line["lat"].min()), float(line["lon"].min())],
                 [float(line["lat"].max()), float(line["lon"].max())]],
     )
@@ -2522,3 +2527,202 @@ def tune_twin(est, X, y, groups, grid: dict) -> pd.DataFrame:
         cv, _ = cross_validate(clone(est).set_params(**p), np.asarray(X, float), np.asarray(y, float), groups)
         rows.append({**p, "MAE": cv["MAE"].mean(), "RMSE": cv["RMSE"].mean(), "R2": cv["R2"].mean()})
     return pd.DataFrame(rows).sort_values("MAE").reset_index(drop=True)
+
+
+# ----------------------------------------------------------------------------------------
+# 17. Top 10 des sites a inspecter (reponse au client : ou intervenir, et pourquoi)
+# ----------------------------------------------------------------------------------------
+SITE_CRITERIA = {
+    "sévérité (score statistique)": "score_stat_max",
+    "anomalie pour la vitesse (jumeau)": "z_pct",
+    "répétition (part des passages en alerte)": "part_passages_alerte",
+    "confirmation (part des passages vus par les 2 bogies)": "part_2_bogies",
+}
+
+
+def site_candidates(st: pd.DataFrame, agents_zones: pd.DataFrame | None = None, z_min: float = 2.0) -> np.ndarray:
+    """Troncons signales par au moins une methode, dans un sens au moins : classe statistique
+    « Critique », ecart au jumeau median >= z_min, zone de choc, ou zone de priorite 1-2 des agents."""
+    m = (st["criticite"] == "Critique") | (st["z_med"] >= z_min) | st["zone_type"].fillna("").astype(str).str.len().gt(0)
+    segs = set(st.loc[m, "seg"].astype(int))
+    if agents_zones is not None and len(agents_zones):
+        L = CFG["seg_len_m"]
+        for z in agents_zones[agents_zones["priorite"] <= 2].itertuples():
+            segs |= set(range(int(z.pk_min // L), int(np.ceil(z.pk_max / L))))
+    return np.array(sorted(segs), int)
+
+
+def group_sites(segs: np.ndarray, max_gap: int = 1) -> list:
+    """Regroupe des troncons voisins (au plus max_gap troncons d'ecart) en sites."""
+    sites, cur = [], []
+    for s in segs:
+        if cur and s - cur[-1] > max_gap + 1:
+            sites.append(cur); cur = []
+        cur.append(int(s))
+    if cur:
+        sites.append(cur)
+    return sites
+
+
+def _site_evidence(W: pd.DataFrame, st: pd.DataFrame, segs: list, z_alert: float = 2.5) -> dict:
+    L = CFG["seg_len_m"]
+    s0, s1 = min(segs), max(segs)
+    w = W[(W["seg"] >= s0) & (W["seg"] <= s1)]
+    t = st[(st["seg"] >= s0) & (st["seg"] <= s1)]
+    passes = w["pass_id"].nunique()
+    # par passage : le troncon le plus anormal (mediane des capteurs), chocs, bogies en alerte
+    zp = w.groupby(["pass_id", "seg"])["z"].median().groupby("pass_id").max()
+    shock_p = w.groupby("pass_id")["shock"].any()
+    al = w[w["shock"] | (w["z"] >= z_alert)]
+    bog = al.groupby("pass_id")["bogie"].nunique()
+    alert_p = (zp >= 2.0) | shock_p
+    both = bog.reindex(zp.index).fillna(0) >= 2
+    seg_z = w.groupby("seg")["z"].median()
+    worst = int(seg_z.idxmax()) if len(seg_z) else s0
+    ratio = float(np.exp(w.loc[w["seg"] == worst, "resid_log"].median())) if len(w) else np.nan
+    lat = t["lat"].mean() if "lat" in t else np.nan
+    lon = t["lon"].mean() if "lon" in t else np.nan
+    return {"pk_min": s0 * L, "pk_max": (s1 + 1) * L, "longueur_m": (s1 - s0 + 1) * L, "lat": lat, "lon": lon,
+            "passages": int(passes), "passages_alerte": int(alert_p.sum()), "passages_choc": int(shock_p.sum()),
+            "passages_2_bogies": int(both.sum()), "fenetres_choc": int(w["shock"].sum()),
+            "part_passages_alerte": float(alert_p.mean()) if passes else 0.0,
+            "part_2_bogies": float(both.mean()) if passes else 0.0,
+            "score_stat_max": float(t["score_stat"].max()), "criticite_max": t["criticite"].map(
+                {"Faible": 0, "Moderee": 1, "Elevee": 2, "Critique": 3}).max(),
+            "z_max": float(seg_z.max()) if len(seg_z) else np.nan, "mesure_sur_attendu": ratio,
+            "apeak_max_g": float(w["apeak"].max()), "vitesse_med": float(w["speed_kmh"].median()),
+            "capteurs": int(w["position"].nunique())}
+
+
+def _site_reading(r: pd.Series) -> tuple:
+    if r["passages_choc"] >= 2:
+        prob = "Chocs répétés"
+    elif r["passages_choc"] == 1:
+        prob = "Choc isolé" + (" + vibration anormale" if r["z_max"] >= 2 else "")
+    elif r["z_max"] >= 2:
+        prob = "Vibration anormale pour la vitesse"
+    elif r["z_max"] >= 1:
+        prob = "Vibration élevée, un peu au-dessus de l'attendu"
+    else:
+        prob = "Vibration forte, expliquée par la vitesse"
+    if r["part_passages_alerte"] >= .5 and r["passages"] >= 3 and r["passages_2_bogies"] >= 2:
+        conf = "Élevée"
+    elif r["part_passages_alerte"] >= .5 or r["passages_2_bogies"] >= 1:
+        conf = "Moyenne"
+    else:
+        conf = "Faible"
+    if prob.startswith("Chocs") and r["passages_2_bogies"] >= 1:
+        act = "Inspection voie prioritaire : rechercher un point singulier (joint, appareil de voie, défaut de rail)"
+    elif prob.startswith("Choc"):
+        act = "Inspection voie : point singulier probable ; confirmer au prochain passage"
+    elif prob.startswith("Vibration anormale") and r["passages_2_bogies"] >= 1:
+        act = "Inspection voie : état de surface et géométrie de la voie sur la zone"
+    elif prob.startswith("Vibration anormale"):
+        act = "Vérifier d'abord le capteur et le matériel roulant (un seul bogie en alerte), puis la voie"
+    elif prob.startswith("Vibration élevée"):
+        act = "Surveiller : à confirmer sur les prochains passages, pas d'intervention immédiate"
+    else:
+        act = "Pas d'intervention voie : surveiller (niveau dû à la vitesse pratiquée)"
+    if r["passages"] <= 2:
+        conf += f" (seulement {int(r['passages'])} passages)"
+    return prob, conf, act
+
+
+def rank_sites(W: pd.DataFrame, st: pd.DataFrame, agents_zones: pd.DataFrame | None = None, k: int = 10,
+               criteria: dict = SITE_CRITERIA) -> pd.DataFrame:
+    """Sites a inspecter. Chaque critere est une valeur entre 0 et 1, comparable sur toute la ligne :
+    score statistique (deja un rang centile sur la ligne), rang centile de l'ecart au jumeau parmi tous
+    les troncons, part des passages en alerte, part des passages vus par les 2 bogies. Score du site =
+    moyenne des criteres (poids egaux, aucun reglage a la main). W doit porter les ecarts au jumeau
+    (colonnes z, resid_log)."""
+    sites = group_sites(site_candidates(st, agents_zones))
+    S = pd.DataFrame([_site_evidence(W, st, s) for s in sites])
+    if not len(S):
+        return S
+    zl = np.sort(st["z_med"].dropna().to_numpy())
+    S["z_pct"] = np.searchsorted(zl, S["z_max"].to_numpy(), side="right") / max(len(zl), 1)
+    S["score_site"] = S[list(criteria.values())].mean(axis=1)
+    S = S.sort_values(["score_site", "passages", "z_max"], ascending=False).reset_index(drop=True)
+    S.index = S.index + 1; S.index.name = "rang"
+    S[["probleme", "confiance", "action"]] = S.apply(lambda r: pd.Series(_site_reading(r)), axis=1)
+    # Decision : on envoie une equipe quand la preuve porte sur la voie (choc mesure ou niveau anormal
+    # pour la vitesse, z >= 2) ; sinon le site reste dans la liste mais a surveiller.
+    S["decision"] = np.where(S["probleme"].str.startswith(("Choc", "Vibration anormale")), "Inspecter", "Surveiller")
+    S["preuves"] = S.apply(lambda r: (
+        f"{r.passages_alerte}/{r.passages} passages en alerte ; chocs sur {r.passages_choc}/{r.passages} ; "
+        f"2 bogies sur {r.passages_2_bogies}/{r.passages} ; niveau ×{r.mesure_sur_attendu:.1f} l'attendu (z = {r.z_max:.1f}) ; "
+        f"a_peak max {r.apeak_max_g:.2f} g à {r.vitesse_med:.0f} km/h"), axis=1)
+    if agents_zones is not None and len(agents_zones):
+        def _ag(r):
+            m = agents_zones[(agents_zones["pk_min"] <= r.pk_max + 20) & (agents_zones["pk_max"] >= r.pk_min - 20)]
+            if not len(m):
+                return "–"
+            b = m.sort_values("priorite").iloc[0]
+            return f"P{int(b.priorite)} · {b.verdict}"
+        S["verdict_agents"] = S.apply(_ag, axis=1)
+    S.attrs["n_candidats"] = len(S)
+    return S if k is None else S.head(k).assign(n_sites_candidats=len(S))
+
+
+def site_ranking_stability(W, st, agents_zones=None, k: int = 10) -> pd.DataFrame:
+    """Le top k change-t-il si l'on retire un des criteres ? (recouvrement avec le top k complet)"""
+    full = rank_sites(W, st, agents_zones, k=None)
+    key = lambda d: set(zip(d["pk_min"], d["pk_max"]))
+    ref = key(full.head(k))
+    rows = []
+    for name in SITE_CRITERIA:
+        crit = {n: c for n, c in SITE_CRITERIA.items() if n != name}
+        d = full.copy()
+        d["s"] = d[list(crit.values())].mean(axis=1)
+        rows.append({"critère retiré": name, f"sites communs au top {k}": len(ref & key(d.nlargest(k, "s")))})
+    return pd.DataFrame(rows).set_index("critère retiré")
+
+
+def plot_site_heatmap(W: pd.DataFrame, sites: pd.DataFrame, thr: dict, stops: pd.DataFrame | None = None, path: str | None = None):
+    """Carte de chaleur PK x passage : ecart au jumeau (z) et a_peak / seuil de choc, avec les
+    sites du top 10. Un defaut de voie apparait comme une bande verticale qui revient a chaque passage."""
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import TwoSlopeNorm
+    from matplotlib.patches import Rectangle
+    L = CFG["seg_len_m"]
+    segs = np.arange(int(W["seg"].min()), int(W["seg"].max()) + 1)
+    P = W.groupby("pass_id").agg(t=("t_start", "min"), d=("direction", lambda s: s.mode().iloc[0])).sort_values("t")
+    lab = [f"passage {i + 1} {'→' if d > 0 else '←'} {pd.to_datetime(t, unit='s', utc=True).tz_convert('Europe/Paris'):%H:%M}"
+           for i, (t, d) in enumerate(zip(P["t"], P["d"]))]
+    Z = W.groupby(["pass_id", "seg"])["z"].median().unstack().reindex(index=P.index, columns=segs)
+    A = (W.groupby(["pass_id", "seg"])["apeak"].max() / thr["apeak_thr"]).unstack().reindex(index=P.index, columns=segs)
+    Sh = W[W["shock"]].groupby(["pass_id", "seg"]).size().unstack().reindex(index=P.index, columns=segs)
+    ext = [segs[0] * L, (segs[-1] + 1) * L, len(P) - .5, -.5]
+    fig, axes = plt.subplots(2, 1, figsize=(18, 2.2 + 0.55 * 2 * len(P)), sharex=True)
+    cm_z = plt.get_cmap("RdBu_r").copy(); cm_z.set_bad("#eeeeee")
+    cm_a = plt.get_cmap("magma_r").copy(); cm_a.set_bad("#eeeeee")
+    im0 = axes[0].imshow(Z.to_numpy(float), aspect="auto", cmap=cm_z, norm=TwoSlopeNorm(0, -3, 6), extent=ext, interpolation="nearest")
+    im1 = axes[1].imshow(A.to_numpy(float), aspect="auto", cmap=cm_a, vmin=0, vmax=1.5, extent=ext, interpolation="nearest")
+    ys, xs = np.nonzero(Sh.notna().to_numpy())
+    axes[1].scatter((segs[xs] + .5) * L, ys, s=18, marker="o", facecolors="none", edgecolors="#00e5ff", lw=1.2, label="choc")
+    for ax, im, t_ in [(axes[0], im0, "écart au jumeau numérique z (rouge = plus fort que prévu pour la vitesse)"),
+                       (axes[1], im1, "a_peak / seuil de choc (cercles = fenêtres de choc)")]:
+        ax.set_yticks(range(len(P)), lab, fontsize=8); ax.grid(False)
+        ax.set_title(t_, loc="left", fontsize=10, pad=34 if ax is axes[0] else 6)
+        cb = fig.colorbar(im, ax=ax, fraction=.015, pad=.01)
+        if im is im0:
+            cb.set_ticks([-3, -2, -1, 0, 2, 4, 6])
+        for r, s in sites.iterrows():
+            ax.add_patch(Rectangle((s.pk_min, -.5), s.pk_max - s.pk_min, len(P), fill=False, ec="k", lw=1.3))
+        if stops is not None:
+            for p_ in stops["pk"]:
+                ax.axvline(p_, color="#555", ls=":", lw=.8)
+    span = (segs[-1] + 1 - segs[0]) * L
+    prev_c, prev_lvl = -np.inf, 1
+    for r, s in sites.assign(c=(sites.pk_min + sites.pk_max) / 2).sort_values("c").iterrows():
+        lvl = 1 - prev_lvl if s.c - prev_c < 0.025 * span else 0   # numeros proches : on alterne la hauteur
+        prev_c, prev_lvl = s.c, lvl
+        axes[0].annotate(f"{r}", (s.c, -.5), xytext=(0, 3 + 15 * lvl), textcoords="offset points",
+                         ha="center", va="bottom", fontsize=10, fontweight="bold",
+                         bbox=dict(boxstyle="circle,pad=0.25", fc="#ffd54f", ec="k", lw=.8), annotation_clip=False)
+    axes[1].legend(loc="lower right", fontsize=8); axes[1].set_xlabel("PK (m)   ·   pointillés = arrêts")
+    fig.suptitle("Top 10 des sites à inspecter : un défaut de voie revient à chaque passage (bande verticale)", y=1.0, fontsize=12)
+    fig.tight_layout()
+    if path:
+        fig.savefig(path, dpi=130, bbox_inches="tight")
+    return fig
