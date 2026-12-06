@@ -2735,51 +2735,87 @@ def site_ranking_stability(W, st, agents_zones=None, k: int = 10) -> pd.DataFram
     return pd.DataFrame(rows).set_index("critère retiré")
 
 
-def plot_site_heatmap(W: pd.DataFrame, sites: pd.DataFrame, thr: dict, stops: pd.DataFrame | None = None, path: str | None = None):
-    """Carte de chaleur PK x passage : ecart au jumeau (z) et a_peak / seuil de choc, avec les
-    sites du top 10. Un defaut de voie apparait comme une bande verticale qui revient a chaque passage."""
+def plot_site_heatmap(W: pd.DataFrame, sites: pd.DataFrame, thr: dict | None = None, stops: pd.DataFrame | None = None,
+                      path: str | None = None, z_hi: float = 2.0):
+    """Carte de chaleur lisible PK x passage, avec les sites du top 10.
+    Chaque case (passage, troncon de 20 m) prend un seul etat : choc, vibration plus forte que prevu (z >= z_hi),
+    normal ou non mesure. Les passages sont groupes par journee. En bas : part des passages avec un choc,
+    troncon par troncon. Un defaut de voie apparait comme une bande verticale rouge qui revient a chaque passage."""
     import matplotlib.pyplot as plt
-    from matplotlib.colors import TwoSlopeNorm
-    from matplotlib.patches import Rectangle
+    from matplotlib.colors import ListedColormap, BoundaryNorm
+    from matplotlib.patches import Patch
     L = CFG["seg_len_m"]
     segs = np.arange(int(W["seg"].min()), int(W["seg"].max()) + 1)
-    P = W.groupby("pass_id").agg(t=("t_start", "min"), d=("direction", lambda s: s.mode().iloc[0])).sort_values("t")
-    lab = [f"passage {i + 1} {'→' if d > 0 else '←'} {pd.to_datetime(t, unit='s', utc=True).tz_convert('Europe/Paris'):%H:%M}"
-           for i, (t, d) in enumerate(zip(P["t"], P["d"]))]
-    Z = W.groupby(["pass_id", "seg"])["z"].median().unstack().reindex(index=P.index, columns=segs)
-    A = (W.groupby(["pass_id", "seg"])["apeak"].max() / thr["apeak_thr"]).unstack().reindex(index=P.index, columns=segs)
-    Sh = W[W["shock"]].groupby(["pass_id", "seg"]).size().unstack().reindex(index=P.index, columns=segs)
-    ext = [segs[0] * L, (segs[-1] + 1) * L, len(P) - .5, -.5]
-    fig, axes = plt.subplots(2, 1, figsize=(18, 2.2 + 0.55 * 2 * len(P)), sharex=True)
-    cm_z = plt.get_cmap("RdBu_r").copy(); cm_z.set_bad("#eeeeee")
-    cm_a = plt.get_cmap("magma_r").copy(); cm_a.set_bad("#eeeeee")
-    im0 = axes[0].imshow(Z.to_numpy(float), aspect="auto", cmap=cm_z, norm=TwoSlopeNorm(0, -3, 6), extent=ext, interpolation="nearest")
-    im1 = axes[1].imshow(A.to_numpy(float), aspect="auto", cmap=cm_a, vmin=0, vmax=1.5, extent=ext, interpolation="nearest")
-    ys, xs = np.nonzero(Sh.notna().to_numpy())
-    axes[1].scatter((segs[xs] + .5) * L, ys, s=18, marker="o", facecolors="none", edgecolors="#00e5ff", lw=1.2, label="choc")
-    for ax, im, t_ in [(axes[0], im0, "écart au jumeau numérique z (rouge = plus fort que prévu pour la vitesse)"),
-                       (axes[1], im1, "a_peak / seuil de choc (cercles = fenêtres de choc)")]:
-        ax.set_yticks(range(len(P)), lab, fontsize=8); ax.grid(False)
-        ax.set_title(t_, loc="left", fontsize=10, pad=34 if ax is axes[0] else 6)
-        cb = fig.colorbar(im, ax=ax, fraction=.015, pad=.01)
-        if im is im0:
-            cb.set_ticks([-3, -2, -1, 0, 2, 4, 6])
-        for r, s in sites.iterrows():
-            ax.add_patch(Rectangle((s.pk_min, -.5), s.pk_max - s.pk_min, len(P), fill=False, ec="k", lw=1.3))
-        if stops is not None:
-            for p_ in stops["pk"]:
-                ax.axvline(p_, color="#555", ls=":", lw=.8)
-    span = (segs[-1] + 1 - segs[0]) * L
+    P = W.groupby("pass_id").agg(t=("t_start", "min")).sort_values("t")
+    day = pd.to_datetime(P["t"], unit="s", utc=True).dt.tz_convert("Europe/Paris")
+    P["day"] = day.dt.strftime("%Y-%m-%d").to_numpy()
+    zmed = W.groupby(["pass_id", "seg"])["z"].median().unstack().reindex(index=P.index, columns=segs)
+    shk = W.groupby(["pass_id", "seg"])["shock"].any().unstack().reindex(index=P.index, columns=segs)
+    meas = zmed.notna() | shk.notna()
+    code = np.where(~meas, 1, 2).astype(float)                       # 1 non mesure, 2 normal
+    code[(zmed >= z_hi).to_numpy()] = 3                                # plus fort que prevu
+    code[(shk.astype(float) > 0).to_numpy()] = 4                # choc
+    # journees separees par une ligne vide
+    rows, ylab, groups, r0 = [], [], [], 0
+    for d, g in P.groupby("day", sort=False):
+        if rows:
+            rows.append(np.zeros(len(segs))); ylab.append(""); r0 += 1
+        idx = [P.index.get_loc(i) for i in g.index]
+        rows += [code[i] for i in idx]
+        ylab += [str(i + 1) for i in idx]
+        dd = pd.Timestamp(d)
+        groups.append((r0, r0 + len(idx) - 1, f"{dd.day} {['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][dd.month - 1]}", len(idx)))
+        r0 += len(idx)
+    M = np.vstack(rows)
+    cmap = ListedColormap(["#ffffff", "#d6d8de", "#f4f5f7", "#f5a623", "#d0021b"])
+    norm = BoundaryNorm([-.5, .5, 1.5, 2.5, 3.5, 4.5], cmap.N)
+    km = lambda m: m / 1000.0
+    ext = [km(segs[0] * L), km((segs[-1] + 1) * L), len(M) - .5, -.5]
+
+    fig, (ax, axb) = plt.subplots(2, 1, figsize=(16, 9), sharex=True, gridspec_kw=dict(height_ratios=[4.2, 1], hspace=.08))
+    ax.imshow(M, aspect="auto", cmap=cmap, norm=norm, extent=ext, interpolation="nearest")
+    # sites : bande de fond legere + pastille numerotee (rouge = inspecter, gris = surveiller)
+    span = ext[1] - ext[0]
     prev_c, prev_lvl = -np.inf, 1
     for r, s in sites.assign(c=(sites.pk_min + sites.pk_max) / 2).sort_values("c").iterrows():
-        lvl = 1 - prev_lvl if s.c - prev_c < 0.025 * span else 0   # numeros proches : on alterne la hauteur
-        prev_c, prev_lvl = s.c, lvl
-        axes[0].annotate(f"{r}", (s.c, -.5), xytext=(0, 3 + 15 * lvl), textcoords="offset points",
-                         ha="center", va="bottom", fontsize=10, fontweight="bold",
-                         bbox=dict(boxstyle="circle,pad=0.25", fc="#ffd54f", ec="k", lw=.8), annotation_clip=False)
-    axes[1].legend(loc="lower right", fontsize=8); axes[1].set_xlabel("PK (m)   ·   pointillés = arrêts")
-    fig.suptitle("Top 10 des sites à inspecter : un défaut de voie revient à chaque passage (bande verticale)", y=1.0, fontsize=12)
-    fig.tight_layout()
+        insp = s.get("decision", "Inspecter") == "Inspecter"
+        col = "#d0021b" if insp else "#7a7f8a"
+        for a_ in (ax, axb):
+            a_.axvspan(km(s.pk_min), km(s.pk_max), color=col, alpha=.07, lw=0, zorder=0)
+            a_.axvline(km(s.pk_min), color=col, lw=.6, alpha=.5); a_.axvline(km(s.pk_max), color=col, lw=.6, alpha=.5)
+        c = km(s.c)
+        lvl = 1 - prev_lvl if c - prev_c < 0.03 * span else 0
+        prev_c, prev_lvl = c, lvl
+        rk = s.get("rang", r)
+        ax.annotate(f"{int(rk)}", (c, -.5), xytext=(0, 4 + 17 * lvl), textcoords="offset points", ha="center", va="bottom",
+                    fontsize=11, fontweight="bold", color="white",
+                    bbox=dict(boxstyle="circle,pad=0.3", fc=col, ec="white", lw=1), annotation_clip=False)
+    ax.set_yticks(range(len(M)), [l if l and (int(l) % 5 == 0 or int(l) == 1) else "" for l in ylab], fontsize=9)
+    ax.tick_params(axis="y", length=0)
+    for a0, a1, name, n in groups:
+        ax.annotate(f"{name}\n{n} passages", xy=(0, (a0 + a1) / 2), xycoords=("axes fraction", "data"), xytext=(-34, 0),
+                    textcoords="offset points", ha="right", va="center", fontsize=10.5, fontweight="bold", color="#333")
+    ax.set_ylabel("passage", fontsize=10, labelpad=2)
+    for sp in ax.spines.values():
+        sp.set_visible(False)
+    fig.legend(handles=[Patch(fc="#d0021b", label="choc"), Patch(fc="#f5a623", label=f"plus fort que prévu pour la vitesse (z ≥ {z_hi:g})"),
+                       Patch(fc="#f4f5f7", ec="#ccc", label="normal"), Patch(fc="#d6d8de", label="non mesuré")],
+              loc="lower center", bbox_to_anchor=(.5, .005), ncol=4, fontsize=10.5, frameon=False)
+    # en bas : repetition des chocs
+    share = ((shk.astype(float) > 0).astype(float).sum() / meas.sum().replace(0, np.nan)).to_numpy()
+    axb.bar(km((segs + .5) * L), np.nan_to_num(share) * 100, width=km(L), color="#d0021b", lw=0)
+    axb.set_ylim(0, 100); axb.set_yticks([0, 50, 100], ["0", "50", "100 %"], fontsize=9)
+    axb.set_ylabel("passages\navec choc", fontsize=10)
+    axb.grid(axis="y", color="#e5e5e5", lw=.8); axb.set_axisbelow(True)
+    for k in ("top", "right"):
+        axb.spines[k].set_visible(False)
+    axb.set_xlabel("position sur la ligne (km)", fontsize=10.5)
+    axb.set_xlim(ext[0], ext[1])
+    fig.suptitle("Une bande rouge verticale = un choc au même endroit à chaque passage : c’est la voie, pas le train",
+                 x=.5, y=.985, fontsize=14, fontweight="bold")
+    fig.text(.5, .945, "Une ligne par passage, groupés par journée · pastilles = sites du top 10 (rouge : inspecter, gris : surveiller)",
+             ha="center", fontsize=10.5, color="#555")
+    fig.subplots_adjust(left=.11, right=.985, top=.88, bottom=.12)
     if path:
         fig.savefig(path, dpi=130, bbox_inches="tight")
     return fig

@@ -219,7 +219,7 @@ def top10_html(D):
              dec(r.decision), f"<b>{E(r.probleme)}</b><br><span class='small'>{E(r.preuves)}</span>", E(r.confiance), E(r.action),
              E(getattr(r, "verdict_agents", "–"))] for r in T.itertuples()]
     tbl = table(["rang", "site", "décision", "problème et preuves", "confiance", "action proposée", "agents"], rows, scroll=False)
-    fig = (f'<details class="data" open><summary>Carte de chaleur : position sur la ligne × passage du train (un défaut de voie forme une bande verticale)</summary>'
+    fig = (f'<details class="data" open><summary>Carte de chaleur : une ligne par passage ; une bande rouge verticale = un choc au même endroit à chaque passage, donc la voie</summary>'
            f'<img src="data:image/png;base64,{D["fig14"]}" alt="Carte de chaleur PK × passage avec les 10 sites encadrés" style="width:100%;border-radius:10px;background:#fff"></details>') if D.get("fig14") else ""
     if D.get("fig15"):
         fig += (f'<details class="data" open><summary>Pourquoi ces sites ? Explication SHAP du jumeau : niveau attendu selon la vitesse, '
