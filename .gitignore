@@ -1,0 +1,32 @@
+# Environnements et fichiers locaux
+.venv/
+venv/
+.env
+.env.*
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.vscode/
+Thumbs.db
+.DS_Store
+
+# Sources et sorties détaillées
+/data/
+/donnees_preparees*/
+/resultats_etape*/
+/executions/
+transfer-*/
+Dataset*/
+*.zip
+*.7z
+*.rar
+*.csv
+*.tsv
+*.parquet
+*.feather
+*.mp4
+/Data_Challenge_PAU_2026.pdf
+*.joblib
+!/docs/*.csv
+!/models/*.joblib

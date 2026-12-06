@@ -1,0 +1,15 @@
+﻿phase;protocole;modele;observations;passages;troncons;mae_g;rmse_g;r2;mae_par_passage_troncon_g
+Validation;Samedi · cycles;Médiane conditionnelle;30763;26;398;0.06363130;0.10237549;0.56335483;0.06304032
+Validation;Samedi · cycles;Arbres en gradient;30763;26;398;0.03545857;0.05365533;0.88006043;0.03550184
+Validation;Samedi · blocs spatiaux;Médiane conditionnelle;30763;26;398;0.06895021;0.11088947;0.48770829;0.06824130
+Validation;Samedi · blocs spatiaux;Arbres en gradient;30763;26;398;0.03883973;0.05731605;0.86313602;0.03889878
+Validation;Transfert · validation sur le samedi seul;Médiane conditionnelle;56895;32;606;0.09431939;0.15431021;0.01306370;0.09291532
+Validation;Transfert · validation sur le samedi seul;Arbres en gradient;56895;32;606;0.09189315;0.14955423;0.07296274;0.09044185
+Test;Passages inédits;Médiane conditionnelle;6501;6;335;0.06279889;0.10066129;0.46736743;0.06253582
+Test;Passages inédits;Arbres en gradient;6501;6;335;0.03501902;0.05261376;0.85448716;0.03547278
+Test;Tronçons inédits;Médiane conditionnelle;12427;24;160;0.05850158;0.09871525;0.65162207;0.05762336
+Test;Tronçons inédits;Arbres en gradient;12427;24;160;0.03804938;0.05895659;0.87573556;0.03792063
+Test;Passages et tronçons inédits;Médiane conditionnelle;2658;6;140;0.05780990;0.09839516;0.54222400;0.05725284
+Test;Passages et tronçons inédits;Arbres en gradient;2658;6;140;0.03859164;0.06171405;0.81991659;0.03879802
+Test;Transfert samedi vers vendredi;Médiane conditionnelle;2607;8;210;0.05436036;0.06510724;0.00921784;0.05452392
+Test;Transfert samedi vers vendredi;Arbres en gradient;2607;8;210;0.05287432;0.06277359;0.07897053;0.05353025
