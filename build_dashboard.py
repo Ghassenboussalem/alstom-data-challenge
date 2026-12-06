@@ -87,8 +87,8 @@ iframe.on{display:block}
 <div class="bar">
  <b>Métro de Pau · vibrations des moteurs</b>
  <nav class="tabs" role="tablist" aria-label="Vues">
-  <button role="tab" data-v="direct" aria-selected="true" aria-keyshortcuts="D">Tableau de bord en direct</button>
-  <button role="tab" data-v="carte" aria-selected="false" aria-keyshortcuts="C">Carte détaillée</button>
+  <button role="tab" data-v="carte" aria-selected="true" aria-keyshortcuts="C">Carte détaillée</button>
+  <button role="tab" data-v="direct" aria-selected="false" aria-keyshortcuts="D">Tableau de bord en direct</button>
   <a href="../NOTE_DE_SYNTHESE.md" title="Note de synthèse">Note de synthèse ↗</a>
  </nav>
  <span class="sp"></span><span class="hint" id="hint"></span>
@@ -96,7 +96,7 @@ iframe.on{display:block}
   <button role="radio" data-a="metier" aria-checked="true" aria-keyshortcuts="M">Expert métier</button>
   <button role="radio" data-a="ia" aria-checked="false" aria-keyshortcuts="I">Expert IA</button></div></div>
 </div>
-<main><iframe id="f-direct" class="on" title="Tableau de bord en direct"></iframe><iframe id="f-carte" title="Carte détaillée"></iframe></main>
+<main><iframe id="f-carte" class="on" title="Carte détaillée"></iframe><iframe id="f-direct" title="Tableau de bord en direct"></iframe></main>
 <script>
 const PAGES = {direct: __DIRECT__, carte: __CARTE__};
 const loaded = {};
@@ -112,7 +112,7 @@ function setAud(a){
   document.querySelectorAll('iframe').forEach(sendAud);
 }
 function show(v){
-  if (!PAGES[v]) v = 'direct';
+  if (!PAGES[v]) v = 'carte';
   for (const k of Object.keys(PAGES)){
     const f = document.getElementById('f-' + k), on = k === v;
     if (on && !loaded[k]){ f.onload = () => sendAud(f); f.srcdoc = PAGES[k]; loaded[k] = true; }   // chaque vue n'est chargee qu'a sa premiere ouverture
@@ -130,7 +130,7 @@ addEventListener('keydown', e => { if (e.target.closest && e.target.closest('inp
 addEventListener('message', e => { if (e.data && e.data.metroView) show(e.data.metroView); if (e.data && e.data.metroKey) setAud(e.data.metroKey); });
 addEventListener('hashchange', () => show(location.hash.slice(1)));
 setAud(AUD);
-show(location.hash.slice(1) || 'direct');
+show(location.hash.slice(1) || 'carte');
 </script>
 </body></html>
 """

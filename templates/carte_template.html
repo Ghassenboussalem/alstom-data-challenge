@@ -235,11 +235,9 @@ addEventListener('keydown', e => {   // les raccourcis D, C, M, I marchent aussi
         <div class="kpis" id="kpis"></div>
         <div id="top10wrap" style="display:none"><h3>Top 10 des sites à inspecter</h3>
         <p class="lead" style="font-size:11.5px;margin:-2px 0 6px">Classés sur 4 preuves à poids égaux : sévérité, anomalie pour la vitesse (jumeau), répétition d'un passage à l'autre, confirmation par les 2 bogies.</p>
-        <div id="top10"></div></div>
-        <h3 id="todo-h">Zones à traiter en priorité</h3>
-        <div id="todo"></div>
-        <details class="more"><summary>Voir les zones signalées au matériel roulant et en surveillance</summary><div id="todo2"></div></details>
-      </section>
+        <div id="top10"></div>
+        <p class="lead" style="font-size:11.5px;margin:8px 0 0">D'où vient ce classement ? Les agents embarqués signalent d'abord des <b>zones courtes</b> (onglet <i>Agents live</i>) ; le top 10 les regroupe en <b>sites</b> et les classe. Les deux nombres ne se comparent donc pas.</p></div>
+              </section>
       <section class="view" id="v-stat">
         <p class="lead"><b>Étude statistique</b> : la ligne est découpée en tronçons de 20 m ; on mesure les vibrations à chaque passage et on repère les chocs qui reviennent toujours au même endroit.</p>
         <div class="chips" id="chips-stat"></div>
@@ -255,13 +253,12 @@ addEventListener('keydown', e => {   // les raccourcis D, C, M, I marchent aussi
         <div id="ialist"></div>
       </section>
       <section class="view" id="v-agents">
-        <p class="lead"><b>Système multi-agent embarqué</b> : chaque capteur surveille seul ; un coordinateur recoupe leurs alertes passage après passage, comme il le ferait à bord en temps réel.</p>
+        <p class="lead"><b>Système multi-agent embarqué</b> : chaque capteur surveille seul ; un coordinateur recoupe leurs alertes et rend un verdict par zone courte. Ce sont les <b>alertes brutes</b> : le top 10 (onglet <i>Synthèse</i>) les regroupe ensuite en sites. Le rejeu passage par passage est dans le <i>Tableau de bord en direct</i>.</p>
         <div class="flow"><div class="col" id="sensors"></div><div class="arrow">→</div>
           <div class="coord">Coordinateur<small>2 bogies au même endroit → voie<br>toujours le même capteur → matériel</small></div></div>
-        <button class="bigbtn" id="bigplay"><span data-ic="play"></span><span id="bigplaytxt">Rejouer les essais</span></button>
-        <div class="live"><div><b id="c-ev">0</b><span>évènements</span></div><div><b id="c-p1" style="color:var(--red)">0</b><span>zones priorité 1</span></div><div><b id="c-trip">–</b><span>passage (aller / retour)</span></div></div>
-        <h3>Fil des alertes</h3>
-        <div id="feed"><div class="empty">Lancez le rejeu : les alertes apparaîtront ici au passage de la rame.</div></div>
+        <h3 id="todo-h">Zones signalées par les agents (priorité 1 et 2)</h3>
+        <div id="todo"></div>
+        <details class="more"><summary>Voir les zones signalées au matériel roulant et en surveillance</summary><div id="todo2"></div></details>
       </section>
     </div>
     <div id="detail"><button class="x" id="dx">✕</button><div id="dbody"></div></div>
@@ -271,15 +268,6 @@ addEventListener('keydown', e => {   // les raccourcis D, C, M, I marchent aussi
     <div id="basemaps" class="floating"><button data-b="dark" class="on">Sombre</button><button data-b="light">Clair</button><button data-b="sat">Satellite</button><button id="home" title="Recentrer sur la ligne">⌂</button></div>
     <div id="legend" class="floating"></div>
     <div id="toast" class="floating"><div class="badge" id="toastic"></div><div><div class="t" id="toastt"></div><div class="s" id="toasts"></div></div></div>
-    <div id="timeline" class="floating">
-      <button id="play" title="Lecture / pause (barre d'espace)"></button>
-      <div id="clock">--:--:--<small>heure des essais</small></div>
-      <div id="track"><div id="ticks"></div><div id="bar"><div></div></div><input id="slider" type="range" min="0" max="1000" value="0"></div>
-      <div class="tl-opts">
-        <div class="seg" id="speeds"><button data-s="20">×20</button><button data-s="60" class="on">×60</button><button data-s="150">×150</button><button data-s="400">×400</button></div>
-        <label class="tog"><input type="checkbox" id="follow"> Suivre la rame</label>
-      </div>
-    </div>
   </main>
 </div>
 <script>
@@ -409,11 +397,12 @@ D.zones.filter(z => z.prio <= 2).sort((a,b) => b.prio-a.prio).forEach(z => L.mar
   .on('click', () => showZone(z)).addTo(finalLayer));
 // top 10 des sites a inspecter (synthese)
 const SITES = D.sites || [];
+const siteLayer = L.layerGroup();
 const siteMarkers = SITES.map(t => L.marker([t.lat, t.lon], {zIndexOffset:2000 - t.rank,
     icon:L.divIcon({className:'', html:`<div class="rk ${t.decision === 'Inspecter' ? '' : 'watch'}">${t.rank}</div>`, iconSize:[26,26], iconAnchor:[13,13]})})
   .bindPopup(`<div class="site-pop"><b>${t.rank}. PK ${fmtN(t.pk0)} – ${fmtN(t.pk1)} m</b><br><span class="dec ${t.decision === 'Inspecter' ? '' : 'watch'}">${esc(t.decision)}</span>${esc(t.prob)} · confiance ${esc(t.conf)}
      <div class="s">${esc(t.preuves)}</div><div class="s aud-metier"><b>Action</b> : ${esc(t.action)}</div></div>`, {maxWidth:340})
-  .addTo(finalLayer));
+  .addTo(siteLayer));
 // zones de choc (statistique)
 const shockLayer = L.layerGroup();
 D.shock.forEach(z => { const c = z.type === 'Choc habituel' ? '#ff4d4f' : '#ff9f43';
@@ -431,7 +420,7 @@ $('kpis').innerHTML = [
   [fmtN(K.length_km,1)+' km', 'de ligne, en '+K.n_seg+' tronçons de 20 m'],
   [K.n_pass, ((D.gaps || []).length ? 'passages des rames' : 'passages de la rame') + ' (allers ou retours)'],
   [K.n_alerts !== null ? K.n_alerts+' → '+K.n_events : K.n_events, K.n_alerts !== null ? 'alertes capteurs → évènements' : 'évènements'],
-  SITES.length ? [K.n_inspect + ' / ' + SITES.length, 'sites du top 10 à inspecter (les autres : surveiller)', 'hot'] : [K.n_p1, 'zones de priorité 1 (voie)', 'hot'],
+  SITES.length ? [K.n_inspect + ' / ' + SITES.length, 'sites du top 10 à inspecter (classement final ; les autres : surveiller)', 'hot'] : [K.n_p1, 'zones de priorité 1 (voie)', 'hot'],
 ].map(([b,s,c]) => `<div class="kpi ${c||''}"><b>${b}</b><span>${s}</span></div>`).join('');
 function zoneItem(z){ const v = VER[z.verdict];
   return `<div class="item" data-z="${z.zone}"><div class="badge" style="background:${v[1]}">${IC[v[3]]}</div>
@@ -442,7 +431,6 @@ $('todo').innerHTML = byPrio.filter(z => z.prio <= 2).map(zoneItem).join('') || 
 $('todo2').innerHTML = byPrio.filter(z => z.prio === 3).map(zoneItem).join('');
 if (SITES.length){
   $('top10wrap').style.display = '';
-  $('todo-h').textContent = 'Zones des agents embarqués (priorité 1 et 2)';
   $('top10').innerHTML = SITES.map((t, i) => `<div class="item" data-site="${i}"><div class="rk ${t.decision === 'Inspecter' ? '' : 'watch'}">${t.rank}</div>
     <div><div class="t"><span class="dec ${t.decision === 'Inspecter' ? '' : 'watch'}">${esc(t.decision)}</span>PK ${fmtN(t.pk0)} – ${fmtN(t.pk1)} m</div>
     <div class="s">${esc(t.prob)} · confiance ${esc(t.conf)}</div></div><div class="r">${t.n_al}/${t.n_pass}<br>passages</div></div>`).join('');
@@ -516,18 +504,13 @@ function legendFor(view, ind){
       <div class="lg-row"><span class="lg-ic" style="background:#ff4d4f">${IC.voie}</span>Défaut de voie → maintenance voie</div>
       <div class="lg-row"><span class="lg-ic" style="background:#b388ff">${IC.materiel}</span>Un seul capteur → matériel roulant</div>
       <div class="lg-row"><span class="lg-ic" style="background:#8a94a6">${IC.surv}</span>Non confirmé → surveillance</div>
-      <div class="lg-sep"></div><h4>Alertes au passage</h4>
-      <div class="lg-row"><span class="lg-ic" style="background:#5c6773">${IC.choc}</span>Choc (seuil statistique)</div>
-      <div class="lg-row"><span class="lg-ic" style="background:#5c6773">${IC.anom}</span>Anomalie (jumeau IA)</div>
-      <div class="lg-row"><span class="lg-sw" style="background:#ff4d4f"></span>vue par les 2 bogies → voie</div>
-      <div class="lg-row"><span class="lg-sw" style="background:#ff8c42"></span>2 moteurs du même bogie</div>
-      <div class="lg-row"><span class="lg-sw" style="background:#8a94a6"></span>un seul capteur</div>`;
+      <div class="lg-row">P1 / P2 = priorité de la zone</div>`;
   } else {
     h = `<h4>${ind.name}</h4>`;
     if (ind.cat) h += Object.entries(ind.cat).reverse().map(([k,c]) => `<div class="lg-row"><span class="lg-sw" style="background:${c}"></span>${esc(k)}</div>`).join('');
     else { const g = Array.from({length:11}, (_,i) => ind.ramp(ind.lo + (ind.hi-ind.lo)*i/10)).join(',');
       h += `<div class="lg-grad" style="background:linear-gradient(90deg,${g})"></div><div class="lg-scale"><span>${ind.fmt(ind.lo)}</span><span>${ind.fmt((ind.lo+ind.hi)/2)}</span><span>${ind.fmt(ind.hi)}</span></div>`; }
-    if (view === 'synth') h += `<div class="lg-sep"></div><div class="lg-row"><span class="lg-ic" style="background:#ff4d4f">${IC.voie}</span>Défaut de voie (agents)</div><div class="lg-row"><span class="lg-ic" style="background:#b388ff">${IC.materiel}</span>Matériel roulant</div>`;
+    if (view === 'synth') h += `<div class="lg-sep"></div><div class="lg-row"><span class="rk" style="width:18px;height:18px;font-size:10px;flex:none;margin-right:6px">1</span>Site du top 10 à inspecter</div><div class="lg-row"><span class="rk watch" style="width:18px;height:18px;font-size:10px;flex:none;margin-right:6px">9</span>Site à surveiller</div>`;
     if (view === 'stat') h += `<div class="lg-sep"></div><div class="lg-row"><span class="lg-ic" style="background:#ff4d4f">${IC.choc}</span>Choc habituel (≥ 50 % des passages)</div><div class="lg-row"><span class="lg-ic" style="background:#ff9f43">${IC.choc}</span>Choc ponctuel</div>`;
   }
   h += `<div class="lg-row" style="margin-top:6px"><span class="station" style="width:11px;height:11px;flex:none;margin:0 5px"></span>Arrêt détecté · couleur = pire des 2 sens</div>`;
@@ -543,14 +526,12 @@ function paint(ind){ D.segs.forEach((s,i) => { segLines[i].setStyle({color: ind 
 function setView(v){
   view = v; document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.v === v));
   document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === 'v-'+v));
-  [finalLayer, shockLayer, agentLayer].forEach(l => map.removeLayer(l));
-  $('timeline').classList.toggle('on', v === 'agents'); $('legend').classList.toggle('up', v === 'agents');
-  if (v !== 'agents') pause();
+  [finalLayer, siteLayer, shockLayer].forEach(l => map.removeLayer(l));
   let ind = null;
-  if (v === 'synth'){ ind = IND.crit; finalLayer.addTo(map); }
+  if (v === 'synth'){ ind = IND.crit; siteLayer.addTo(map); }
   if (v === 'stat'){ ind = IND[indStat]; shockLayer.addTo(map); chips('chips-stat', ['crit','vrms','drel'], indStat, k => { indStat = k; setView('stat'); }); $('exp-stat').innerHTML = ind.exp; }
   if (v === 'ia'){ ind = IND[indIA]; chips('chips-ia', ['z','cmp'], indIA, k => { indIA = k; setView('ia'); }); $('exp-ia').innerHTML = ind.exp; }
-  if (v === 'agents'){ agentLayer.addTo(map); draw(true); }
+  if (v === 'agents'){ finalLayer.addTo(map); }
   paint(ind); legendFor(v, ind);
 }
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => setView(t.dataset.v));
@@ -582,105 +563,8 @@ function declutter(){
   }
 }
 
-/* ================= rejeu de la nuit ================= */
-const FR = D.frames, EV = D.events, DEC = D.decisions;
-const ITEMS = [...EV.map(e => ({t:e.t, type:'ev', e})), ...DEC.map(d => ({t:d.t + 0.01, type:'dec', d}))].sort((a,b) => a.t-b.t);
-const t0 = FR.length ? FR[0][0] - 5 : 0, t1 = FR.length ? FR[FR.length-1][0] + 5 : 1;
-let t = t0, playing = false, speed = 60, prevTs = null, lastN = -2, lastZ = '';
-const agentLayer = L.layerGroup();
-const trailLine = L.polyline([], {color:'#4f8cff', weight:5, opacity:.55, interactive:false}).addTo(agentLayer);
-const evLayer = L.layerGroup().addTo(agentLayer), zLayer = L.layerGroup().addTo(agentLayer);
-const TRAIN_SVG = `<svg viewBox="0 0 64 20" width="64" height="20"><rect x="1" y="2" width="29" height="16" rx="4" fill="#eef3fb" stroke="#0b1220" stroke-width="1.5"/>
-  <path d="M33 2h21c5 0 9 3.6 9 8s-4 8-9 8H33z" fill="#eef3fb" stroke="#0b1220" stroke-width="1.5"/><rect x="4" y="6" width="23" height="8" rx="2" fill="#4f8cff"/>
-  <rect x="36" y="6" width="17" height="8" rx="2" fill="#4f8cff"/><path d="M55 5.5c3 .8 5 2.5 5.4 4.5-.4 2-2.4 3.7-5.4 4.5z" fill="#1d2b44"/>
-  <circle cx="60" cy="5.5" r="1.6" fill="#ffd34d"/><circle cx="60" cy="14.5" r="1.6" fill="#ffd34d"/><rect x="30" y="7" width="3" height="6" fill="#0b1220"/></svg>`;
-const train = L.marker(D.line[0], {interactive:false, zIndexOffset:2000, icon:L.divIcon({className:'', iconSize:[76,76], iconAnchor:[38,38],
-  html:`<div class="train"><div class="glow"></div><div class="body" id="tbody">${TRAIN_SVG}</div><div class="trainlbl" id="tlbl"></div></div>`})}).addTo(agentLayer);
-const evMarkers = EV.map(e => L.marker([e.lat, e.lon], {zIndexOffset:300, icon:mkIcon(EVC[e.cls][0], e.kinds.includes('choc') ? IC.choc : IC.anom, 18, {old:true})}).on('click', () => showEvent(e))
-  .bindTooltip(`<b>${esc(EVC[e.cls][1])}</b><br>${e.heure} · PK ${fmtN(e.pk)} m · ${e.sensors.join(' + ')}`, {className:'tt', direction:'top', offset:[0,-10]}));
-// etats successifs de chaque zone
-const zMarkers = D.zones.map(z => L.marker([z.lat, z.lon], {zIndexOffset:(5-z.prio)*100 + 600, icon:zoneIcon(z.verdict)}).on('click', () => showZone(z))
-  .bindTooltip(`PK ${fmtN(z.pk0)}–${fmtN(z.pk1)} m`, {className:'tt', direction:'top', offset:[0,-14]}));
-const zState = D.zones.map(() => null);
-// ticks de la frise
-$('ticks').innerHTML = ITEMS.map(it => { const x = 100*(it.t-t0)/(t1-t0);
-  if (it.type === 'dec'){ const v = VER[it.d.verdict]; return v ? `<i style="left:${x}%;height:${v[0]<=1?18:v[0]<=2?14:9}px;background:${v[1]}"></i>` : ''; }
-  return `<i style="left:${x}%;height:6px;background:${EVC[it.e.cls][0]};opacity:.7"></i>`; }).join('');
-
-function posAt(s){ const f = Math.max(0, Math.min(s / D.line_step, D.line.length-1.001)), i = Math.floor(f), u = f-i, a = D.line[i], b = D.line[i+1];
-  return [a[0]+(b[0]-a[0])*u, a[1]+(b[1]-a[1])*u]; }
-function trainAt(tt){ let i = Math.max(0, bsearch(FR, tt, f => f[0])); const a = FR[i], b = FR[i+1];
-  if (b && b[3] === a[3] && b[0]-a[0] < 15){ const u = Math.max(0, Math.min(1, (tt-a[0])/(b[0]-a[0]))); return {s:a[1]+(b[1]-a[1])*u, v:a[2]+(b[2]-a[2])*u, trip:a[3], dir:a[4], ps:a[5]}; }
-  return {s:a[1], v: tt-a[0] < 5 ? a[2] : 0, trip:a[3], dir:a[4], ps:a[5]}; }
-function feedCard(it, isNew){
-  if (it.type === 'ev'){ const e = it.e, c = EVC[e.cls][0], ch = e.kinds.includes('choc');
-    return `<div class="card ${isNew?'new':''}" data-ev="${EV.indexOf(e)}"><div class="badge" style="background:${c}">${ch?IC.choc:IC.anom}</div><div><div class="t">${esc(EVC[e.cls][1])} · ${ch?'choc':'anomalie IA'}</div>
-      <div class="s">${e.heure} · PK ${fmtN(e.pk)} m · ${fmtN(e.v)} km/h<br>${e.sensors.join(' + ')}${e.lag_ok===true?' · bogie de tête d\'abord ✓':''}</div></div></div>`; }
-  const d = it.d, v = VER[d.verdict];
-  if (!v) return `<div class="card dec ${isNew?'new':''}" style="--c:#b388ff"><div class="badge" style="background:#b388ff">${IC.sensor}</div><div><div class="t">Santé capteur</div><div class="s">${d.heure} · ${esc(d.msg)}</div></div></div>`;
-  const z = D.zones.find(q => q.zone === d.zone);
-  return `<div class="card dec ${isNew?'new':''}" style="--c:${v[1]}" data-zz="${d.zone}"><div class="badge" style="background:${v[1]}">${IC[v[3]]}</div><div><div class="t"><span class="prio" style="background:${v[1]}">P${v[0]}</span>${esc(d.verdict)}</div>
-    <div class="s">${d.heure} · décision du coordinateur<br>${esc(d.msg.split(' : ')[0])} → ${esc(v[2])}</div></div></div>`;
-}
-let toastTimer = null;
-function toast(d){ const v = VER[d.verdict]; if (!v || v[0] > 2) return;
-  $('toast').style.setProperty('--c', v[1]); $('toastic').style.background = v[1]; $('toastic').innerHTML = IC[v[3]];
-  $('toastt').textContent = (v[0] === 1 ? 'Priorité 1 · ' : 'Priorité 2 · ') + d.verdict; $('toasts').textContent = d.msg.split(' : ')[0] + ' → ' + v[2] + ' · ' + d.heure;
-  $('toast').classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('on'), 3800); }
-
-function draw(force){
-  const p = trainAt(t), ll = posAt(p.s);
-  train.setLatLng(ll);
-  const a = map.latLngToContainerPoint(posAt(p.s - 8)), b = map.latLngToContainerPoint(posAt(p.s + 8));
-  let ang = Math.atan2(b.y-a.y, b.x-a.x) * 180/Math.PI; if (p.dir < 0) ang += 180;
-  const tb = $('tbody'); if (tb) tb.style.transform = `rotate(${ang}deg)`;
-  const tl = $('tlbl'); if (tl) tl.innerHTML = `Passage ${p.ps}/${K.n_pass} · <span>${Math.round(p.v)} km/h</span> ${p.dir>0?'→':'←'}`;
-  // trainee : 40 s simulees derriere la rame
-  const tr = []; for (let k = 40; k >= 0; k -= 2){ const q = trainAt(t-k); if (q.trip === p.trip) tr.push(posAt(q.s)); } trailLine.setLatLngs(tr);
-  $('clock').innerHTML = hhmm(t) + '<small>heure des essais</small>';
-  const frac = (t-t0)/(t1-t0); $('slider').value = Math.round(1000*frac); $('bar').firstChild.style.width = (100*frac)+'%';
-  $('c-trip').textContent = p.ps + ' / ' + K.n_pass;
-  if ($('follow').checked) map.panTo(ll, {animate:false});
-  const n = bsearch(ITEMS, t, it => it.t);
-  if (n !== lastN || force){
-    const jumped = Math.abs(n - lastN) > 4 || force;
-    // alertes : visibles une fois passees, les 30 dernieres s simulees en evidence
-    EV.forEach((e,i) => { const on = e.t <= t; if (on && !evLayer.hasLayer(evMarkers[i])) evLayer.addLayer(evMarkers[i]); if (!on && evLayer.hasLayer(evMarkers[i])) evLayer.removeLayer(evMarkers[i]); });
-    // zones : dernier verdict connu a l'instant t
-    let np1 = 0;
-    D.zones.forEach((z,i) => { let cur = null; for (const [ts, vd] of z.states) if (ts !== null && ts <= t) cur = vd;
-      if (cur && VER[cur][0] === 1) np1++;
-      if (cur !== zState[i]){ zState[i] = cur;
-        if (!cur){ zLayer.removeLayer(zMarkers[i]); }
-        else if (VER[cur][0] <= 3){ zMarkers[i].setIcon(zoneIcon(cur, {pulse:!jumped})); zMarkers[i].setTooltipContent(`<b>${esc(cur)}</b><br>PK ${fmtN(z.pk0)}–${fmtN(z.pk1)} m · ${esc(VER[cur][2])}`); zLayer.addLayer(zMarkers[i]); }
-        else zLayer.removeLayer(zMarkers[i]); } });
-    $('c-ev').textContent = EV.filter(e => e.t <= t).length; $('c-p1').textContent = np1;
-    const shown = ITEMS.slice(0, n+1).slice(-40).reverse();
-    $('feed').innerHTML = shown.length ? shown.map((it,k) => feedCard(it, !jumped && k < (n-lastN))).join('') : '<div class="empty">Lancez le rejeu : les alertes apparaîtront ici au passage de la rame.</div>';
-    $('feed').querySelectorAll('[data-ev]').forEach(c => c.onclick = () => { const e = EV[c.dataset.ev]; flyTo([e.lat, e.lon]); showEvent(e); });
-    $('feed').querySelectorAll('[data-zz]').forEach(c => c.onclick = () => { const z = D.zones.find(q => q.zone == c.dataset.zz); flyTo([z.lat, z.lon]); showZone(z); });
-    if (!jumped && playing) for (let k = lastN+1; k <= n; k++) if (ITEMS[k].type === 'dec') toast(ITEMS[k].d);
-    // pulsation des nouvelles alertes
-    if (!jumped) for (let k = Math.max(0,lastN+1); k <= n; k++) if (ITEMS[k].type === 'ev'){ const e = ITEMS[k].e, i = EV.indexOf(e);
-      evMarkers[i].setIcon(mkIcon(EVC[e.cls][0], e.kinds.includes('choc') ? IC.choc : IC.anom, 24, {pulse:true})); }
-    EV.forEach((e,i) => { if (e.t <= t && (jumped || t - e.t > 30) && !evMarkers[i]._old){ evMarkers[i].setIcon(mkIcon(EVC[e.cls][0], e.kinds.includes('choc') ? IC.choc : IC.anom, 18, {old:true})); evMarkers[i]._old = true; }
-      if (e.t > t) evMarkers[i]._old = false; });
-    lastN = n;
-  } else {
-    EV.forEach((e,i) => { if (e.t <= t && t - e.t > 30 && !evMarkers[i]._old){ evMarkers[i].setIcon(mkIcon(EVC[e.cls][0], e.kinds.includes('choc') ? IC.choc : IC.anom, 18, {old:true})); evMarkers[i]._old = true; } });
-  }
-}
-function setPlayIcon(){ $('play').innerHTML = playing ? IC.pause : IC.play; $('bigplay').querySelector('[data-ic]').innerHTML = playing ? IC.pause : IC.play; $('bigplaytxt').textContent = playing ? 'Pause' : (t > t0 ? 'Reprendre le rejeu' : 'Rejouer les essais'); }
-function loop(ts){ if (!playing) return; if (prevTs !== null){ t += (ts-prevTs)/1000*speed; if (t >= t1){ t = t1; playing = false; setPlayIcon(); } draw(); } prevTs = ts; requestAnimationFrame(loop); }
-function play(){ if (view !== 'agents') setView('agents'); if (t >= t1){ t = t0; lastN = -2; } playing = true; prevTs = null; setPlayIcon(); requestAnimationFrame(loop); }
-function pause(){ playing = false; setPlayIcon(); }
-$('play').onclick = $('bigplay').onclick = () => playing ? pause() : play();
-$('slider').oninput = function(){ t = t0 + (t1-t0)*this.value/1000; draw(true); };
-document.querySelectorAll('#speeds button').forEach(b => b.onclick = () => { speed = +b.dataset.s; document.querySelectorAll('#speeds button').forEach(x => x.classList.toggle('on', x===b)); });
-document.addEventListener('keydown', e => { if (e.code === 'Space' && view === 'agents' && e.target.tagName !== 'INPUT'){ e.preventDefault(); playing ? pause() : play(); } });
-map.on('zoomend', () => { if (view === 'agents') draw(); declutterSoon(); });
+map.on('zoomend', declutterSoon);
 map.on('layeradd layerremove', declutterSoon);
-setPlayIcon();
 setView('synth');
 window.onAud = a => {   // chaque public a sa vue d'accueil ; on y bascule si l'onglet courant lui est masqué
   const tab = document.querySelector(`.tab[data-v="${view}"]`);

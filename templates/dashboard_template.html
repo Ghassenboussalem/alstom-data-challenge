@@ -432,7 +432,7 @@ addEventListener('keydown', e => {   // les raccourcis D, C, M, I marchent aussi
         <div class="kpi" id="tAl"><span class="kl">Alertes capteurs</span><div class="kv"><b id="kAl">0</b><span id="kAlT"></span></div><div class="pb"><i id="kAlB"></i></div></div>
         <div class="kpi" id="tEv"><span class="kl">Évènements</span><div class="kv"><b id="kEv">0</b><span id="kEvT"></span></div><div class="pb"><i id="kEvB"></i></div><small id="kEvS">&nbsp;</small></div>
         <div class="kpi" id="tSh"><span class="kl">Fenêtres de choc</span><div class="kv"><b id="kSh">0</b><span id="kShT"></span></div><div class="pb"><i id="kShB"></i></div></div>
-        <div class="kpi" id="tP1"><span class="kl" data-tone="crit"><i></i>Zones priorité 1</span><div class="kv"><b id="kP1">0</b><span id="kP1T"></span></div><div class="pb"><i id="kP1B"></i></div><small id="kP1S">&nbsp;</small></div>
+        <div class="kpi" id="tP1"><span class="kl" data-tone="crit"><i></i>Zones P1 (alertes des agents)</span><div class="kv"><b id="kP1">0</b><span id="kP1T"></span></div><div class="pb"><i id="kP1B"></i></div><small id="kP1S">&nbsp;</small></div>
       </div>
     </section>
     <section>
@@ -474,9 +474,8 @@ addEventListener('keydown', e => {   // les raccourcis D, C, M, I marchent aussi
         <h2>Rejouer les essais</h2>
         <p id="startSub"></p>
         <ul>
-          <li><b>Carte 2D ou voie 3D</b> (bouton en haut) : la rame avance à sa position mesurée ; la couleur de la voie donne l’état de chaque tronçon de 20 m.</li>
-          <li><b>Compteurs en direct</b> : alertes, évènements, chocs et zones prioritaires s’ajoutent à l’heure où les agents les ont émis.</li>
-          <li><b>Pouls de la voie</b> (en bas) : un battement par tronçon de 20 m ; plus le pic est haut, plus le choc est fort.</li>
+          <li>La rame avance à sa position mesurée ; la voie se colore tronçon par tronçon.</li>
+          <li>Les compteurs montent à l’heure où les agents ont alerté.</li>
         </ul>
         <button type="button" class="go" id="btnGo"><span data-ic="play"></span>Lancer le rejeu</button>
         <small>Espace : lecture / pause · ← → : ±30 s · touches 2 / 3 : changer de vue</small>
@@ -604,6 +603,8 @@ const MULTI = GAPS.length > 0;
 const realS = t => { let s = 0; for (const [r, d] of GAPS) { if (D.t0 + t > r) s += d; else break; } return D.t0 + t + s; };
 const clock = t => CLK.format(new Date(realS(t) * 1000));
 const clockHM = t => CLKM.format(new Date(realS(t) * 1000));
+const DAYM = new Intl.DateTimeFormat('fr-FR', {timeZone: 'Europe/Paris', day: 'numeric', month: 'short'});
+const stampHM = t => (MULTI ? DAYM.format(new Date(realS(t) * 1000)) + ' ' : '') + clockHM(t);   // date ajoutee si plusieurs journees
 function setTxt(e, s) { if (e && e.textContent !== s) e.textContent = s; }
 function restartAnim(e, cls) { if (!e) return; e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
 
@@ -1086,9 +1087,9 @@ function initControls() {
     else if (ev.key === '3') setMode('3d');
   });
   /* textes fixes */
-  const sub = `${MULTI ? '' : 'Nuit du '}${D.date} · ${clockHM(FT[0])} → ${clockHM(T_END)} · ${N_PASS} passages · ${SENS.length} capteurs moteur`;
+  const sub = `${MULTI ? '' : 'Nuit du ' + D.date + ' · '}${stampHM(FT[0])} → ${stampHM(T_END)} · ${N_PASS} passages · ${SENS.length} capteurs moteur`;
   setTxt(E('sub'), sub);
-  setTxt(E('startSub'), `${D.date}, ${clockHM(FT[0])} → ${clockHM(T_END)} : ${N_PASS} passages ${MULTI ? 'des rames instrumentées (temps morts entre journées sautés)' : 'de la rame instrumentée'}, ${F0.format(TOT.km)} km parcourus environ. À ×15 avec la lecture guidée, le rejeu dure environ 5 minutes.`);
+  setTxt(E('startSub'), `${stampHM(FT[0])} → ${stampHM(T_END)} · ${N_PASS} passages · ${F0.format(TOT.km)} km. Environ 5 minutes à ×15.`);
   setTxt(E('kAlT'), '/ ' + TOT.al); setTxt(E('kEvT'), '/ ' + TOT.ev); setTxt(E('kShT'), '/ ' + TOT.sh); setTxt(E('kP1T'), '/ ' + TOT.p1);
   setTxt(E('kDistS'), `sur ${F1.format(TOT.km)} km ${MULTI ? 'pendant les essais' : 'dans la nuit'}`);
   setTxt(E('thrTxt'), F2.format(D.thr.apeak) + ' g');
@@ -1097,7 +1098,7 @@ function initControls() {
     h('li', null, h('b', {text: pct(R.fa, 1)}), ' de fausses alertes sur les fenêtres normales (seuil z ≥ 2,5)'),
     h('li', null, h('b', {text: pct(R.det)}), ' des fenêtres de choc détectées par les agents'),
     h('li', null, h('b', {text: `${R.top20_ia ?? '–'}/20`}), ` tronçons du top 20 de l’IA retrouvés d’une moitié des passages à l’autre, contre ${R.top20_vrms ?? '–'}/20 pour le Vrms brut`),
-    h('li', null, 'Jumeau : ', h('b', {text: D.model || '–'}))));
+    h('li', {class: 'aud-ia'}, 'Jumeau : ', h('b', {text: D.model || '–'}))));
   E('foot').append(
     h('p', {text: `Rejeu accéléré des mesures ${MULTI ? 'du ' + D.date + ' (temps morts entre journées sautés)' : 'de la nuit du ' + D.date + ' (' + clockHM(FT[0]) + '–' + clockHM(T_END) + ')'}, ${MULTI ? 'rames instrumentées' : 'rame instrumentée'}, capteurs ${SENS.join(', ')}. Les compteurs, évènements et décisions apparaissent à l’heure où les agents les ont émis ; « Lecture guidée » ralentit autour des alertes importantes et accélère les arrêts.`}),
     h('p', {text: 'Couleur de la voie : bilan de toute la campagne pour chaque tronçon de 20 m, affiché au premier passage de la rame. Coordonnées déplacées par confidentialité : le fond de carte et la voie 3D (double voie schématique) sont indicatifs. Pouls stylisé : un battement par fenêtre de 20 m, pic = a_peak mesuré, agitation de fond proportionnelle au Vrms.'}),
@@ -1260,12 +1261,13 @@ function buildRight() {
   for (const s of SENS) {
     const m = /B(\d)-TM(\d)/.exec(s) || [];
     const badge = h('span', {class: 'badge'}, h('i'), h('span'));
-    const big = h('span', {class: 'big num'}), exp = h('span', {class: 'num'}), zt = h('span', {class: 'num'});
-    const bv = h('i', {class: 'bv'}), bt = h('i', {class: 'bt'});
+    const big = h('span', {class: 'big num'}), exp = h('span', {class: 'num'}), expI = h('span', {class: 'num aud-ia'}),
+      zz = h('span', {class: 'aud-ia'}), pk = h('span'), zt = h('span', {class: 'num'}, zz, pk);
+    const bv = h('i', {class: 'bv'}), bt = h('i', {class: 'bt aud-ia'});
     const el = h('div', {class: 'sr'}, h('div', {class: 'sr-h'}, h('b', {text: s}), h('small', {text: `bogie ${m[1]} · moteur ${m[2]}`}), badge),
-      h('div', {class: 'sr-v'}, big, exp, zt), h('div', {class: 'bullet', title: 'Barre : Vrms mesuré · trait : Vrms attendu par le jumeau (échelle 0 – 0,40 g)'}, bv, bt));
+      h('div', {class: 'sr-v'}, big, exp, expI, zt), h('div', {class: 'bullet', title: 'Barre : Vrms mesuré · trait : Vrms attendu par le jumeau (échelle 0 – 0,40 g)'}, bv, bt));
     box.append(el);
-    sensorRows[s] = {el, badge, big, exp, zt, bv, bt, key: ''};
+    sensorRows[s] = {el, badge, big, exp, expI, zz, pk, bv, bt, key: ''};
   }
   const pos = E('pos');
   for (const [k, lbl] of [['pk', 'Position'], ['dir', 'Sens'], ['pass', 'Passage'], ['stop', 'Prochain arrêt']]) {
@@ -1288,14 +1290,14 @@ function updateRight(tr, t) {
     r.badge.dataset.tone = tone; r.badge.firstChild.innerHTML = IC[ic]; setTxt(r.badge.lastChild, lbl);
     if (svv) {
       setTxt(r.big, `${F3.format(svv.r)} g`);
-      setTxt(r.exp, svv.p != null ? `attendu ${F3.format(svv.p)} g` : 'attendu –');
-      setTxt(r.zt, svv.z != null ? `z ${sgn(svv.z)} · pic ${F2.format(svv.a)} g` : `pic ${F2.format(svv.a)} g`);
+      setTxt(r.exp, ''); setTxt(r.expI, svv.p != null ? `attendu ${F3.format(svv.p)} g` : 'attendu –');
+      setTxt(r.zz, svv.z != null ? `z ${sgn(svv.z)} · ` : ''); setTxt(r.pk, `pic ${F2.format(svv.a)} g`);
       r.bv.style.width = (clamp(svv.r / 0.4, 0, 1) * 100).toFixed(1) + '%';
       r.bt.style.left = svv.p != null ? (clamp(svv.p / 0.4, 0, 1) * 100).toFixed(1) + '%' : '-10px';
     } else {
       setTxt(r.big, '–');
       setTxt(r.exp, tr.v < 1 ? 'rame à l’arrêt' : (s.startsWith('B2') && tr.v < 16 ? 'muet sous 15 km/h' : 'pas de mesure'));
-      setTxt(r.zt, ''); r.bv.style.width = '0'; r.bt.style.left = '-10px';
+      setTxt(r.expI, ''); setTxt(r.zz, ''); setTxt(r.pk, ''); r.bv.style.width = '0'; r.bt.style.left = '-10px';
     }
   }
   /* prochaine zone à risque */
@@ -1339,7 +1341,7 @@ function updateKPIs(tr, t) {
   setKpi('kSh', upper(SHOCK_T, t), TOT.sh, 'tSh');
   const nP1 = upper(P1_T, t);
   setKpi('kP1', nP1, TOT.p1, 'tP1');
-  setTxt(E('kP1S'), nP1 ? 'défauts de voie habituels' : 'pas encore confirmée');
+  setTxt(E('kP1S'), nP1 ? 'zones courtes, avant regroupement en top 10' : 'pas encore confirmée');
 }
 
 /* =================================================================== barres : évènements par zone */
