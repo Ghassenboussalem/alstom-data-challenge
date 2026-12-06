@@ -340,6 +340,9 @@ def build(out_dir: str | None = None, out_html: str | None = None) -> str:
     html = html.replace("__TITLE__", TITLE).replace("/*__DATA__*/null", blob)
     # une seule page livree : tableau de bord et carte detaillee, en deux onglets
     with open(out_html, "w", encoding="utf-8") as f:
+        t10p = os.path.join(out_dir, "top10_sites.csv")   # nombre de sites candidats, pour l'explication des indicateurs
+        if os.path.exists(t10p):
+            M.setdefault("kpi", {})["n_cand"] = int(pd.read_csv(t10p)["n_sites_candidats"].iloc[0])
         note_p = os.path.join(HERE, "NOTE_DE_SYNTHESE.html")   # produite par build_note.py ; integree comme 3e onglet
         note = open(note_p, encoding="utf-8").read() if os.path.exists(note_p) else None
         if note:   # dans l'onglet : ancres internes, liens vers les autres onglets et raccourcis clavier passent par la page mere

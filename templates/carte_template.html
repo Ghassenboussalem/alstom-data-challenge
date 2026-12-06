@@ -61,7 +61,42 @@ h3{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
 .rk.watch{background:#3a4150;color:#cfd6e4;border-color:#5b6476}
 .dec{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;margin-right:4px;vertical-align:1px;background:var(--red);color:#fff}
 .dec.watch{background:#5b6476}
-.site-pop b{font-size:13px}.site-pop .s{font-size:11.5px;color:#444;margin-top:4px}
+.site-pop b{font-size:13px}.site-pop .s{font-size:12px;color:var(--muted);margin-top:5px;line-height:1.45}
+/* fiche en mini-fenetre, a cote du repere clique */
+.leaflet-popup.mini .leaflet-popup-content-wrapper{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:0}
+.leaflet-popup.mini .leaflet-popup-tip{background:var(--panel);border:1px solid var(--line)}
+.leaflet-popup.mini .leaflet-popup-content{margin:14px 16px 14px;width:340px!important;max-height:min(60vh,520px);overflow-y:auto;font-size:12.5px;line-height:1.45}
+.leaflet-popup.mini a.leaflet-popup-close-button{color:var(--muted);top:8px;right:8px;font-size:20px}
+.mini h2{font-size:15px;margin:0 0 3px;padding-right:22px}
+.mini .sub{font-size:12px;color:var(--muted);margin-bottom:8px}
+.mini h3{margin:12px 0 6px}
+.mini .say{background:var(--panel2);border-radius:10px;padding:9px 11px;margin:8px 0;font-size:12.5px;line-height:1.5}
+.wf{list-style:none;margin:4px 0 0;padding:0;counter-reset:wf}
+.wf li{position:relative;padding:0 0 9px 30px;font-size:12px;line-height:1.45;color:var(--muted)}
+.wf li b{color:var(--text)}
+.wf li::before{counter-increment:wf;content:counter(wf);position:absolute;left:0;top:0;width:20px;height:20px;border-radius:50%;background:var(--accent);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center}
+.wf li::after{content:"";position:absolute;left:9.5px;top:22px;bottom:2px;width:1px;background:var(--line)}
+.wf li:last-child::after{display:none}
+.wf .here{display:block;margin-top:2px;color:var(--text)}
+details.jr summary{cursor:pointer;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:10px 0 4px}
+/* indicateurs a droite */
+#kside{top:62px;right:14px;width:300px;max-height:calc(100% - 140px);overflow-y:auto;padding:10px 12px}
+#kside .kh{display:flex;align-items:center;justify-content:space-between;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);cursor:pointer;user-select:none}
+#kside.closed .kc{display:none}
+#kside .kc{margin-top:8px;display:grid;gap:7px}
+.kx{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:9px 11px}
+.kx.hot{border-color:rgba(255,77,79,.45)}
+.kx b{font-size:20px;display:block;line-height:1.15}.kx.hot b{color:var(--red)}
+.kx .kl{font-size:12px;color:var(--text);margin-top:2px}
+.kx details{margin-top:5px}
+.kx summary{cursor:pointer;font-size:11.5px;color:var(--accent);list-style:none}
+.kx summary::-webkit-details-marker{display:none}
+.kx summary::before{content:"▸ "}.kx details[open] summary::before{content:"▾ "}
+.kx .kd{font-size:12px;color:var(--muted);line-height:1.5;margin-top:5px}
+.kx .kd p{margin:0 0 6px}.kx .kd b{font-size:12px;display:inline;color:var(--text)}
+.lg-key{display:flex;align-items:flex-start;gap:8px;margin:5px 0;font-size:11.5px;line-height:1.35}
+.lg-key .rk{width:20px;height:20px;font-size:10.5px}
+.lg-sq{flex:none;width:20px;height:20px;border-radius:5px;color:#fff;font-size:9px;font-weight:800;display:grid;place-items:center}
 .item .t{font-size:13px;font-weight:600}
 .item .s{font-size:11.5px;color:var(--muted);margin-top:1px}
 .item .r{margin-left:auto;font-size:11px;color:var(--muted);text-align:right;white-space:nowrap}
@@ -232,7 +267,8 @@ addEventListener('keydown', e => {   // les raccourcis D, C, M, I marchent aussi
     <div id="content">
       <section class="view on" id="v-synth">
         <p class="lead">Des rames instrumentées (capteurs sur les moteurs) ont parcouru la ligne pendant les essais. Voici <b>où la voie sollicite les moteurs</b> et <b>quelles zones traiter en premier</b>.</p>
-        <div class="kpis" id="kpis"></div>
+        <div class="kpis" id="kpis" style="display:none"></div>
+        <p class="lead" style="font-size:11.5px;margin:-4px 0 4px">Cliquez une pastille numérotée sur la carte pour sa fiche. Les indicateurs clés et leur explication sont à droite.</p>
         <div id="top10wrap" style="display:none"><h3>Top 10 des sites à inspecter</h3>
         <p class="lead" style="font-size:11.5px;margin:-2px 0 6px">Classés sur 4 preuves à poids égaux : sévérité, anomalie pour la vitesse (jumeau), répétition d'un passage à l'autre, confirmation par les 2 bogies.</p>
         <div id="top10"></div>
@@ -265,8 +301,9 @@ addEventListener('keydown', e => {   // les raccourcis D, C, M, I marchent aussi
   </aside>
   <main id="mapwrap">
     <div id="map"></div>
-    <div id="basemaps" class="floating"><button data-b="dark" class="on">Sombre</button><button data-b="light">Clair</button><button data-b="sat">Satellite</button><button id="home" title="Recentrer sur la ligne">⌂</button></div>
+    <div id="basemaps" class="floating" style="right:14px"><button data-b="dark" class="on">Sombre</button><button data-b="light">Clair</button><button data-b="sat">Satellite</button><button id="home" title="Recentrer sur la ligne">⌂</button></div>
     <div id="legend" class="floating"></div>
+    <div id="kside" class="floating"><div class="kh" id="kh"><span>Indicateurs clés</span><span id="khi">▾</span></div><div class="kc" id="kc"></div></div>
     <div id="toast" class="floating"><div class="badge" id="toastic"></div><div><div class="t" id="toastt"></div><div class="s" id="toasts"></div></div></div>
   </main>
 </div>
@@ -346,11 +383,11 @@ function segColor(s, ind){ const v = segVal(s, ind); return ind.cat ? (ind.cat[v
 function segLabel(s, ind){ const v = segVal(s, ind); return ind.cat ? (v || '–') : ind.fmt(v); }
 
 /* ================= carte ================= */
-const map = L.map('map', {zoomControl:false, attributionControl:true, zoomSnap:0.25}).fitBounds(D.bounds, {padding:[60,60]});
-const home = () => { map.invalidateSize(); map.fitBounds(D.bounds, {paddingTopLeft:[40,70], paddingBottomRight:[40,130]}); };
+const map = L.map('map', {zoomControl:false, attributionControl:true, zoomSnap:0.25}).fitBounds(D.bounds, {paddingTopLeft:[40,70], paddingBottomRight:[330,60]});
+const home = () => { map.invalidateSize(); map.fitBounds(D.bounds, {paddingTopLeft:[40,70], paddingBottomRight:[330,60]}); };
 window.addEventListener('load', home);
 let lastW = 0; new ResizeObserver(() => { const w = $('map').clientWidth; if (Math.abs(w-lastW) > 50){ lastW = w; home(); } else map.invalidateSize(); }).observe($('map'));
-L.control.zoom({position:'topright'}).addTo(map);
+L.control.zoom({position:'bottomright'}).addTo(map);
 map.getContainer().querySelector('.leaflet-top.leaflet-right').style.marginTop = '52px';
 const BASE = {
   dark: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {attribution:'Esri, HERE, Garmin, © OpenStreetMap', maxZoom:19, maxNativeZoom:16}),
@@ -370,7 +407,7 @@ const segLayer = L.layerGroup().addTo(map);
 const segLines = D.segs.map(s => {
   const pl = L.polyline(s.pts, {weight:6, opacity:1, lineCap:'butt'}).addTo(segLayer);
   pl.on('mouseover', () => pl.setStyle({weight:11})); pl.on('mouseout', () => pl.setStyle({weight:6}));
-  pl.on('click', () => showSeg(s)); pl.bindTooltip('', {sticky:true, className:'tt', direction:'top', offset:[0,-8]});
+  pl.on('click', e => showSeg(s, e.latlng)); pl.bindTooltip('', {sticky:true, className:'tt', direction:'top', offset:[0,-8]});
   return pl;
 });
 // reperes PK et arrets
@@ -397,11 +434,27 @@ D.zones.filter(z => z.prio <= 2).sort((a,b) => b.prio-a.prio).forEach(z => L.mar
   .on('click', () => showZone(z)).addTo(finalLayer));
 // top 10 des sites a inspecter (synthese)
 const SITES = D.sites || [];
+function sitePop(t){
+  const insp = t.decision === 'Inspecter';
+  const why = insp ? 'Des chocs ont été mesurés à cet endroit : c’est la signature d’un point singulier de la voie (joint, appareil de voie, défaut de rail).'
+                   : 'Pas de choc mesuré : la vibration est forte, mais la vitesse l’explique en grande partie. Rien d’évident à réparer.';
+  return `<div class="site-pop"><h2>${t.rank}. PK ${fmtN(t.pk0)} – ${fmtN(t.pk1)} m</h2>
+    <div class="sub"><span class="dec ${insp ? '' : 'watch'}">${esc(t.decision)}</span>${esc(t.prob)} · confiance ${esc(t.conf)}</div>
+    <div class="say"><b>${insp ? 'Envoyer une équipe' : 'Surveiller'}</b> : ${why}</div>
+    <div class="aud-metier"><div class="s">Alerte sur <b>${t.n_al}</b> des <b>${t.n_pass}</b> passages.</div><div class="s"><b>Action</b> : ${esc(t.action)}</div></div>
+    <div class="aud-ia"><div class="s"><b>Preuves</b> : ${esc(t.preuves)}</div></div>
+    <h3>Pourquoi ce rang ?</h3>
+    <ul class="wf">
+      <li><b>Repéré</b> par au moins une des 4 méthodes (statistique, jumeau numérique, chocs, agents).</li>
+      <li><b>Regroupé</b> avec les tronçons voisins : une équipe inspecte un endroit, pas 20 m.</li>
+      <li><b>Noté sur 4 preuves</b> de 0 à 1 : force de la vibration, écart à la normale pour la vitesse, répétition d’un passage à l’autre, ressenti par les 2 bogies. Score = moyenne : rang <b>${t.rank}</b> sur 10.</li>
+      <li><b>Décision</b> selon le type de problème : un choc mesuré → inspecter ; sinon → surveiller.</li>
+    </ul></div>`;
+}
 const siteLayer = L.layerGroup();
 const siteMarkers = SITES.map(t => L.marker([t.lat, t.lon], {zIndexOffset:2000 - t.rank,
     icon:L.divIcon({className:'', html:`<div class="rk ${t.decision === 'Inspecter' ? '' : 'watch'}">${t.rank}</div>`, iconSize:[26,26], iconAnchor:[13,13]})})
-  .bindPopup(`<div class="site-pop"><b>${t.rank}. PK ${fmtN(t.pk0)} – ${fmtN(t.pk1)} m</b><br><span class="dec ${t.decision === 'Inspecter' ? '' : 'watch'}">${esc(t.decision)}</span>${esc(t.prob)} · confiance ${esc(t.conf)}
-     <div class="s">${esc(t.preuves)}</div><div class="s aud-metier"><b>Action</b> : ${esc(t.action)}</div></div>`, {maxWidth:340})
+  .bindPopup(sitePop(t), {className:'mini', maxWidth:372, minWidth:300, autoPanPaddingTopLeft:[24,70], autoPanPaddingBottomRight:[330,40]})
   .addTo(siteLayer));
 // zones de choc (statistique)
 const shockLayer = L.layerGroup();
@@ -422,6 +475,34 @@ $('kpis').innerHTML = [
   [K.n_alerts !== null ? K.n_alerts+' → '+K.n_events : K.n_events, K.n_alerts !== null ? 'alertes capteurs → évènements' : 'évènements'],
   SITES.length ? [K.n_inspect + ' / ' + SITES.length, 'sites du top 10 à inspecter (classement final ; les autres : surveiller)', 'hot'] : [K.n_p1, 'zones de priorité 1 (voie)', 'hot'],
 ].map(([b,s,c]) => `<div class="kpi ${c||''}"><b>${b}</b><span>${s}</span></div>`).join('');
+/* ---------- indicateurs cles, a droite : valeur, sens, methode ---------- */
+{
+  const nc = K.n_cand, M_ = (a, b) => `<span class="aud-metier">${a}</span><span class="aud-ia">${b}</span>`;
+  const KX = [
+    [SITES.length ? `${K.n_inspect} / ${SITES.length}` : `${K.n_p1}`, 'sites du top 10 à inspecter', 'hot',
+     `<p><b>Ce que ça veut dire</b> : les endroits où envoyer une équipe en premier. ${K.n_inspect} ont des chocs mesurés (un point de la voie à réparer) ; les ${SITES.length - K.n_inspect} autres sont à surveiller.</p>
+      <p><b>Comment on l’obtient</b> : 4 méthodes repèrent les tronçons suspects ; les tronçons voisins sont regroupés en ${nc ? nc + ' ' : ''}sites ; chaque site est noté sur 4 preuves
+      (force de la vibration, écart à la normale pour la vitesse, répétition, ressenti par les 2 bogies) ; on garde les 10 meilleurs. ${M_('On inspecte quand des chocs ont été mesurés.', 'Score = moyenne des 4 critères (rangs centiles, poids égaux) ; décision = type de problème (choc ou z ≥ 2 → inspecter).')}</p>`],
+    [`${K.n_p1}`, 'zones P1 confirmées par les agents', '',
+     `<p><b>Ce que ça veut dire</b> : des zones courtes (quelques dizaines de mètres) où les agents à bord ont confirmé un défaut de la voie, à presque chaque passage. ${K.n_p2} autres sont en priorité 2.</p>
+      <p><b>Comment on l’obtient</b> : chaque capteur alerte seul ; le coordinateur rassemble les alertes d’un même passage au même endroit ; si les 2 bogies ont ressenti le défaut sur au moins 2 passages et sur au moins la moitié des passages, c’est une P1.
+      Le top 10 regroupe ensuite ces zones en sites : les deux nombres ne se comparent pas.</p>`],
+    [K.n_alerts !== null ? `${fmtN(K.n_alerts)} → ${fmtN(K.n_events)}` : fmtN(K.n_events), 'alertes des capteurs → évènements', '',
+     `<p><b>Ce que ça veut dire</b> : les capteurs lancent beaucoup d’alertes ; le coordinateur les regroupe. Seule une petite partie devient une zone à traiter.</p>
+      <p><b>Comment on l’obtient</b> : un capteur alerte sur un choc ${M_('(un coup fort et bref)', '(a_peak ≥ seuil et facteur de crête ≥ 4)')} ou une vibration plus forte que prévu pour la vitesse ${M_('(d’après le jumeau numérique)', '(z ≥ 2,5 sur une fenêtre)')}. Les alertes d’un même passage, à 20 m près, forment un évènement.</p>`],
+    [`${K.n_mat}`, 'zones renvoyées au matériel roulant', '',
+     `<p><b>Ce que ça veut dire</b> : ici, ce n’est probablement pas la voie : un seul capteur alerte, toujours le même. À vérifier côté capteur ou moteur.</p>
+      <p><b>Comment on l’obtient</b> : le coordinateur compare les capteurs. Un vrai défaut de voie est ressenti par les 2 bogies au même endroit ; un problème qui suit un seul capteur vient du train.</p>`],
+    [`${K.n_crit} / ${K.n_seg}`, 'tronçons de 20 m « critiques » (statistique)', '',
+     `<p><b>Ce que ça veut dire</b> : les tronçons où la vibration est parmi les plus fortes de la ligne, sans tenir compte de la vitesse. Beaucoup sont simplement parcourus vite.</p>
+      <p><b>Comment on l’obtient</b> : ${M_('on compare chaque tronçon à toute la ligne : force des vibrations, fréquence des chocs, répétition d’un passage à l’autre.', 'score statistique = rang centile combinant Vrms, a_peak, taux de chocs et répétabilité ; classe « Critique » en haut du classement.')} C’est pour corriger l’effet de la vitesse qu’on utilise aussi le jumeau numérique.</p>`],
+    [`${fmtN(K.length_km, 1)} km · ${K.n_pass}`, 'de ligne · passages mesurés', '',
+     `<p><b>Ce que ça veut dire</b> : la base de tout le reste : ${K.n_pass} allers ou retours des rames instrumentées, sur ${fmtN(K.length_km, 1)} km.</p>
+      <p><b>Comment on l’obtient</b> : les capteurs sur les moteurs mesurent 200 fois par seconde ; la position GPS est corrigée, puis la ligne est coupée en ${K.n_seg} tronçons de 20 m.</p>`],
+  ];
+  $('kc').innerHTML = KX.map(([b, l, c, d]) => `<div class="kx ${c}"><b>${b}</b><div class="kl">${l}</div><details><summary>Ce que ça veut dire · comment on l’obtient</summary><div class="kd">${d}</div></details></div>`).join('');
+  $('kh').onclick = () => { $('kside').classList.toggle('closed'); $('khi').textContent = $('kside').classList.contains('closed') ? '▸' : '▾'; };
+}
 function zoneItem(z){ const v = VER[z.verdict];
   return `<div class="item" data-z="${z.zone}"><div class="badge" style="background:${v[1]}">${IC[v[3]]}</div>
    <div><div class="t"><span class="prio" style="background:${v[1]}">P${v[0]}</span>PK ${fmtN(z.pk0)} – ${fmtN(z.pk1)} m</div>
@@ -434,50 +515,78 @@ if (SITES.length){
   $('top10').innerHTML = SITES.map((t, i) => `<div class="item" data-site="${i}"><div class="rk ${t.decision === 'Inspecter' ? '' : 'watch'}">${t.rank}</div>
     <div><div class="t"><span class="dec ${t.decision === 'Inspecter' ? '' : 'watch'}">${esc(t.decision)}</span>PK ${fmtN(t.pk0)} – ${fmtN(t.pk1)} m</div>
     <div class="s">${esc(t.prob)} · confiance ${esc(t.conf)}</div></div><div class="r">${t.n_al}/${t.n_pass}<br>passages</div></div>`).join('');
-  document.querySelectorAll('[data-site]').forEach(e => e.onclick = () => { const i = +e.dataset.site; flyTo([SITES[i].lat, SITES[i].lon]); siteMarkers[i].openPopup(); });
+  document.querySelectorAll('[data-site]').forEach(e => e.onclick = () => { const i = +e.dataset.site; flyTo([SITES[i].lat, SITES[i].lon], () => siteMarkers[i].openPopup()); });
 }
-document.querySelectorAll('[data-z]').forEach(e => e.onclick = () => { const z = D.zones.find(q => q.zone == e.dataset.z); flyTo([z.lat, z.lon]); showZone(z); });
+document.querySelectorAll('[data-z]').forEach(e => e.onclick = () => { const z = D.zones.find(q => q.zone == e.dataset.z); flyTo([z.lat, z.lon], () => showZone(z)); });
 $('shocklist').innerHTML = [...D.shock].sort((a,b) => b.rec-a.rec).map((z,i) => { const c = z.type === 'Choc habituel' ? '#ff4d4f' : '#ff9f43';
   return `<div class="item" data-sh="${D.shock.indexOf(z)}"><div class="badge" style="background:${c}">${IC.choc}</div><div><div class="t">PK ${fmtN(z.pk0)} – ${fmtN(z.pk1)} m</div>
   <div class="s">${esc(z.type)} · a_peak max ${fmtN(z.apeak,2)} g</div></div><div class="r">${Math.round(z.rec*100)} %<br>des passages</div></div>`; }).join('');
-document.querySelectorAll('[data-sh]').forEach(e => e.onclick = () => { const z = D.shock[e.dataset.sh]; flyTo([z.lat, z.lon]); showShock(z); });
+document.querySelectorAll('[data-sh]').forEach(e => e.onclick = () => { const z = D.shock[e.dataset.sh]; flyTo([z.lat, z.lon], () => showShock(z)); });
 const iaSegs = D.segs.map(s => ({s, z:segVal(s, IND.z), c:segVal(s, IND.cmp)})).filter(o => o.c === 'Point chaud confirmé (stat + IA)' || o.c === 'Anomalie masquée (IA seule)').sort((a,b) => b.z-a.z);
 $('ialist').innerHTML = iaSegs.slice(0, 14).map(o => { const c = CMP[o.c];
   return `<div class="item" data-sg="${o.s.seg}"><div class="badge" style="background:${c}">${IC.anom}</div><div><div class="t">PK ${fmtN(o.s.pk0)} – ${fmtN(o.s.pk1)} m</div>
   <div class="s">${esc(o.c)}</div></div><div class="r">z = ${fmtN(o.z,1)} σ</div></div>`; }).join('') || '<div class="lead">Aucune.</div>';
-document.querySelectorAll('[data-sg]').forEach(e => e.onclick = () => { const s = D.segs.find(q => q.seg == e.dataset.sg); flyTo(s.pts[Math.floor(s.pts.length/2)]); showSeg(s); });
+document.querySelectorAll('[data-sg]').forEach(e => e.onclick = () => { const s = D.segs.find(q => q.seg == e.dataset.sg); const p = s.pts[Math.floor(s.pts.length/2)]; flyTo(p, () => showSeg(s, p)); });
 $('sensors').innerHTML = D.health.map(h => `<div class="sens" title="Rapport d'alertes isolées aux autres capteurs : ${fmtN(h.ratio,2)}"><span class="dot ${h.etat==='OK'?'':'bad'}"></span>${esc(h.sensor)}<span style="color:var(--muted);font-weight:400">${h.etat==='OK'?'sain':esc(h.etat)}</span></div>`).join('');
-function flyTo(p){ map.flyTo(p, Math.max(map.getZoom(), 16), {duration:.8}); }
+function flyTo(p, then){   // ouvre la fiche a l'arrivee (ou apres 1,1 s si la carte ne bouge pas)
+  let done = false; const f = () => { if (!done){ done = true; then(); } };
+  if (then){ map.once('moveend', f); setTimeout(f, 1100); }
+  map.flyTo(p, Math.max(map.getZoom(), 16), {duration:.8}); }
 
 /* ================= fiches detaillees ================= */
-function openDetail(html){ $('dbody').innerHTML = html; $('detail').classList.add('on'); $('detail').scrollTop = 0; }
+const POP = L.popup({className:'mini', maxWidth:372, minWidth:300, autoPanPaddingTopLeft:[24,70], autoPanPaddingBottomRight:[330,40]});
+function openDetail(html, ll){   // la fiche s'ouvre en mini-fenetre a cote du repere clique
+  POP.setLatLng(ll || map.getCenter()).setContent(`<div class="mini-in">${html}</div>`).openOn(map);
+}
 $('dx').onclick = () => $('detail').classList.remove('on');
-function showSeg(s){
+const SEG_IA = new Set(['vrms_med', 'vrms_pred_med', 'z_med', 'apeak_max', 'crest_max', 'drel_pass', 'R']);
+function showSeg(s, ll){
   const rows = [['Passages','n_trips',v=>fmtN(v)],['Vitesse médiane','speed_med',v=>fmtN(v,0,' km/h')],['Vibration mesurée (Vrms)','vrms_med',v=>fmtN(v,3,' g')],
     ['Attendue par le jumeau','vrms_pred_med',v=>fmtN(v,3,' g')],['Écart au jumeau z','z_med',v=>fmtN(v,1,' σ')],['Choc max (a_peak)','apeak_max',v=>fmtN(v,2,' g')],
     ['Facteur de crête max','crest_max',v=>fmtN(v,1)],['Passages avec choc','shock_trip_rate',v=>v===null?'–':Math.round(v*100)+' %'],['Dommage Drel / passage','drel_pass',v=>fmtN(v,3)],
     ['Répétabilité R','R',v=>fmtN(v,2)]];
   const pills = [['Criticité','criticite',CRIT],['Statistique vs IA','comparaison',CMP]];
   const dirs = DIRS.filter(([k]) => s.d[k]);
-  let h = `<h2>Tronçon PK ${fmtN(s.pk0)} – ${fmtN(s.pk1)} m</h2><div class="sub">Valeurs médianes par sens de circulation</div><table class="dir"><tr><th></th>${dirs.map(([,l])=>`<th>${l}</th>`).join('')}</tr>`;
+  let h = `<h2>Tronçon PK ${fmtN(s.pk0)} – ${fmtN(s.pk1)} m</h2><div class="sub">Tronçon de 20 m · valeurs médianes par sens de circulation</div><table class="dir"><tr><th></th>${dirs.map(([,l])=>`<th>${l}</th>`).join('')}</tr>`;
   const SHORT = {'Point chaud confirmé (stat + IA)':'Stat + IA','Anomalie masquée (IA seule)':'IA seule',"Expliqué par l'exploitation (stat seule)":'Stat seule','Accord : normal':'Normal'};
   pills.forEach(([l,k,cat]) => h += `<tr><td>${l}</td>${dirs.map(([d])=>{const v=s.d[d][k];return `<td><span class="pill" title="${esc(v)}" style="background:${cat[v]||'#4a5a73'}">${esc(SHORT[v]||v||'–')}</span></td>`;}).join('')}</tr>`);
   h += `<tr><td>Classe statistique</td>${dirs.map(([d])=>`<td>${esc(s.d[d].classe)}</td>`).join('')}</tr><tr><td>Avis du jumeau</td>${dirs.map(([d])=>`<td>${esc(s.d[d].classe_ia||'–')}</td>`).join('')}</tr>`;
-  rows.forEach(([l,k,f]) => h += `<tr><td>${l}</td>${dirs.map(([d])=>`<td>${f(s.d[d][k])}</td>`).join('')}</tr>`);
-  openDetail(h + '</table>');
+  rows.forEach(([l,k,f]) => h += `<tr${SEG_IA.has(k) ? ' class="aud-ia"' : ''}><td>${l}</td>${dirs.map(([d])=>`<td>${f(s.d[d][k])}</td>`).join('')}</tr>`);
+  openDetail(h + '</table>', ll || s.pts[Math.floor(s.pts.length/2)]);
 }
+const VRULE = {
+  'Défaut de voie habituel': 'ressenti par les 2 bogies sur au moins 2 passages, et alerte sur au moins la moitié des passages',
+  'Défaut de voie ponctuel': 'ressenti au moins une fois par les 2 bogies, mais pas assez souvent pour être « habituel »',
+  'Récurrent, vu par un seul bogie': 'alertes répétées sur 2 moteurs du même bogie, jamais sur les deux bogies',
+  'Récurrent, un seul capteur': 'alertes répétées, toujours du même capteur : le problème suit le capteur, pas l’endroit',
+  'Alertes répétées, jamais simultanées': 'plusieurs alertes, mais jamais deux capteurs en même temps',
+  'Isolé, non confirmé': 'une seule alerte, jamais confirmée',
+};
+const VSAY = {voie: 'Un défaut de la <b>voie</b> : les deux bogies, à 11 m l’un de l’autre, le ressentent au même endroit.',
+  materiel: 'Probablement le <b>capteur ou le moteur</b>, pas la voie : un seul capteur alerte, toujours le même.',
+  surv: 'Alertes <b>non confirmées</b> : on garde un œil dessus, sans intervention.'};
 function showZone(z){
   const v = VER[z.verdict];
   const st = D.shock.find(q => q.pk0 <= z.pk1 + 20 && q.pk1 >= z.pk0 - 20);
   let h = `<div style="display:flex;gap:12px;align-items:center;margin-bottom:8px"><div class="badge" style="background:${v[1]};width:42px;height:42px;border-radius:11px">${IC[v[3]]}</div>
     <div><h2>${esc(z.verdict)}</h2><div class="sub" style="margin:0"><span class="prio" style="background:${v[1]}">P${v[0]}</span>PK ${fmtN(z.pk0)} – ${fmtN(z.pk1)} m → <b>${esc(z.dest)}</b></div></div></div>
-    <div class="grid"><div><b>${z.n_al} / ${z.n_pass}</b><span>passages avec alerte</span></div><div><b>${z.n_2b}</b><span>vus par les 2 bogies</span></div>
-    <div><b>${esc(z.chrono)}</b><span>bogie de tête en premier</span></div><div><b>${fmtN(z.speed,0,' km/h')}</b><span>vitesse typique</span></div>
-    <div><b>${z.dec_pass ? z.dec_pass+'ᵉ passage' : '–'}</b><span>verdict atteint (${esc(z.dec_at)})</span></div><div><b>${esc(z.types)}</b><span>type d'alerte</span></div></div>
-    <div class="sub">Capteurs : ${esc(z.sensors)}</div>`;
-  if (st) h += `<div class="explain" style="border-color:${st.type==='Choc habituel'?'#ff4d4f':'#ff9f43'}"><b>Étude statistique :</b> ${esc(st.type.toLowerCase())}, choc sur ${Math.round(st.rec*100)} % des passages, a_peak max ${fmtN(st.apeak,2)} g, facteur de crête ${fmtN(st.crest,1)}.</div>`;
-  h += `<h3>Journal du coordinateur</h3><div class="journal">${z.journal.map(([hh,t,m]) => `<div><b>${hh}</b> · passage ${t} / ${K.n_pass} · ${esc(m)}</div>`).join('')}</div>`;
-  openDetail(h);
+    <div class="say">${VSAY[v[3]]} À transmettre à : <b>${esc(z.dest)}</b>.</div>
+    <div class="grid"><div><b>${z.n_al} / ${z.n_pass}</b><span>passages avec alerte</span></div><div><b>${z.n_2b}</b><span>passages ressentis par les 2 bogies</span></div>
+    <div><b>${fmtN(z.speed,0,' km/h')}</b><span>vitesse typique</span></div><div><b>${z.dec_pass ? z.dec_pass+'ᵉ passage' : '–'}</b><span>verdict atteint (${esc(z.dec_at)})</span></div>
+    <div class="aud-ia"><b>${esc(z.chrono)}</b><span>bogie de tête en premier</span></div><div class="aud-ia"><b>${esc(z.types)}</b><span>type d'alerte</span></div></div>
+    <h3>Comment les agents en sont arrivés là</h3>
+    <ol class="wf">
+      <li><b>Chaque capteur surveille seul</b> et alerte quand il ressent un choc, ou une vibration plus forte que la normale pour la vitesse.
+        <span class="here">Ici : ${esc(z.sensors.split(' ').join(', '))} ont alerté sur ${z.n_al} des ${z.n_pass} passages.</span></li>
+      <li><b>Le coordinateur rassemble</b> les alertes d’un même passage, au même endroit (à 20 m près), en un seul évènement.</li>
+      <li><b>Il regarde qui a ressenti</b> : les 2 bogies → la cause est la voie ; toujours le même capteur → capteur ou moteur.
+        <span class="here">Ici : les 2 bogies sur ${z.n_2b} passage${z.n_2b > 1 ? 's' : ''}.</span></li>
+      <li><b>Il rend un verdict</b> et une priorité. Règle appliquée : ${esc(VRULE[z.verdict] || '')}.
+        <span class="here">Ici : <span class="prio" style="background:${v[1]}">P${v[0]}</span>${esc(z.verdict)}, atteint au ${z.dec_pass || '–'}ᵉ passage → ${esc(z.dest)}.</span></li>
+    </ol>`;
+  if (st) h += `<div class="explain" style="border-color:${st.type==='Choc habituel'?'#ff4d4f':'#ff9f43'}"><b>L’étude statistique confirme :</b> chocs sur ${Math.round(st.rec*100)} % des passages<span class="aud-ia"> (${esc(st.type.toLowerCase())}, a_peak max ${fmtN(st.apeak,2)} g, facteur de crête ${fmtN(st.crest,1)})</span>.</div>`;
+  h += `<details class="jr"><summary>Journal du coordinateur, décision par décision</summary><div class="journal">${z.journal.map(([hh,t,m]) => `<div><b>${hh}</b> · passage ${t} / ${K.n_pass} · ${esc(m)}</div>`).join('')}</div></details>`;
+  openDetail(h, [z.lat, z.lon]);
 }
 function showShock(z){
   const c = z.type === 'Choc habituel' ? '#ff4d4f' : '#ff9f43';
@@ -486,14 +595,14 @@ function showShock(z){
    <div class="grid"><div><b>${z.n_shock} / ${z.n_trips}</b><span>passages avec choc (${Math.round(z.rec*100)} %)</span></div><div><b>${z.n_conf}</b><span>confirmés par ≥ 2 capteurs</span></div>
    <div><b>${fmtN(z.apeak,2,' g')}</b><span>a_peak max</span></div><div><b>${fmtN(z.crest,1)}</b><span>facteur de crête max</span></div>
    <div><b>${fmtN(z.speed,0,' km/h')}</b><span>vitesse typique</span></div><div><b>${z.type==='Choc habituel'?'≥ 50 %':'< 50 %'}</b><span>récurrence</span></div></div>
-   <div class="sub">Capteurs : ${esc(z.sensors)}</div>`);
+   <div class="sub">Capteurs : ${esc(z.sensors)}</div>`, [z.lat, z.lon]);
 }
 function showEvent(e){
   const c = EVC[e.cls][0], ch = e.kinds.includes('choc');
   openDetail(`<div style="display:flex;gap:12px;align-items:center;margin-bottom:8px"><div class="badge" style="background:${c};width:42px;height:42px;border-radius:11px">${ch?IC.choc:IC.anom}</div>
    <div><h2>${esc(EVC[e.cls][1])}</h2><div class="sub" style="margin:0">${e.heure} · passage ${e.ps} / ${K.n_pass} · PK ${fmtN(e.pk)} m · ${fmtN(e.v)} km/h ${e.dir>0?'→ est':'← ouest'}</div></div></div>
    <div class="grid"><div><b>${e.sensors.join(' + ')}</b><span>capteurs en alerte</span></div><div><b>${e.kinds.join(' + ')}</b><span>${ch?'choc (statistique)':'anomalie (jumeau IA)'}</span></div></div>
-   ${e.lag ? `<div class="explain">${e.lag_ok ? '✓' : '⚠'} ${esc(e.lag)}</div>` : ''}`);
+   ${e.lag ? `<div class="explain">${e.lag_ok ? '✓' : '⚠'} ${esc(e.lag)}</div>` : ''}`, [e.lat, e.lon]);
 }
 
 /* ================= legende ================= */
@@ -504,13 +613,19 @@ function legendFor(view, ind){
       <div class="lg-row"><span class="lg-ic" style="background:#ff4d4f">${IC.voie}</span>Défaut de voie → maintenance voie</div>
       <div class="lg-row"><span class="lg-ic" style="background:#b388ff">${IC.materiel}</span>Un seul capteur → matériel roulant</div>
       <div class="lg-row"><span class="lg-ic" style="background:#8a94a6">${IC.surv}</span>Non confirmé → surveillance</div>
-      <div class="lg-row">P1 / P2 = priorité de la zone</div>`;
+      <div class="lg-sep"></div><h4>Les carrés</h4>
+      <div class="lg-key"><span class="lg-sq" style="background:#ff4d4f">P1</span><span>zone courte confirmée par les agents : défaut de voie ressenti par les 2 bogies, presque à chaque passage</span></div>
+      <div class="lg-key"><span class="lg-sq" style="background:#ff8c42">P2</span><span>confirmée moins souvent, ou par un seul bogie : à vérifier</span></div>
+      <div class="lg-row" style="color:var(--muted)">Cliquez un carré : la fiche explique comment les agents ont décidé.</div>`;
   } else {
     h = `<h4>${ind.name}</h4>`;
     if (ind.cat) h += Object.entries(ind.cat).reverse().map(([k,c]) => `<div class="lg-row"><span class="lg-sw" style="background:${c}"></span>${esc(k)}</div>`).join('');
     else { const g = Array.from({length:11}, (_,i) => ind.ramp(ind.lo + (ind.hi-ind.lo)*i/10)).join(',');
       h += `<div class="lg-grad" style="background:linear-gradient(90deg,${g})"></div><div class="lg-scale"><span>${ind.fmt(ind.lo)}</span><span>${ind.fmt((ind.lo+ind.hi)/2)}</span><span>${ind.fmt(ind.hi)}</span></div>`; }
-    if (view === 'synth') h += `<div class="lg-sep"></div><div class="lg-row"><span class="rk" style="width:18px;height:18px;font-size:10px;flex:none;margin-right:6px">1</span>Site du top 10 à inspecter</div><div class="lg-row"><span class="rk watch" style="width:18px;height:18px;font-size:10px;flex:none;margin-right:6px">9</span>Site à surveiller</div>`;
+    if (view === 'synth') h += `<div class="lg-sep"></div><h4>Les pastilles numérotées</h4>
+      <div class="lg-key"><span class="rk">1</span><span>site du top 10 à inspecter (classement final, 1 = le plus urgent)</span></div>
+      <div class="lg-key"><span class="rk watch">9</span><span>site du top 10 à surveiller</span></div>
+      <div class="lg-row" style="color:var(--muted)">Couleur de la voie = force des vibrations du tronçon. Les carrés P1 / P2 des agents sont dans l’onglet Agents live.</div>`;
     if (view === 'stat') h += `<div class="lg-sep"></div><div class="lg-row"><span class="lg-ic" style="background:#ff4d4f">${IC.choc}</span>Choc habituel (≥ 50 % des passages)</div><div class="lg-row"><span class="lg-ic" style="background:#ff9f43">${IC.choc}</span>Choc ponctuel</div>`;
   }
   h += `<div class="lg-row" style="margin-top:6px"><span class="station" style="width:11px;height:11px;flex:none;margin:0 5px"></span>Arrêt détecté · couleur = pire des 2 sens</div>`;
