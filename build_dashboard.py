@@ -51,6 +51,33 @@ def _map_data(out_dir: str) -> dict:
     return data
 
 
+def _site_evidence(M: dict, out_dir: str, T: pd.DataFrame) -> None:
+    """Ajoute a chaque site du top 10 ses propres preuves : les 4 notes du classement, les comptes de passages
+    et ce que chaque methode a signale sur son etendue (pour une fiche propre a chaque site)."""
+    st = pd.read_csv(os.path.join(out_dir, "troncons_20m.csv"))
+    AZ = pd.read_csv(os.path.join(out_dir, "agents_zones.csv"))
+    zc = pd.read_csv(os.path.join(out_dir, "zones_de_choc.csv")) if os.path.exists(os.path.join(out_dir, "zones_de_choc.csv")) else None
+    num = lambda v, nd=3: None if pd.isna(v) else round(float(v), nd)
+    by_rank = {int(r.rang): r for r in T.itertuples()}
+    for site in M.get("sites", []):
+        r = by_rank.get(int(site["rank"]))
+        if r is None:
+            continue
+        s0, s1 = int(r.pk_min // 20), int(r.pk_max // 20) - 1
+        t = st[(st["seg"] >= s0) & (st["seg"] <= s1)]
+        az = AZ[(AZ["pk_min"] < r.pk_max) & (AZ["pk_max"] > r.pk_min)].sort_values("priorite")
+        zs = zc[(zc["pk_min"] < r.pk_max) & (zc["pk_max"] > r.pk_min)] if zc is not None else None
+        site["ev"] = dict(
+            n_seg=int(s1 - s0 + 1), sev=num(r.score_stat_max), anom=num(r.z_pct), rep=num(r.part_passages_alerte),
+            bog=num(r.part_2_bogies), score=num(r.score_site), n_choc=int(r.passages_choc), n_2b=int(r.passages_2_bogies),
+            ratio=num(r.mesure_sur_attendu, 2), z=num(r.z_max, 1), v=num(r.vitesse_med, 0), apeak=num(r.apeak_max_g, 2),
+            n_capt=int(r.capteurs),
+            m_stat=int(t.loc[t["criticite"] == "Critique", "seg"].nunique()),
+            m_twin=int(t.loc[t["z_med"] >= 2, "seg"].nunique()),
+            m_choc=(str(zs.sort_values("recurrence", ascending=False).iloc[0]["type"]) if zs is not None and len(zs) else ""),
+            m_ag=[f"P{int(z.priorite)} · {z.verdict}" for z in az.itertuples()], m_ag_n=int(len(az)))
+
+
 def _map_page(M: dict) -> str:
     """Page de la carte detaillee, regeneree a partir de ses donnees (meme gabarit que le notebook)."""
     html = open(MAP_TEMPLATE, encoding="utf-8").read()
@@ -343,6 +370,7 @@ def build(out_dir: str | None = None, out_html: str | None = None) -> str:
         t10p = os.path.join(out_dir, "top10_sites.csv")   # nombre de sites candidats, pour l'explication des indicateurs
         if os.path.exists(t10p):
             M.setdefault("kpi", {})["n_cand"] = int(pd.read_csv(t10p)["n_sites_candidats"].iloc[0])
+            _site_evidence(M, out_dir, pd.read_csv(t10p))
         note_p = os.path.join(HERE, "NOTE_DE_SYNTHESE.html")   # produite par build_note.py ; integree comme 3e onglet
         note = open(note_p, encoding="utf-8").read() if os.path.exists(note_p) else None
         if note:   # dans l'onglet : ancres internes, liens vers les autres onglets et raccourcis clavier passent par la page mere

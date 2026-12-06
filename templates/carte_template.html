@@ -94,6 +94,14 @@ details.jr summary{cursor:pointer;font-size:11px;text-transform:uppercase;letter
 .kx summary::before{content:"▸ "}.kx details[open] summary::before{content:"▾ "}
 .kx .kd{font-size:12px;color:var(--muted);line-height:1.5;margin-top:5px}
 .kx .kd p{margin:0 0 6px}.kx .kd b{font-size:12px;display:inline;color:var(--text)}
+.mrow{display:grid;grid-template-columns:18px 118px 1fr;gap:6px;align-items:baseline;font-size:12px;padding:3px 0;color:var(--muted)}
+.mrow b{color:var(--text);font-weight:600}
+.mk{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font-size:10px;background:var(--panel3);color:var(--muted)}
+.mk.on{background:#21a35b;color:#fff}
+.nrow{display:grid;grid-template-columns:78px 1fr 44px;gap:8px;align-items:center;font-size:12px;padding:2px 0;color:var(--muted)}
+.nrow i{height:8px;border-radius:4px;background:var(--panel3);overflow:hidden;display:block}
+.nrow u{display:block;height:100%;border-radius:4px;text-decoration:none}
+.nrow em{font-style:normal;text-align:right;color:var(--text)}
 .lg-key{display:flex;align-items:flex-start;gap:8px;margin:5px 0;font-size:11.5px;line-height:1.35}
 .lg-key .rk{width:20px;height:20px;font-size:10.5px}
 .lg-sq{flex:none;width:20px;height:20px;border-radius:5px;color:#fff;font-size:9px;font-weight:800;display:grid;place-items:center}
@@ -434,23 +442,50 @@ D.zones.filter(z => z.prio <= 2).sort((a,b) => b.prio-a.prio).forEach(z => L.mar
   .on('click', () => showZone(z)).addTo(finalLayer));
 // top 10 des sites a inspecter (synthese)
 const SITES = D.sites || [];
-function sitePop(t){
-  const insp = t.decision === 'Inspecter';
-  const why = insp ? 'Des chocs ont été mesurés à cet endroit : c’est la signature d’un point singulier de la voie (joint, appareil de voie, défaut de rail).'
-                   : 'Pas de choc mesuré : la vibration est forte, mais la vitesse l’explique en grande partie. Rien d’évident à réparer.';
+function sitePop(t){   // fiche propre a chaque site : ce qu'on a mesure ici, qui l'a repere, ses 4 notes, la decision
+  const e = t.ev || {}, insp = t.decision === 'Inspecter', pc = v => v == null ? '–' : Math.round(v * 100) + ' %';
+  const x = e.ratio != null ? '×' + fmtN(e.ratio, 1) : '';
+  const WHY = {
+    'Chocs répétés': `Des chocs reviennent sur <b>${e.n_choc}</b> des <b>${t.n_pass}</b> passages${e.n_2b ? `, et les deux bogies ressentent l'endroit sur <b>${e.n_2b}</b> passages` : ''} : un point précis de la voie frappe les roues.`,
+    'Choc isolé': `Un seul passage avec un choc : point singulier probable, à confirmer au prochain passage.`,
+    'Vibration anormale pour la vitesse': `Pas de choc, mais ça vibre <b>${x}</b> la normale à cette vitesse : état de surface ou géométrie de la voie.`,
+    "Vibration élevée, un peu au-dessus de l'attendu": `Aucun choc ; la vibration n'est qu'un peu au-dessus de la normale pour la vitesse (<b>${x}</b>). Rien d'évident à réparer.`,
+    'Vibration forte, expliquée par la vitesse': `Aucun choc ; la vibration est forte, mais la vitesse l'explique (<b>${x}</b> la normale seulement). Rien à réparer côté voie.`,
+  };
+  const why = WHY[t.prob] || WHY[Object.keys(WHY).find(k => t.prob.startsWith(k.split(' ')[0]))] || esc(t.prob);
+  const few = t.n_pass <= 5 ? `<div class="s" style="color:#ffc145">Attention : seulement ${t.n_pass} passages mesurés ici, la confiance est limitée.</div>` : '';
+  const found = [`alerte sur <b>${t.n_al}</b> des <b>${t.n_pass}</b> passages`,
+    e.n_choc != null ? (e.n_choc ? `chocs sur <b>${e.n_choc}</b> passages` : '<b>aucun choc</b>') : '',
+    e.n_2b != null ? `ressenti par les 2 bogies sur <b>${e.n_2b}</b> passage${e.n_2b > 1 ? 's' : ''}` : '',
+    e.ratio != null ? `vibration <b>${x}</b> la normale pour la vitesse${e.v ? ` (vers ${e.v} km/h)` : ''}` : ''].filter(Boolean);
+  const agC = {}; (e.m_ag || []).forEach(a => agC[a] = (agC[a] || 0) + 1);
+  const agTxt = Object.entries(agC).map(([a, n]) => n > 1 ? `${a} (×${n})` : a).join(' ; ') + (e.m_ag_n > (e.m_ag || []).length ? ` · ${e.m_ag_n} zones d'alerte en tout` : '');
+  const meth = [
+    ['Statistique', e.m_stat ? `${e.m_stat} tronçon${e.m_stat > 1 ? 's' : ''} parmi les plus secoués de la ligne` : ''],
+    ['Jumeau numérique', e.m_twin ? `${e.m_twin} tronçon${e.m_twin > 1 ? 's' : ''} plus fort${e.m_twin > 1 ? 's' : ''} que prévu pour la vitesse` : ''],
+    ['Détection de chocs', e.m_choc ? e.m_choc.toLowerCase() + (e.m_choc === 'Choc habituel' ? ' (au moins 1 passage sur 2)' : '') : ''],
+    ['Agents embarqués', agTxt],
+  ];
+  const nMeth = meth.filter(m => m[1]).length;
+  const notes = [['Force', e.sev, 'parmi les vibrations les plus fortes de la ligne'], ['Anormal', e.anom, 'écart à la normale pour la vitesse'],
+                 ['Répétition', e.rep, 'part des passages en alerte'], ['2 bogies', e.bog, 'part des passages ressentis par les 2 bogies']];
+  const valid = notes.filter(n => n[1] != null);
+  const lows = valid.filter(n => n[1] < .6);
+  const weak = lows.length ? ` Point${lows.length > 1 ? 's' : ''} faible${lows.length > 1 ? 's' : ''} : ` + lows.map(n => `<b>${n[0].toLowerCase()}</b> (${pc(n[1])}, ${n[2]})`).join(' ; ') + '.' : ' Les quatre notes sont hautes : preuve solide.';
   return `<div class="site-pop"><h2>${t.rank}. PK ${fmtN(t.pk0)} – ${fmtN(t.pk1)} m</h2>
-    <div class="sub"><span class="dec ${insp ? '' : 'watch'}">${esc(t.decision)}</span>${esc(t.prob)} · confiance ${esc(t.conf)}</div>
-    <div class="say"><b>${insp ? 'Envoyer une équipe' : 'Surveiller'}</b> : ${why}</div>
-    <div class="aud-metier"><div class="s">Alerte sur <b>${t.n_al}</b> des <b>${t.n_pass}</b> passages.</div><div class="s"><b>Action</b> : ${esc(t.action)}</div></div>
-    <div class="aud-ia"><div class="s"><b>Preuves</b> : ${esc(t.preuves)}</div></div>
-    <h3>Pourquoi ce rang ?</h3>
-    <ul class="wf">
-      <li><b>Repéré</b> par au moins une des 4 méthodes (statistique, jumeau numérique, chocs, agents).</li>
-      <li><b>Regroupé</b> avec les tronçons voisins : une équipe inspecte un endroit, pas 20 m.</li>
-      <li><b>Noté sur 4 preuves</b> de 0 à 1 : force de la vibration, écart à la normale pour la vitesse, répétition d’un passage à l’autre, ressenti par les 2 bogies. Score = moyenne : rang <b>${t.rank}</b> sur 10.</li>
-      <li><b>Décision</b> selon le type de problème : un choc mesuré → inspecter ; sinon → surveiller.</li>
-    </ul></div>`;
+    <div class="sub"><span class="dec ${insp ? '' : 'watch'}">${esc(t.decision)}</span>${esc(t.prob)} · confiance ${esc(t.conf)}${e.n_seg ? ` · ${e.n_seg * 20} m de voie` : ''}</div>
+    <div class="say"><b>${insp ? 'Envoyer une équipe' : 'Surveiller'}</b> : ${why}</div>${few}
+    <h3>Ce qu'on a mesuré ici</h3><div class="s">${found.join(' · ')}.</div>
+    <div class="s aud-ia" style="margin-top:4px">z max ${fmtN(e.z, 1)} · a_peak max ${fmtN(e.apeak, 2)} g · ${e.n_capt || '–'} capteurs · ${esc(t.preuves)}</div>
+    <h3>Qui l'a repéré (${nMeth} méthode${nMeth > 1 ? 's' : ''} sur 4)</h3>
+    <div>${meth.map(([n, v]) => `<div class="mrow"><span class="mk ${v ? 'on' : ''}">${v ? '✓' : '–'}</span><b>${n}</b><span>${v || 'rien de signalé ici'}</span></div>`).join('')}</div>
+    <h3>Ses 4 notes (rang ${t.rank} sur 10${D.kpi && D.kpi.n_cand ? `, parmi ${D.kpi.n_cand} sites` : ''})</h3>
+    <div>${notes.map(([n, v, d]) => `<div class="nrow" title="${esc(d)}"><span>${n}</span><i><u style="width:${v == null ? 0 : Math.round(v * 100)}%;background:${v != null && v < .6 ? '#ffc145' : 'var(--accent)'}"></u></i><em>${pc(v)}</em></div>`).join('')}
+      <div class="nrow"><span><b>Score</b></span><i><u style="width:${Math.round((e.score || 0) * 100)}%;background:${insp ? 'var(--red)' : '#5b6476'}"></u></i><em><b>${e.score != null ? fmtN(e.score, 2) : '–'}</b></em></div></div>
+    <div class="s">${weak}</div>
+    <h3>Ce qu'on fait</h3><div class="s">${esc(t.action)}</div></div>`;
 }
+
 const siteLayer = L.layerGroup();
 const siteMarkers = SITES.map(t => L.marker([t.lat, t.lon], {zIndexOffset:2000 - t.rank,
     icon:L.divIcon({className:'', html:`<div class="rk ${t.decision === 'Inspecter' ? '' : 'watch'}">${t.rank}</div>`, iconSize:[26,26], iconAnchor:[13,13]})})
