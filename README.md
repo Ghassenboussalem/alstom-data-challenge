@@ -49,8 +49,11 @@ Le bouton **Je suis : Expert métier / Expert IA** (touches **M** et **I**) adap
 | **Où intervenir ?** | **Top 10 des sites** : 6 à inspecter, 4 à surveiller. Ils sont tirés de 238 tronçons signalés par les 4 méthodes et regroupés en 40 sites candidats, puis classés sur 4 critères à poids égaux (sévérité, anomalie pour la vitesse, répétition, confirmation par les 2 bogies). |
 | **Les vibrations viennent-elles de la voie ?** | Oui pour les sites 1 à 4 : les deux bogies, à 11 m l'un de l'autre, ressentent les mêmes chocs au même endroit. |
 | **L'IA apporte-t-elle quelque chose ?** | Oui. Le jumeau numérique retire l'effet de la vitesse : 159 tronçons « forts » ne sont que rapides, et 14 anomalies étaient masquées dans les valeurs brutes. Son classement se reproduit **18 fois sur 20** d'une moitié des passages à l'autre, contre 10 sur 20 pour le Vrms brut. |
+| **Détection (F1)** | Contre la pseudo-vérité des chocs mesurés : rappel 98,6 %, 1,6 % de fausses alertes, F1 = 0,48 par fenêtre à z ≥ 2,5 (précision basse car les chocs sont rares, d'où la confirmation par 2 bogies et plusieurs passages). Voir `outputs/performance_detection.csv`. |
 | **Le modèle est-il fiable ?** | Sur des passages jamais vus, R² = 0,88, contre 0,45 pour la loi de la vitesse. Sur les portions de 1,2 km retirées une à une, il bat la référence **10 fois sur 10**. |
 | **Embarquable ?** | Un agent par capteur et un coordinateur : 2 071 alertes → 840 évènements → 9 zones de priorité 1. Si un capteur dérive, la quarantaine fait passer les fausses zones P1 de 7 à 0. |
+| **Sobriété** | Le modèle retenu pèse 402 ko et apprend en 1,7 s ; une forêt aléatoire de même précision pèse 136 Mo (`outputs/alternatives_modeles.csv`). Arbre de conséquences, effets rebonds, impacts sociaux : section 12 du notebook. |
+| **Après le challenge** | Vérité terrain sur les sites « Inspecter », pilote sur 1 ou 2 rames, recalibration par capteur, suivi de la dérive, réentraînement (section 13 du notebook, note § 9). |
 | **Limites** | Le transfert à l'autre rame demande une calibration par capteur (R² ≈ 0 tel quel, 0,64 après calibration). Elles sont toutes listées dans la note et dans le notebook (section 13). |
 
 ---
@@ -59,7 +62,7 @@ Le bouton **Je suis : Expert métier / Expert IA** (touches **M** et **I**) adap
 
 | Demandé | Où le trouver |
 |---|---|
-| Notebook Jupyter exécutable, avec mode d'emploi | [`DataChallenge_Alstom_Vibrations.ipynb`](DataChallenge_Alstom_Vibrations.ipynb), mode d'emploi en section 0, exécuté sur tout le dataset. Lecture guidée : [`EXPLICATION_NOTEBOOK.md`](EXPLICATION_NOTEBOOK.md) |
+| Notebook Jupyter exécutable, avec mode d'emploi | [`DataChallenge_Alstom_Vibrations.ipynb`](DataChallenge_Alstom_Vibrations.ipynb), mode d'emploi en section 0, exécuté sur tout le dataset. **Version 2** : [`DataChallenge_Alstom_Vibrations_v2.ipynb`](DataChallenge_Alstom_Vibrations_v2.ipynb), avec figures lisibles, F1, alternatives, arbre de conséquences, impacts sociaux, suite du projet et utilisation de l'IA. Lecture guidée : [`EXPLICATION_NOTEBOOK.md`](EXPLICATION_NOTEBOOK.md) |
 | Code source et dépendances | [`alstom_vib.py`](alstom_vib.py) (le pipeline), `build_*.py`, `templates/`, [`requirements.txt`](requirements.txt) |
 | Modèles entraînés, artefacts de reproduction | [`modeles/`](modeles/) : le jumeau retenu et les 4 autres modèles comparés ; `outputs/parametres.json` (seuils, réglages) |
 | Visualisation interactive des zones vibratoires et des chocs | La **[démo en ligne](#-démo-en-ligne-pour-le-jury)**. En local : `outputs/carte_et_simulation.html`, `outputs/tableau_de_bord.html` et `outputs/carte_technique.html` (toutes les couches) |

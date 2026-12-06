@@ -1491,7 +1491,45 @@ def write_markdown(D, facts, path):
                f"même endroit, même vitesse : contrôler la fixation des boîtiers puis l'état mécanique. Transfert du jumeau entre rames : R² {num(nr_r2[0], 2)} brut, "
                f"{num(nr_r2[1], 2)} avec un facteur par capteur, plafond {num(nr_r2[2], 2)}."]
     md += [""]
-    open(path, "w", encoding="utf-8").write("\n".join(md).replace("\u2060", ""))   # pas de gluons invisibles en texte brut
+    md += extra_sections_md(D.get("out_dir", "outputs"))
+    open(path, "w", encoding="utf-8").write("\n".join(md).replace("\u2060", ""))
+
+
+def extra_sections_md(out_dir):
+    """Sections ajoutees pour la grille d'evaluation : performance, alternatives, impacts, suite du projet."""
+    md = []
+    pp, pa = os.path.join(out_dir, "performance_detection.csv"), os.path.join(out_dir, "alternatives_modeles.csv")
+    if os.path.exists(pp):
+        P_ = pd.read_csv(pp, index_col=0)
+        md += ["## 7. Performance de la détection", "",
+               "Sans vérité terrain, la pseudo-vérité est la statistique : une fenêtre est positive si elle contient un choc, négative si elle est normale "
+               "(loin de toute zone de choc). On mesure si l'alerte du jumeau les sépare : c'est un contrôle de cohérence, pas une preuve.", "",
+               "| seuil | précision | rappel | F1 | fausses alertes | exactitude équilibrée |", "|---|---|---|---|---|---|"]
+        md += [f"| {i} | {num(r['précision'], 2)} | {pct(r['rappel'], 1)} | {num(r['F1'], 2)} | {pct(r['taux de fausses alertes'], 1)} | {num(r['exactitude équilibrée'], 2)} |"
+               for i, r in P_.iterrows()]
+        md += ["", "La précision par fenêtre reste basse parce que les chocs sont rares ; c'est pourquoi aucune décision n'est prise sur une fenêtre seule "
+               "(confirmation par les 2 bogies et répétition sur plusieurs passages).", ""]
+    if os.path.exists(pa):
+        A_ = pd.read_csv(pa, index_col=0)
+        md += ["## 8. Impacts environnementaux et sociaux", "",
+               "**Alternatives comparées (précision contre coût)**", "",
+               "| modèle | R² validation spatiale | apprentissage | taille |", "|---|---|---|---|"]
+        md += [f"| {model_label(i)}{' (retenu)' if r['retenu'] else ''} | {num(r['R² validation spatiale'], 2)} | {num(r['apprentissage (s)'], 1)} s | {num(r['taille (ko)'])} ko |"
+               for i, r in A_.iterrows()]
+        md += ["",
+               "* **Multicritère, cycle de vie** : le calcul est mesuré (CodeCarbon) et négligeable ; l'impact dominant en production est la fabrication des capteurs "
+               "et calculateurs (ressources abiotiques, eau), d'où le choix d'un modèle léger sur les boîtiers existants. Seules les alertes sortent du train.",
+               "* **Effets rebonds** : plus d'alertes, donc plus d'interventions (déplacements, fermetures de voie) ; tentation d'équiper toute la flotte. "
+               "Garde-fous : fausses alertes calibrées, confirmation par les 2 bogies, priorités 1 et 2, peu de rames instrumentées.",
+               "* **Impacts sociaux** : sécurité et confort des voyageurs, bruit pour les riverains, travail des équipes réorienté vers des interventions ciblées ; "
+               "chaque décision est expliquée, la décision d'intervenir reste humaine.",
+               "* L'arbre de conséquences est dans le notebook (section 12, figure `outputs/figures/16_arbre_consequences.png`).", "",
+               "## 9. Après le Data Challenge", "",
+               "1. **Vérité terrain** : inspecter les sites « Inspecter » du top 10 et noter ce qui est trouvé, pour mesurer la précision réelle et régler les seuils.",
+               "2. **Pilote** de quelques semaines sur 1 ou 2 rames : agents à bord, alertes vers le poste de maintenance, suivi des fausses alertes.",
+               "3. **Maintien** : recalibration par capteur sur la première heure de chaque nouvelle rame ; suivi hebdomadaire de la distribution de z sur les tronçons sains (dérive) ; "
+               "réentraînement après travaux ou changement de saison (quelques secondes) ; modèle versionné dans `modeles/` ; pages et note régénérées automatiquement.", ""]
+    return md   # pas de gluons invisibles en texte brut
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")

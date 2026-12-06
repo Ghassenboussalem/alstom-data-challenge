@@ -121,3 +121,38 @@
 * **Surveillance continue** de l'écart z par tronçon ; seuils statistiques pour les chocs ; seuil d'alerte adapté au régime de vitesse.
 * **Déploiement** : un agent par capteur, un coordinateur à bord, alerte voie sur confirmation des deux bogies ; recaler le jumeau par un facteur par capteur sur la première heure de chaque nouvelle rame.
 * **Bogie B2 de la rame 1** : ×2,5 (TM1) et ×1,8 (TM2) par rapport à l'autre rame, même endroit, même vitesse : contrôler la fixation des boîtiers puis l'état mécanique. Transfert du jumeau entre rames : R² 0,02 brut, 0,64 avec un facteur par capteur, plafond 0,88.
+
+## 7. Performance de la détection
+
+Sans vérité terrain, la pseudo-vérité est la statistique : une fenêtre est positive si elle contient un choc, négative si elle est normale (loin de toute zone de choc). On mesure si l'alerte du jumeau les sépare : c'est un contrôle de cohérence, pas une preuve.
+
+| seuil | précision | rappel | F1 | fausses alertes | exactitude équilibrée |
+|---|---|---|---|---|---|
+| z ≥ 2 | 0,18 | 99,3 % | 0,30 | 3,5 % | 0,98 |
+| z ≥ 2.5 | 0,32 | 98,6 % | 0,48 | 1,6 % | 0,99 |
+| z ≥ 3 | 0,51 | 97,4 % | 0,67 | 0,7 % | 0,98 |
+
+La précision par fenêtre reste basse parce que les chocs sont rares ; c'est pourquoi aucune décision n'est prise sur une fenêtre seule (confirmation par les 2 bogies et répétition sur plusieurs passages).
+
+## 8. Impacts environnementaux et sociaux
+
+**Alternatives comparées (précision contre coût)**
+
+| modèle | R² validation spatiale | apprentissage | taille |
+|---|---|---|---|
+| Référence : vitesse seule | 0,35 | 0,2 s | 1 ko |
+| Régression linéaire (splines) | 0,49 | 0,1 s | 4 ko |
+| Gradient Boosting robuste (médiane) (retenu) | 0,81 | 1,7 s | 402 ko |
+| Random Forest | 0,82 | 4,8 s | 136 371 ko |
+| Gradient Boosting (HGB) | 0,82 | 1,6 s | 892 ko |
+
+* **Multicritère, cycle de vie** : le calcul est mesuré (CodeCarbon) et négligeable ; l'impact dominant en production est la fabrication des capteurs et calculateurs (ressources abiotiques, eau), d'où le choix d'un modèle léger sur les boîtiers existants. Seules les alertes sortent du train.
+* **Effets rebonds** : plus d'alertes, donc plus d'interventions (déplacements, fermetures de voie) ; tentation d'équiper toute la flotte. Garde-fous : fausses alertes calibrées, confirmation par les 2 bogies, priorités 1 et 2, peu de rames instrumentées.
+* **Impacts sociaux** : sécurité et confort des voyageurs, bruit pour les riverains, travail des équipes réorienté vers des interventions ciblées ; chaque décision est expliquée, la décision d'intervenir reste humaine.
+* L'arbre de conséquences est dans le notebook (section 12, figure `outputs/figures/16_arbre_consequences.png`).
+
+## 9. Après le Data Challenge
+
+1. **Vérité terrain** : inspecter les sites « Inspecter » du top 10 et noter ce qui est trouvé, pour mesurer la précision réelle et régler les seuils.
+2. **Pilote** de quelques semaines sur 1 ou 2 rames : agents à bord, alertes vers le poste de maintenance, suivi des fausses alertes.
+3. **Maintien** : recalibration par capteur sur la première heure de chaque nouvelle rame ; suivi hebdomadaire de la distribution de z sur les tronçons sains (dérive) ; réentraînement après travaux ou changement de saison (quelques secondes) ; modèle versionné dans `modeles/` ; pages et note régénérées automatiquement.

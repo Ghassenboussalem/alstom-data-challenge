@@ -3104,3 +3104,99 @@ def plot_train_speed_curves(W: pd.DataFrame, path: str | None = None):
     if path:
         fig.savefig(path, dpi=130, bbox_inches="tight")
     return fig
+
+
+# ----------------------------------------------------------------------------- figures lisibles (notebook v2)
+def split_sessions(times, gap_h: float = 6.0):
+    """Coupe une serie d'instants en journees de mesure (trou de plus de gap_h heures = nouvelle journee)."""
+    t = pd.Series(pd.to_datetime(pd.Series(times).dropna().to_numpy())).sort_values().reset_index(drop=True)
+    cut = t.diff() > pd.Timedelta(hours=gap_h)
+    return list(zip([t.iloc[0]] + list(t[cut]), list(t.shift(1)[cut]) + [t.iloc[-1]]))
+
+
+def session_axes(sessions, nrows: int = 1, figsize=(15, 5), min_width_s: float = 9000):
+    """Un panneau par journee, largeur proportionnelle a sa duree : l'axe du temps saute le mois sans mesure."""
+    import matplotlib.pyplot as plt
+    import matplotlib.dates as mdates
+    w = [max((e - s).total_seconds(), min_width_s) for s, e in sessions]
+    fig, axes = plt.subplots(nrows, len(sessions), figsize=figsize, sharey="row", squeeze=False,
+                             gridspec_kw={"width_ratios": w, "wspace": 0.06})
+    for j, (s, e) in enumerate(sessions):
+        pad = max((e - s) * 0.02, pd.Timedelta(minutes=5))
+        for i in range(nrows):
+            ax = axes[i, j]
+            ax.set_xlim(s - pad, e + pad)
+            short = (e - s) < pd.Timedelta(hours=3)
+            ax.xaxis.set_major_locator(mdates.MinuteLocator(byminute=[0, 30]) if short else mdates.AutoDateLocator(minticks=3, maxticks=7))
+            ax.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M"))
+            if j:
+                ax.tick_params(labelleft=False)
+                ax.spines["left"].set_linestyle((0, (2, 2)))
+        axes[0, j].set_title(f"{s:%d/%m/%Y}  {s:%H:%M} → {e:%H:%M}" if s.date() == e.date() else f"{s:%d/%m %H:%M} → {e:%d/%m %H:%M}",
+                             fontsize=10, color="#444")
+    return fig, axes
+
+
+def plot_top10_criteria(sites: pd.DataFrame, criteria: dict = SITE_CRITERIA, path: str | None = None):
+    """Top 10 lisible : une barre par site, decoupee selon la part de chacun des 4 criteres dans le score."""
+    import matplotlib.pyplot as plt
+    S = sites.sort_values("rang").reset_index(drop=True)
+    cols = ["#b71c1c", "#ef6c00", "#1565c0", "#2e7d32"]
+    fig, ax = plt.subplots(figsize=(13, 0.55 * len(S) + 1.8))
+    y = np.arange(len(S))[::-1]
+    left = np.zeros(len(S))
+    for (name, c), col in zip(criteria.items(), cols):
+        v = S[c].clip(0, 1).to_numpy() / len(criteria)
+        ax.barh(y, v, left=left, color=col, height=0.62, label=name, edgecolor="white", lw=.6)
+        left += v
+    for k, r in S.iterrows():
+        ins = r["decision"] == "Inspecter"
+        ax.text(-0.01, y[k], f"{int(r['rang'])}.  PK {r['pk_min']:.0f}–{r['pk_max']:.0f}", ha="right", va="center", fontsize=10,
+                fontweight="bold" if ins else "normal")
+        ax.text(left[k] + 0.01, y[k], f"{r['score_site']:.2f}  ·  {r['decision'].lower()}  ·  {r['probleme']}", va="center", fontsize=9,
+                color="#b71c1c" if ins else "#555")
+    ax.set_yticks([]); ax.set_xlim(0, 1.45); ax.set_xticks([0, .25, .5, .75, 1])
+    ax.set_xlabel("score du site = moyenne des 4 critères (chacun entre 0 et 1, poids égaux)")
+    ax.spines["left"].set_visible(False); ax.grid(axis="y", visible=False)
+    ax.set_title("Top 10 des sites à inspecter : ce qui fait monter chaque site", loc="left", fontsize=12, pad=34)
+    ax.legend(ncol=4, loc="lower left", fontsize=8.5, frameon=False, bbox_to_anchor=(0.0, 1.0), handlelength=1.2, columnspacing=1.2)
+    fig.tight_layout()
+    if path:
+        fig.savefig(path, dpi=130, bbox_inches="tight")
+    return fig
+
+
+def plot_consequence_tree(levels: list, path: str | None = None, title: str = ""):
+    """Arbre de consequences : colonnes = ordre des effets ; chaque noeud (texte, signe, parent) ; signe '+', '-' ou '?'."""
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import FancyBboxPatch
+    col = {"+": ("#e8f5e9", "#2e7d32"), "-": ("#ffebee", "#c62828"), "?": ("#f5f5f5", "#616161"), "0": ("#e3f2fd", "#1565c0")}
+    nmax = max(len(l) for l in levels)
+    fig, ax = plt.subplots(figsize=(4.4 * len(levels), 1.15 * nmax + 1.2))
+    ax.set_xlim(0, len(levels)); ax.set_ylim(0, nmax); ax.axis("off")
+    pos = {}
+    bw, bh = 0.86, 0.78
+    for i, lvl in enumerate(levels):
+        off = (nmax - len(lvl)) / 2
+        for j, (txt, sign, parent) in enumerate(lvl):
+            x, y = i + 0.07, nmax - off - j - 0.89
+            fc, ec = col.get(sign, col["?"])
+            ax.add_patch(FancyBboxPatch((x, y), bw, bh, boxstyle="round,pad=0.01,rounding_size=0.06", fc=fc, ec=ec, lw=1.3))
+            import textwrap
+            ax.text(x + bw / 2, y + bh / 2, textwrap.fill(txt, 38), ha="center", va="center", fontsize=8.6, color="#222", linespacing=1.15)
+            pos[(i, j)] = (x, y)
+            if parent is not None:
+                px, py = pos[(i - 1, parent)]
+                ax.annotate("", xy=(x, y + bh / 2), xytext=(px + bw, py + bh / 2),
+                            arrowprops=dict(arrowstyle="-|>", color="#888", lw=1, shrinkA=1, shrinkB=1, connectionstyle="arc3,rad=0"))
+    for i, lab in enumerate(["Le projet", "Effets directs", "Effets indirects", "Effets systémiques"][:len(levels)]):
+        ax.text(i + 0.5, nmax + 0.05, lab, ha="center", va="bottom", fontsize=10, fontweight="bold", color="#444")
+    if title:
+        ax.set_title(title, loc="left", fontsize=12, pad=26)
+    hand = [plt.Rectangle((0, 0), 1, 1, fc=col[k][0], ec=col[k][1]) for k in ["+", "-", "?"]]
+    ax.legend(hand, ["effet favorable", "effet défavorable (dont effets rebonds)", "incertain, à mesurer"], loc="lower center",
+              bbox_to_anchor=(0.5, -0.08), ncol=3, frameon=False, fontsize=9)
+    fig.tight_layout()
+    if path:
+        fig.savefig(path, dpi=130, bbox_inches="tight")
+    return fig
