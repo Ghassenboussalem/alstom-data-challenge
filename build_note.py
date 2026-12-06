@@ -207,6 +207,136 @@ def top10_reading(T):
     return "<ul>" + "".join(li) + "</ul>"
 
 
+def site_profile(D, z_hi=2.0):
+    """Par troncon de 20 m : part des passages mesures avec un choc, et avec une vibration plus forte que prevu (z >= z_hi)."""
+    W = D["W"]
+    g = W.groupby(["pass_id", "seg"]).agg(sh=("shock", "any"), z=("z", "median"))
+    per = g.groupby("seg").agg(n=("sh", "size"), sh=("sh", "mean"), hi=("z", lambda v: float((v >= z_hi).mean())))
+    return per
+
+
+def chart_line_profile(D, T):
+    """Profil de la ligne : au-dessus, part des passages avec un choc ; au-dessous, part des passages plus forts
+    que prevu par le jumeau. Les sites du top 10 sont reperes par une pastille. Un site sur se lit par deux barres hautes."""
+    per = site_profile(D)
+    st = D["st"]
+    L = 100.0                 # barres de 100 m : valeur du pire troncon de 20 m de la barre (les pics restent visibles)
+    per = per.groupby(per.index // 5).max()
+    VW, X0, X1 = 1000, 64, 990
+    PKMAX = float(np.ceil(st["pk_end"].max() / 100.0) * 100)
+    x = lambda pk: X0 + float(pk) / PKMAX * (X1 - X0)
+    Y0, HU, HD = 178, 100, 76          # axe central, hauteur des barres choc (haut) et anomalie (bas)
+    H = Y0 + HD + 58
+    out = [svg_open(VW, H, "Profil de la ligne : part des passages avec un choc et part des passages plus forts que prévu, tronçon par tronçon, avec les 10 sites")]
+    for r in T.itertuples():   # bandes des sites
+        insp = r.decision == "Inspecter"
+        out.append(f'<rect x="{x(r.pk_min):.1f}" y="{Y0 - HU - 4}" width="{max(2.0, x(r.pk_max) - x(r.pk_min)):.1f}" height="{HU + HD + 8}" '
+                   f'style="fill:{"var(--crit)" if insp else "var(--muted)"};opacity:.10"/>')
+    for v in (50, 100):
+        out.append(f'<line class="grid" x1="{X0}" x2="{X1}" y1="{Y0 - HU * v / 100:.1f}" y2="{Y0 - HU * v / 100:.1f}"/>'
+                   f'<text class="tick" x="{X0 - 6}" y="{Y0 - HU * v / 100 + 4:.1f}" text-anchor="end">{v} %</text>'
+                   f'<line class="grid" x1="{X0}" x2="{X1}" y1="{Y0 + HD * v / 100:.1f}" y2="{Y0 + HD * v / 100:.1f}"/>'
+                   f'<text class="tick" x="{X0 - 6}" y="{Y0 + HD * v / 100 + 4:.1f}" text-anchor="end">{v} %</text>')
+    bw = max(1.2, x(L) - x(0) - .2)
+    for seg, r in per.iterrows():
+        xs = x(seg * L)
+        if r.sh > 0:
+            out.append(f'<rect class="c-p1" x="{xs:.1f}" y="{Y0 - HU * r.sh:.1f}" width="{bw:.1f}" height="{HU * r.sh:.1f}"/>')
+        if r.hi > 0:
+            out.append(f'<rect class="c-p2" x="{xs:.1f}" y="{Y0}" width="{bw:.1f}" height="{HD * r.hi:.1f}"/>')
+    out.append(f'<line class="axis" x1="{X0}" x2="{X1}" y1="{Y0}" y2="{Y0}"/>')
+    out.append(f'<text class="lab-strong" x="{X0}" y="18">▲ passages avec un choc</text>'
+               f'<text class="lab-strong" x="{X0}" y="{Y0 + HD + 22}">▼ passages plus forts que prévu pour la vitesse (jumeau, z ≥ 2)</text>')
+    for g in range(0, int(PKMAX) + 1, 1000):
+        out.append(f'<text class="tick" x="{x(g):.1f}" y="{Y0 + HD + 44}" text-anchor="middle">{num(g / 1000)}{" km" if g == 0 else ""}</text>')
+    placed = []
+    for r in T.sort_values("pk_min").itertuples():
+        insp = r.decision == "Inspecter"
+        xm = x((r.pk_min + r.pk_max) / 2)
+        lvl = 0
+        while any(abs(xm - px) < 24 and pl == lvl for px, pl in placed):
+            lvl += 1
+        placed.append((xm, lvl))
+        yc = Y0 - HU - 20
+        xm2 = xm + (lvl * 24 if lvl else 0)
+        tip = tipattr(f"{int(r.rang)}. {pkr(r.pk_min, r.pk_max)}", f"{r.decision} · {r.probleme}", str(r.preuves))
+        sty = "" if insp else ' style="fill:var(--muted)"'
+        out.append(f'<g class="hit"{tip} tabindex="0"><circle class="{"c-p1" if insp else ""}"{sty} cx="{xm2:.1f}" cy="{yc}" r="11"/>'
+                   f'<text x="{xm2:.1f}" y="{yc + 4.5}" text-anchor="middle" style="fill:#fff;font-weight:700;font-size:12px">{int(r.rang)}</text></g>')
+    out.append("</svg>")
+    return "".join(out)
+
+
+def pipeline_counts(D):
+    st, AZ = D["st"], D["AZ"]
+    a = set(st.loc[st["criticite"] == "Critique", "seg"]); b = set(st.loc[st["z_med"] >= 2, "seg"])
+    c = set(st.loc[st["zone_type"].fillna("").astype(str).str.len() > 0, "seg"])
+    d, nz = set(), 0
+    for z in AZ[AZ["priorite"] <= 2].itertuples():
+        d |= set(range(int(z.pk_min // 20), int(np.ceil(z.pk_max / 20)))); nz += 1
+    return dict(stat=len(a), twin=len(b), choc=len(c), agents=len(d), agents_zones=nz, union=len(a | b | c | d),
+                n_seg=int(st["seg"].nunique()))
+
+
+def chart_pipeline(D, T):
+    """Du signal brut au top 10, en six etapes, avec le nombre d'objets a chaque etape."""
+    K, c = D["K"], pipeline_counts(D)
+    n_insp = int((T["decision"] == "Inspecter").sum())
+    steps = [(num(K["n_echantillons"] / 1e6, 1) + " M", "mesures", (f"{K['n_fichiers']} capteurs", "à 200 Hz")),
+             (num(K["n_fenetres"]), "fenêtres de 20 m", ("capteur × passage", f"× tronçon ({c['n_seg']})")),
+             (num(c["union"]), "tronçons signalés", ("par au moins une", "des 4 méthodes")),
+             (num(K["n_sites_candidats"]), "sites candidats", ("tronçons voisins", "regroupés")),
+             ("10", "sites classés", ("score = moyenne", "de 4 critères")),
+             (f"{n_insp} + {len(T) - n_insp}", "inspecter + surv.", ("selon le type", "de problème"))]
+    VW, n, gap = 1000, len(steps), 18
+    bw = (VW - gap * (n - 1)) / n
+    H = 300
+    out = [svg_open(VW, H, "Les six étapes du signal brut au top 10, avec le nombre d'objets à chaque étape")]
+    for i, (big, lab, sub) in enumerate(steps):
+        x0 = i * (bw + gap)
+        hot = i == n - 1
+        out.append(f'<rect x="{x0:.1f}" y="6" width="{bw:.1f}" height="128" rx="12" style="fill:{"var(--crit)" if hot else "var(--surface2)"};stroke:var(--border)"/>')
+        col = "#fff" if hot else "var(--ink)"
+        out.append(f'<text x="{x0 + 12:.1f}" y="30" style="fill:{"#fff" if hot else "var(--ink2)"};font-size:12px;font-weight:600">ÉTAPE {i + 1}</text>'
+                   f'<text x="{x0 + 12:.1f}" y="70" style="fill:{col};font-size:28px;font-weight:750">{E(big)}</text>'
+                   f'<text x="{x0 + 12:.1f}" y="94" style="fill:{col};font-size:13.5px;font-weight:650">{E(lab)}</text>'
+                   f'<text x="{x0 + 12:.1f}" y="113" style="fill:{"#fff" if hot else "var(--ink2)"};font-size:12px">{E(sub[0])}</text>'
+                   f'<text x="{x0 + 12:.1f}" y="127" style="fill:{"#fff" if hot else "var(--ink2)"};font-size:12px">{E(sub[1])}</text>')
+        if i < n - 1:
+            out.append(f'<text x="{x0 + bw + gap / 2:.1f}" y="76" text-anchor="middle" style="fill:var(--ink3);font-size:18px">›</text>')
+    # detail de l'etape 3 : les quatre methodes
+    x3 = 2 * (bw + gap)
+    meth = [("Statistique", c["stat"], "tronçons « critiques »"), ("Jumeau numérique", c["twin"], "z médian ≥ 2"),
+            ("Zones de choc", c["choc"], "chocs répétés"), ("Agents embarqués", c["agents"], f"{c['agents_zones']} zones P1–P2")]
+    mx = max(m[1] for m in meth)
+    out.append(f'<path d="M{x3 + bw / 2:.1f} 134 L{x3 + bw / 2:.1f} 152" style="stroke:var(--ink3);fill:none"/>')
+    out.append(f'<text class="lab-strong" x="0" y="172">Étape 3 en détail : quatre méthodes indépendantes signalent des tronçons ; on garde l’union ({num(c["union"])} tronçons), pour ne rien rater.</text>')
+    for k, (name, v, sub) in enumerate(meth):
+        y = 190 + k * 26
+        out.append(f'<text class="lab" x="0" y="{y + 13}">{E(name)}</text><text class="lab-sub" x="150" y="{y + 13}">{E(sub)}</text>'
+                   f'<rect class="bar-model" x="300" y="{y + 2}" width="{560 * v / mx:.1f}" height="16" rx="3"/>'
+                   f'<text class="val" x="{300 + 560 * v / mx + 8:.1f}" y="{y + 15}">{num(v)}</text>')
+    out.append("</svg>")
+    return "".join(out)
+
+
+def pipeline_text(D, T):
+    K, c = D["K"], pipeline_counts(D)
+    stab = K.get("top10_stabilite") or {}
+    lo, hi = (min(stab.values()), max(stab.values())) if stab else (None, None)
+    n_insp = int((T["decision"] == "Inspecter").sum())
+    li = [f"<li><b>1. Mesurer.</b> {num(K['n_echantillons'])} mesures d’accélération sur les moteurs, à 200 fois par seconde, recalées sur la position de la rame le long de la ligne.</li>",
+          f"<li><b>2. Découper.</b> La ligne est coupée en {c['n_seg']} tronçons de 20{NB}m. Pour chaque capteur et chaque passage, on calcule la vibration moyenne (Vrms) et le pic (choc) : {num(K['n_fenetres'])} fenêtres.</li>",
+          f"<li><b>3. Signaler, quatre fois.</b> L’étude statistique repère les tronçons les plus sévères ({c['stat']}), le jumeau numérique ceux qui vibrent plus que prévu pour leur vitesse ({c['twin']}), "
+          f"la détection de chocs ceux où les chocs reviennent ({c['choc']}), les agents embarqués ceux qu’ils ont confirmés à bord ({c['agents']}). On garde tout ce qu’au moins une méthode signale : {c['union']} tronçons.</li>",
+          f"<li><b>4. Regrouper.</b> Des tronçons voisins décrivent le même défaut : ils sont réunis en {K['n_sites_candidats']} sites candidats.</li>",
+          "<li><b>5. Classer.</b> Chaque site reçoit quatre notes entre 0 et 1 : <b>sévérité</b>, <b>anomalie pour la vitesse</b>, <b>répétition</b> d’un passage à l’autre, <b>confirmation</b> par les deux bogies. "
+          "Le score est leur moyenne, à poids égaux : aucun réglage à la main." + (f" Si l’on retire un des quatre critères, {lo} à {hi} des 10 sites restent dans le top 10 : le classement ne dépend pas d’un seul critère." if stab else "") + "</li>",
+          f"<li><b>6. Décider.</b> Le rang dit la force des preuves ; la décision dépend du type de problème. Un choc mesuré pointe un défaut de la voie : <b>{n_insp} sites à inspecter</b>. "
+          f"Une vibration forte mais expliquée par la vitesse ne demande pas d’équipe : <b>{len(T) - n_insp} sites à surveiller</b>.</li>"]
+    return "<ul class='clean'>" + "".join(li) + "</ul>"
+
+
 def top10_html(D):
     """Section d'ouverture : les 10 sites a inspecter, leurs preuves et la carte de chaleur."""
     T = D.get("T10")
@@ -219,7 +349,8 @@ def top10_html(D):
              dec(r.decision), f"<b>{E(r.probleme)}</b><br><span class='small'>{E(r.preuves)}</span>", E(r.confiance), E(r.action),
              E(getattr(r, "verdict_agents", "–"))] for r in T.itertuples()]
     tbl = table(["rang", "site", "décision", "problème et preuves", "confiance", "action proposée", "agents"], rows, scroll=False)
-    fig = (f'<details class="data" open><summary>Carte de chaleur : une ligne par passage ; une bande rouge verticale = un choc au même endroit à chaque passage, donc la voie</summary>'
+    fig = ""  # carte de chaleur remplacee par le profil de la ligne (plus lisible)
+    _old = (f'<details class="data" open><summary>Carte de chaleur : une ligne par passage ; une bande rouge verticale = un choc au même endroit à chaque passage, donc la voie</summary>'
            f'<img src="data:image/png;base64,{D["fig14"]}" alt="Carte de chaleur PK × passage avec les 10 sites encadrés" style="width:100%;border-radius:10px;background:#fff"></details>') if D.get("fig14") else ""
     if D.get("fig15"):
         fig += (f'<details class="data" open><summary>Pourquoi ces sites ? Explication SHAP du jumeau : niveau attendu selon la vitesse, '
@@ -227,14 +358,23 @@ def top10_html(D):
                 f'<img src="data:image/png;base64,{D["fig15"]}" alt="Décomposition SHAP du niveau attendu et écart au niveau mesuré pour les sites à inspecter" '
                 f'style="width:100%;border-radius:10px;background:#fff"></details>')
     n_cand = int(T["n_sites_candidats"].iloc[0]) if "n_sites_candidats" in T else len(T)
+    per = site_profile(D)
+    both = [int(r.rang) for r in T.itertuples()
+            if len(q := per.loc[int(r.pk_min // 20):int(r.pk_max // 20) - 1]) and q["sh"].max() >= .5 and q["hi"].max() >= .5]
+    both_txt = f" : au-delà de 50{NB}% des deux côtés pour les sites {', '.join(map(str, both))}" if both else ""
     html = f"""
 <section id="top10">
  <h2>Top 10 des sites à inspecter</h2>
  <p class="sub">{n_cand} sites candidats (tronçons de 20{NB}m voisins regroupés, signalés par la statistique, le jumeau numérique, une zone de choc ou les agents).
  Classement par la moyenne, à poids égaux, de quatre critères : <b>sévérité</b> du niveau, <b>anomalie pour la vitesse</b> (écart au jumeau),
  <b>répétition</b> d’un passage à l’autre et <b>confirmation</b> par les deux bogies. <b>{n_insp} sites</b> justifient d’envoyer une équipe ; les autres sont à surveiller.</p>
+ <h3>Comment on arrive à ces 10 sites</h3>
+ <div class="figure">{chart_pipeline(D, T)}</div>
+ {pipeline_text(D, T)}
  <h3>Où sont-ils ?</h3>
- <div class="figure">{chart_top10_line(D, T)}</div>
+ <p class="sub">Chaque barre couvre 100{NB}m de ligne (valeur du pire tronçon de 20{NB}m). Au-dessus, la part des passages où un choc a été mesuré ; au-dessous, la part des passages où la vibration dépasse ce que le jumeau attend pour la vitesse.
+ Un défaut de voie sûr se lit par une barre haute des deux côtés, au même endroit{both_txt}.</p>
+ <div class="figure">{chart_line_profile(D, T)}</div>
  <h3>Pourquoi ce rang ?</h3>
  <p class="sub">Chaque critère va de 0 à 1 ; le score est leur moyenne. Les premiers sites sont au maximum sur les quatre ; plus bas, c’est la répétition et la confirmation par les deux bogies qui manquent.</p>
  <div class="figure">{chart_top10_score(D, T)}</div>
