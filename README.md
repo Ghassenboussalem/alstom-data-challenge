@@ -1,127 +1,251 @@
-# Data Challenge IA PAU 2026 – ALSTOM : vibrations des moteurs du métro de Pau
+# Data Challenge IA PAU 2026 · ALSTOM
+## Vibrations des moteurs du métro de Pau : où la voie abîme-t-elle les moteurs ?
 
-## Les livrables demandés par le règlement (section 6)
+> Du signal brut des accéléromètres à une **liste de 10 sites à inspecter**, chaque étape étant justifiée et chaque chiffre validé sur des données jamais vues.
+
+---
+
+## 🔐 Démo en ligne (pour le jury)
+
+| | |
+|---|---|
+| **Lien** | **https://ghassenboussalem.github.io/metro-pau-vibrations-demo/** |
+| **Mot de passe** | **`metro-gare-rail-5406`** |
+
+Ce que contient la démo :
+
+1. **Carte et simulation** : la carte détaillée de la ligne, avec les onglets Synthèse (top 10), Statistique, Jumeau IA et Agents. Cliquer sur un site, une zone, un tronçon ou un arrêt ouvre sa fiche, construite à partir de ses propres mesures.
+2. **▶ Mode simulation** (bouton en haut, ou touche **S**) : rejeu des mesures réelles des essais, à ×10 par défaut. On y voit :
+   - la rame sur la ligne, en 2D ou sur la voie en 3D ;
+   - le kilométrage et la vitesse ;
+   - les accéléromètres, le « pouls de la voie » ;
+   - chaque décision des agents. La carte **« Pourquoi cette décision ? »** affiche ce que le coordinateur a vu, la règle appliquée, vérifiée ✓/✗ avec les chiffres de la zone, et le bilan final.
+   - **Échap** revient à la carte.
+3. **Note de synthèse** (touche **N**).
+
+Le bouton **Je suis : Expert métier / Expert IA** (touches **M** et **I**) adapte toutes les vues à chaque public.
+
+> Le rejeu est une **simulation** : ce sont les mesures des essais, pas du temps réel. La page est **chiffrée en AES-256** parce qu'elle contient des données issues des mesures confidentielles : sans le mot de passe, le fichier publié est illisible. Le déchiffrement se fait dans le navigateur, et rien n'est envoyé. Une connexion internet est nécessaire pour les fonds de carte.
+
+---
+
+## Sommaire
+
+1. [Les résultats en bref](#1-les-résultats-en-bref)
+2. [Les livrables demandés](#2-les-livrables-demandés-règlement-section-6)
+3. [La démarche](#3-la-démarche)
+4. [Lancer le projet](#4-lancer-le-projet)
+5. [Régénérer les pages et la présentation](#5-régénérer-les-pages-et-la-présentation)
+6. [Structure du dépôt](#6-structure-du-dépôt)
+7. [Choix méthodologiques](#7-choix-méthodologiques)
+8. [Données et confidentialité](#8-données-et-confidentialité)
+
+---
+
+## 1. Les résultats en bref
+
+| Question | Réponse |
+|---|---|
+| **Où intervenir ?** | **Top 10 des sites** : 6 à inspecter, 4 à surveiller. Ils sont tirés de 238 tronçons signalés par les 4 méthodes et regroupés en 40 sites candidats, puis classés sur 4 critères à poids égaux (sévérité, anomalie pour la vitesse, répétition, confirmation par les 2 bogies). |
+| **Les vibrations viennent-elles de la voie ?** | Oui pour les sites 1 à 4 : les deux bogies, à 11 m l'un de l'autre, ressentent les mêmes chocs au même endroit. |
+| **L'IA apporte-t-elle quelque chose ?** | Oui. Le jumeau numérique retire l'effet de la vitesse : 159 tronçons « forts » ne sont que rapides, et 14 anomalies étaient masquées dans les valeurs brutes. Son classement se reproduit **18 fois sur 20** d'une moitié des passages à l'autre, contre 10 sur 20 pour le Vrms brut. |
+| **Le modèle est-il fiable ?** | Sur des passages jamais vus, R² = 0,88, contre 0,45 pour la loi de la vitesse. Sur les portions de 1,2 km retirées une à une, il bat la référence **10 fois sur 10**. |
+| **Embarquable ?** | Un agent par capteur et un coordinateur : 2 071 alertes → 840 évènements → 9 zones de priorité 1. Si un capteur dérive, la quarantaine fait passer les fausses zones P1 de 7 à 0. |
+| **Limites** | Le transfert à l'autre rame demande une calibration par capteur (R² ≈ 0 tel quel, 0,64 après calibration). Elles sont toutes listées dans la note et dans le notebook (section 13). |
+
+---
+
+## 2. Les livrables demandés (règlement, section 6)
 
 | Demandé | Où le trouver |
 |---|---|
-| Un notebook Jupyter Python exécutable, avec instructions d’utilisation | `DataChallenge_Alstom_Vibrations.ipynb` (mode d’emploi en section 0, exécuté sur tout le dataset) |
-| Le code source et les dépendances | `alstom_vib.py` (le pipeline), `build_note.py`, `build_dashboard.py`, `templates/`, `requirements.txt` |
-| Les modèles entraînés et les artefacts de reproduction | `modeles/` : le jumeau numérique retenu et les 4 autres modèles comparés (voir `modeles/README.md`) ; `outputs/parametres.json` (seuils, réglages) |
-| Une visualisation interactive des zones vibratoires et des chocs | `outputs/tableau_de_bord.html` : tableau de bord en direct et carte détaillée, avec le bouton **Expert métier / Expert IA** ; `outputs/carte_technique.html` (toutes les couches) |
-| Une courte note de synthèse (cible, variables, résultats, limites, recommandations) | `NOTE_DE_SYNTHESE.md` |
-| En plus : la présentation de 10 minutes | `presentation/Presentation_Alstom_Vibrations.pptx`, générée à partir des résultats par `presentation/build_deck.js` (notes orales dans chaque diapositive) |
-| Pour l'équipe : le notebook en diapositives | `presentation/Presentation_Equipe_Notebook.pptx`, générée par `presentation/build_deck_equipe.js` |
+| Notebook Jupyter exécutable, avec mode d'emploi | [`DataChallenge_Alstom_Vibrations.ipynb`](DataChallenge_Alstom_Vibrations.ipynb), mode d'emploi en section 0, exécuté sur tout le dataset. Lecture guidée : [`EXPLICATION_NOTEBOOK.md`](EXPLICATION_NOTEBOOK.md) |
+| Code source et dépendances | [`alstom_vib.py`](alstom_vib.py) (le pipeline), `build_*.py`, `templates/`, [`requirements.txt`](requirements.txt) |
+| Modèles entraînés, artefacts de reproduction | [`modeles/`](modeles/) : le jumeau retenu et les 4 autres modèles comparés ; `outputs/parametres.json` (seuils, réglages) |
+| Visualisation interactive des zones vibratoires et des chocs | La **[démo en ligne](#-démo-en-ligne-pour-le-jury)**. En local : `outputs/carte_et_simulation.html`, `outputs/tableau_de_bord.html` et `outputs/carte_technique.html` (toutes les couches) |
+| Note de synthèse (cible, variables, résultats, limites, recommandations) | [`NOTE_DE_SYNTHESE.md`](NOTE_DE_SYNTHESE.md) |
+| Métriques (MAE, RMSE, R², réel contre prédit, erreurs, validation et test séparés) | Notebook, section 7, et `outputs/metriques_modeles.csv` |
+| En plus : présentation de 10 minutes | `presentation/Presentation_Alstom_Vibrations.pptx`, avec les notes orales dans chaque diapositive |
+| Pour l'équipe : le notebook en diapositives | `presentation/Presentation_Equipe_Notebook.pptx` |
 
-Les métriques demandées en section 5 (MAE, RMSE, R² ; réel contre prédit ; distribution des erreurs ; validation et test final séparés) sont dans la section 7 du notebook et dans `outputs/metriques_modeles.csv`.
+---
 
-Pipeline complet et reproductible :
+## 3. La démarche
 
-1. collecte et nettoyage des données des DataLoggers ;
-2. découpage de la ligne en tronçons de 20 m ;
-3. étude statistique (Vrms, a_peak, chocs, Drel, régimes de fonctionnement) ;
-4. jumeau numérique (Vrms nominal attendu, écart = anomalie) ;
-5. comparaison des deux approches, avec preuves : calibration des fausses alertes et fidélité test-retest ;
-6. système multi-agent embarqué (un agent par capteur et un coordinateur), avec test de panne de capteur ;
-7. cartes interactives : carte de présentation (une vue à la fois, rejeu animé de la rame) et carte technique (toutes les couches) ;
-8. note de synthèse générée automatiquement (`build_note.py`) ;
-9. tableau de bord en direct pour la présentation (`build_dashboard.py`) : carte 2D ou voie 3D au choix, indicateurs en temps réel, « pouls » vibratoire des capteurs.
+```
+DataLoggers (7 capteurs moteur, 24,2 M mesures à 200 Hz)
+   │  nettoyage : temps reconstruit, GPS corrigé par l'accéléromètre, consensus entre boîtiers
+   ▼
+Ligne coupée en 590 tronçons de 20 m  →  63 910 fenêtres (capteur × passage × tronçon)
+   │
+   ├─► Étude statistique : Vrms, a_peak, chocs (forts ET impulsifs), récurrence
+   ├─► Jumeau numérique : vibration NORMALE attendue pour la vitesse → écart z
+   ├─► Système multi-agent : un agent par capteur + un coordinateur qui recoupe
+   ▼
+Comparaison des méthodes  →  Top 10 des sites, avec preuves  →  Carte, simulation, note
+```
 
-## Contenu
-
-| Fichier | Rôle |
+| Section du notebook | Contenu |
 |---|---|
-| `DataChallenge_Alstom_Vibrations.ipynb` | Notebook principal, exécutable de bout en bout, commenté en français |
-| `alstom_vib.py` | Module : toutes les fonctions du pipeline (chargement, nettoyage, PK, filtrage, indicateurs, modèles, carte) |
-| `requirements.txt` | Dépendances Python |
-| `NOTE_DE_SYNTHESE.md` | **Note de synthèse** : top 10, cible, variables, résultats, limites, recommandations de maintenance (lisible directement sur GitHub) |
-| `build_note.py` | Génère la note (`NOTE_DE_SYNTHESE.md`, et une version HTML locale avec graphiques, non versionnée) à partir de `outputs/` (appelé par la dernière cellule du notebook, ou seul : `python build_note.py`) |
-| `outputs/carte_donnees.json` | Données de la carte détaillée (gardées pour relancer `build_dashboard.py` seul) |
-| `outputs/carte_technique.html` | Carte d'analyse : toutes les couches superposables, chaque sens tracé séparément |
-| `outputs/tableau_de_bord.html` | **Tableau de bord, carte et note, en une seule page** (présentation), trois onglets (touches C, D et N) : **Carte détaillée**, ouverte par défaut (Synthèse avec le top 10 seul, Statistique, Jumeau IA, Agents live avec les zones signalées par les agents) et **Tableau de bord en direct** (rejeu des essais, temps morts entre journées sautés, carte 2D / voie 3D, indicateurs en temps réel, « pouls » des capteurs façon électrocardiogramme, lecture guidée) et **Note de synthèse** (version illustrée de `NOTE_DE_SYNTHESE.md` : top 10 placé sur la ligne, critères de chaque site en graphique, explication des décisions). Bouton **Je suis : Expert métier / Expert IA** (touches M et I) : chaque public voit ses couches, ses colonnes et son encadré (« Qui fait quoi » ou « Sous le capot : le jumeau »). Liens vers la note de synthèse. Connexion internet requise (Leaflet, three.js, fonds de carte) |
-| `build_dashboard.py`, `templates/dashboard_template.html`, `templates/carte_template.html` | Génèrent la page unique (tableau de bord + carte) à partir de `outputs/` (dernière cellule du notebook, ou seul : `python build_dashboard.py`) |
-| `templates/carte_template.html` | Gabarit HTML/CSS/JS de la carte de présentation (rempli par `alstom_vib.build_presentation_map`) |
-| `outputs/top10_sites.csv`, `outputs/figures/14_top10_sites.png` | **Top 10 des sites à inspecter** (section 11) : tronçons voisins regroupés en sites, classés sur 4 critères à poids égaux (sévérité, anomalie pour la vitesse, répétition, confirmation par les 2 bogies), avec problème, preuves, confiance, action et décision ; profil de la ligne (part des passages avec choc et avec vibration anormale, sites numérotés) |
-| `outputs/explication_shap_sites.csv`, `outputs/figures/09b_shap.png`, `outputs/figures/15_shap_sites.png` | **Explicabilité SHAP** (TreeSHAP, exact) : contribution de chaque variable au niveau attendu, pour chaque fenêtre (section 7), et décomposition niveau attendu / niveau mesuré pour chaque site du top 10 (section 11) |
-| `outputs/troncons_20m.csv` | Indicateurs par tronçon de 20 m et par sens (statistique et IA) |
-| `outputs/zones_de_choc.csv` | Zones de choc habituel ou ponctuel, avec récurrence et confirmation multi-capteurs |
-| `outputs/fenetres_20m.csv.gz` | Une ligne par (capteur × passage × tronçon), avec les résidus du jumeau numérique |
-| `modeles/jumeau_numerique.joblib` | Jumeau numérique retenu : modèle entraîné, liste des variables, paramètres des résidus |
-| `modeles/comparaison/` | Les 4 autres modèles comparés, réentraînés sur toutes les fenêtres |
-| `presentation/` | Présentation au jury de 10 minutes et présentation interne du notebook (`.pptx`), et leurs scripts (`deck_data.py` lit `outputs/`, `build_deck.js` et `build_deck_equipe.js` construisent les diapositives) |
-| `outputs/metriques_modeles.csv` | MAE / RMSE / R² : validation, exemple, test temporel, passages jamais vus |
-| `outputs/test_portions_1200m.csv`, `outputs/controle_fuite_courbure.csv` | Test sur les 6 portions de 1,2 km ; contrôle de fuite (avec ou sans courbure GPS) |
-| `outputs/calibration_alertes.csv`, `outputs/fidelite_test_retest.csv` | Fausses alertes par seuil et régime de vitesse ; fidélité test-retest des indicateurs |
-| `outputs/passages_de_la_nuit.csv` | Les passages (allers ou retours) des essais, toutes rames (38 sur le dataset complet) |
-| `outputs/resultats_cles.json`, `outputs/agents_evenements.csv` | Tous les chiffres clés et les évènements du coordinateur (lus par `build_note.py`) |
-| `outputs/rapport_qualite_capteurs.csv` | Bilan qualité par boîtier |
-| `outputs/agents_zones.csv`, `outputs/agents_journal.csv` | Système multi-agent : verdict par zone (priorité, destinataire, passage de décision) et journal du coordinateur |
-| `outputs/cout_calcul_energie.csv`, `outputs/reglage_hyperparametres.csv` | Énergie et durée mesurées, coût du modèle (section 12) ; grille de réglage des hyperparamètres (section 7) |
-| `outputs/figures/` | Figures du notebook (PNG) |
+| 0 – 1 | Mode d'emploi, configuration |
+| 2 – 3 | Chargement ; qualité et nettoyage (« on ne fait pas confiance aux données brutes ») |
+| 4 – 5 | Analyse exploratoire ; construction de la cible (filtrage, tronçons, Vrms, a_peak) |
+| 6 | Étude statistique : chocs, récurrence, robustesse |
+| 7 – 8 | Jumeau numérique (5 modèles, validation spatiale, SHAP) ; détection d'anomalies, calibration, test-retest |
+| 9 | Statistique contre jumeau, tronçon par tronçon |
+| 10 | Système multi-agent embarqué, test de panne |
+| 11 | **Top 10 des sites à inspecter** : classement, décision, preuves, stabilité |
+| 12 | Coût de calcul et impact environnemental (CodeCarbon) |
+| 13 – 14 | Conclusions, limites ; livrables |
+| Annexes A – E | Chocs (kurtosis, 2ᵉ accéléromètre), signature de la voie, redondance des indicateurs, versions du score, pistes pour améliorer le jumeau |
 
-Les données brutes ne sont pas incluses (confidentielles).
+---
 
-## Exécution
+## 4. Lancer le projet
 
-Le notebook est organisé en sections numérotées : 0. mode d'emploi, 1. imports, 2. chargement, 3. qualité et nettoyage, 4. analyse exploratoire, 5. cible et indicateurs, 6. étude statistique, 7. jumeau numérique (modèle IA), 8. détection d'anomalies, 9. comparaison, 10. multi-agent, 11. coût de calcul et impact environnemental, 12. conclusions, 13. livrables, puis des annexes.
+`alstom_vib.py` est la boîte à outils du projet. Le notebook l'importe (`import alstom_vib as av`) pour rester lisible, et il doit se trouver dans le même dossier.
 
-`alstom_vib.py` est la boîte à outils du projet : le notebook l'importe (`import alstom_vib as av`) pour rester lisible. Il doit se trouver dans le même dossier que le notebook.
-
-**En local**
+### En local
 
 ```bash
 pip install -r requirements.txt
 mkdir -p data
-# copier dans data/ les archives telles que reçues (ex. "Dataset Vendredi.zip"), zips imbriqués acceptés
-jupyter notebook DataChallenge_Alstom_Vibrations.ipynb   # puis "Run All"
+# copier dans data/ les archives telles que reçues (ex. "Dataset Vendredi.zip") ; les zips imbriqués sont acceptés
+jupyter notebook DataChallenge_Alstom_Vibrations.ipynb   # puis « Run All »
 ```
 
-**Sur Google Colab**
+### Sur Google Colab
 
-1. Copier le dossier du projet (le contenu de ce dépôt, plus le dossier `data/` avec les archives reçues) dans Google Drive, par exemple `MyDrive/alstom-data-challenge`.
-2. Ouvrir `DataChallenge_Alstom_Vibrations.ipynb` dans Colab (clic droit dans Drive > Ouvrir avec > Google Colaboratory).
-3. Si besoin, corriger `PROJECT_DIR` dans la cellule de la section 0, puis *Exécution > Tout exécuter*. La cellule monte Drive et installe les dépendances.
+1. Copier le dossier du projet (ce dépôt, plus `data/` avec les archives reçues) dans Google Drive, par exemple `MyDrive/alstom-data-challenge`.
+2. Ouvrir le notebook dans Colab (clic droit dans Drive > Ouvrir avec > Google Colaboratory).
+3. Si besoin, corriger `PROJECT_DIR` dans la cellule de la section 0, puis lancer *Exécution > Tout exécuter*. La cellule monte Drive et installe les dépendances.
 
-**Remarques**
+### Bon à savoir
 
-* Durée : quelques minutes pour les sections 1 à 14 (mesurée par le notebook en section 12), plus quelques minutes pour les annexes.
-* Testé avec Python 3.13 (pandas 3.0 / numpy 2.5 / scikit-learn 1.9, et pandas 2.3 / numpy 1.26 / scikit-learn 1.5) et Python 3.10 (pandas 2.3 / numpy 2.2 / scikit-learn 1.7 / folium 0.20).
-* Sous Windows, si `jupyter` n'est pas reconnu : `python -m jupyter notebook`.
-* La mesure d'énergie (section 12) utilise CodeCarbon hors ligne. Sans CodeCarbon, le notebook tourne quand même et ne mesure que la durée.
-* **Ajout du second dataset** : déposer la nouvelle archive dans `data/` et relancer *Run All*. Tous les CSV présents sont traités ensemble. La ligne de référence, les seuils et les modèles sont recalculés. Avec plusieurs journées, le test temporel devient automatiquement « dernière journée ».
-* **Données sur un autre disque** (le dataset du samedi pèse environ 5 Go une fois décompressé) : définir la variable d'environnement `ALSTOM_DATA_DIR` vers le dossier qui contient les archives (par exemple `D:\alstom_data`) avant de lancer Jupyter. Sans elle, le notebook lit `data/`.
-* Les chiffres du texte généré (sections « Synthèse chiffrée », commentaires produits par le code, note de synthèse) se mettent à jour automatiquement. Les commentaires rédigés à la main, dans les cellules de texte, ont été écrits sur le dataset du vendredi.
+* **Durée** : quelques minutes pour les sections 1 à 14 (mesurée en section 12), et quelques minutes de plus pour les annexes.
+* **Versions testées** :
+  * Python 3.13 avec pandas 3.0, numpy 2.5 et scikit-learn 1.9 ;
+  * Python 3.13 avec pandas 2.3, numpy 1.26 et scikit-learn 1.5 ;
+  * Python 3.10 avec pandas 2.3, numpy 2.2, scikit-learn 1.7 et folium 0.20.
+* **Windows** : si `jupyter` n'est pas reconnu, lancer `python -m jupyter notebook`.
+* **Énergie** : la section 12 utilise CodeCarbon hors ligne. Sans lui, le notebook tourne quand même et ne mesure que la durée.
+* **Second dataset** : déposer l'archive dans `data/` et relancer *Run All*. Tous les CSV sont traités ensemble ; la ligne de référence, les seuils et les modèles sont recalculés. Avec plusieurs journées, le test temporel devient « dernière journée ».
+* **Données sur un autre disque** (le samedi pèse environ 5 Go décompressé) : définir `ALSTOM_DATA_DIR` vers le dossier des archives (par exemple `D:\alstom_data`) avant de lancer Jupyter. Sans cette variable, le notebook lit `data/`.
+* **Textes générés** : les chiffres des sections générées et de la note se mettent à jour automatiquement. Les commentaires rédigés à la main dans les cellules de texte ont été écrits sur le dataset du vendredi.
 
-## Choix méthodologiques clés
+---
 
-* **Temps** : reconstruction d'une base à 200 Hz monotone à partir du compteur `sync_point` (20 échantillons par point GPS). Le temps brut recule parfois de 0,1 s.
+## 5. Régénérer les pages et la présentation
+
+Tout est produit **à partir de `outputs/`**, sans chiffres recopiés à la main. La dernière cellule du notebook lance les deux premiers scripts.
+
+| Commande | Produit |
+|---|---|
+| `python build_note.py` | `NOTE_DE_SYNTHESE.md` (et une version HTML illustrée, locale) |
+| `python build_dashboard.py` | `outputs/tableau_de_bord.html` : carte détaillée, tableau de bord et note, en 3 onglets |
+| `python build_carte_simulation.py` | `outputs/carte_et_simulation.html` : la carte, avec le mode simulation expliqué, et la note |
+| `DEMO_PASSWORD=… python build_demo_locked.py` | `outputs/demo_en_ligne/index.html` : la version chiffrée, publiée comme démo en ligne |
+| `node presentation/build_deck.js` | La présentation au jury (les chiffres sont lus par `presentation/deck_data.py`) |
+| `node presentation/build_deck_equipe.js` | La présentation interne du notebook |
+
+**Mettre à jour la démo en ligne** :
+1. Régénérer `outputs/demo_en_ligne/index.html` avec le même mot de passe.
+2. Copier `index.html` dans le dépôt public [`metro-pau-vibrations-demo`](https://github.com/Ghassenboussalem/metro-pau-vibrations-demo), qui ne contient que cette page chiffrée.
+3. Pousser.
+
+---
+
+## 6. Structure du dépôt
+
+```
+├── DataChallenge_Alstom_Vibrations.ipynb   notebook principal, exécutable de bout en bout
+├── EXPLICATION_NOTEBOOK.md                 le notebook expliqué section par section
+├── alstom_vib.py                           toutes les fonctions du pipeline
+├── NOTE_DE_SYNTHESE.md                     note de synthèse (lisible sur GitHub)
+├── build_note.py, build_dashboard.py       génération de la note et du tableau de bord
+├── build_carte_simulation.py               carte + mode simulation
+├── build_demo_locked.py                    version chiffrée pour la démo en ligne
+├── templates/                              gabarits HTML/CSS/JS (carte, tableau de bord)
+├── modeles/                                jumeau numérique retenu + 4 modèles comparés
+├── presentation/                           présentations (.pptx) et leurs scripts
+├── outputs/                                résultats (CSV, JSON, figures, pages HTML)
+└── requirements.txt
+```
+
+### Les principaux résultats dans `outputs/`
+
+| Fichier | Contenu |
+|---|---|
+| `top10_sites.csv`, `figures/14_top10_sites.png` | **Top 10 des sites** : problème, preuves, confiance, action, décision ; profil de la ligne |
+| `explication_shap_sites.csv`, `figures/09b_shap.png`, `figures/15_shap_sites.png` | **Explicabilité SHAP** (TreeSHAP exact), par fenêtre et par site |
+| `troncons_20m.csv` | Indicateurs par tronçon de 20 m et par sens (statistique et IA) |
+| `zones_de_choc.csv` | Zones de choc habituel ou ponctuel, récurrence, confirmation multi-capteurs |
+| `fenetres_20m.csv.gz` | Une ligne par capteur × passage × tronçon, avec les résidus du jumeau |
+| `metriques_modeles.csv` | MAE / RMSE / R² : validation, test temporel, passages jamais vus |
+| `test_portions_1200m.csv`, `controle_fuite_courbure.csv` | Test sur les 6 portions de 1,2 km ; contrôle de fuite (courbure GPS) |
+| `calibration_alertes.csv`, `fidelite_test_retest.csv` | Fausses alertes par seuil et par régime ; fidélité test-retest |
+| `agents_zones.csv`, `agents_journal.csv`, `agents_evenements.csv` | Multi-agent : verdict par zone, journal et évènements du coordinateur |
+| `passages_de_la_nuit.csv`, `arrets_detectes.csv` | Les 38 passages des essais ; les arrêts détectés |
+| `rapport_qualite_capteurs.csv`, `audit_voies_capteurs.csv` | Bilan qualité par boîtier |
+| `cout_calcul_energie.csv`, `reglage_hyperparametres.csv` | Énergie, durée et coût du modèle ; grille d'hyperparamètres |
+| `resultats_cles.json`, `parametres.json`, `carte_donnees.json` | Chiffres clés, réglages, données de la carte |
+| `carte_technique.html` | Carte d'analyse : toutes les couches, chaque sens séparé |
+| `figures/` | Figures du notebook (PNG) |
+
+---
+
+## 7. Choix méthodologiques
+
+**Données**
+
+* **Temps** : une base à 200 Hz monotone est reconstruite à partir du compteur `sync_point` (20 échantillons par point GPS), car le temps brut recule parfois de 0,1 s.
 * **GPS** :
   * filtre de Hampel ;
-  * l'accéléromètre sert de détecteur d'arrêt (0,004 g à l'arrêt) pour invalider les glitchs GPS (jusqu'à 124 km/h affichés à l'arrêt) ;
-  * contrôle d'accélération et de sauts de PK ;
-  * correction du biais propre à chaque boîtier.
-* **Trajets et passages** : la rame fait 21 *trajets* entre arrêts, qui forment 8 *passages* (allers ou retours : un aller complet, 3 allers-retours entre le PK 0 et le demi-tour du PK 5 454, un retour complet). Les récurrences (« choc sur 6 passages sur 8 ») se comptent en passages, sans compter deux fois un passage qui s'arrête dans une zone.
-* **Consensus de position entre capteurs** : les 3 boîtiers sont sur la même voiture (écarts mesurés : 0,5 m entre les deux moteurs du bogie B2, 11 m entre bogies). Un boîtier qui contredit les autres est corrigé, et ses trous de GPS sont comblés.
-* **Filtrage** : passe-haut de Butterworth d'ordre 4 à 2 Hz, en phase nulle, justifié par les spectres (mouvements lents < 1 Hz, vibrations moteur et bogie > 5 Hz).
-* **Chocs** : a_peak ≥ médiane + 4σ robustes **et** facteur de crête ≥ 4. Les chocs sont « habituels » s'ils touchent au moins 50 % des passages d'une zone.
-* **Jumeau numérique** :
-  * modèle du log(Vrms) à partir de la vitesse, de l'accélération (et de sa valeur absolue), du sens, du bogie et du moteur du capteur ; 5 modèles comparés, le **Gradient Boosting robuste** (perte absolue : il prédit la médiane, moins tirée par les chocs) a la meilleure MAE de validation ;
-  * **aucune variable de position**, pour ne pas apprendre les défauts de la voie ; la **courbure GPS est exclue** : le contrôle de fuite montre qu'elle sert d'empreinte de position (elle améliore les tests sur des endroits déjà vus et dégrade les endroits jamais vus) ;
-  * choix du modèle par validation sur 5 blocs spatiaux ;
-  * **test spatial de référence : les 6 portions de 1,2 km retirées tour à tour** (moyenne et pire cas). La portion PK 2 400–3 600 n'est qu'un exemple détaillé, retenu après avoir vu les résultats ;
-  * test temporel : la dernière journée quand il y en a plusieurs (sinon le dernier quart de la nuit) ; test « passage jamais vu » : chacun des passages retiré tour à tour ;
-  * scores d'anomalie hors échantillon par validation croisée sur 10 blocs spatiaux ;
-  * **calibration** : taux de fausses alertes au seuil des agents (z ≥ 2,5) sur les fenêtres normales, par régime de vitesse ;
-  * **fidélité test-retest** : chaque indicateur (Vrms, a_peak, écart au jumeau) est recalculé sur deux moitiés indépendantes des passages (passages pairs et impairs de chaque sens) ; on compare les classements (ρ de Spearman, top 20 commun).
+  * l'accéléromètre sert de détecteur d'arrêt (0,004 g à l'arrêt) pour invalider les glitchs (jusqu'à 124 km/h affichés à l'arrêt) ;
+  * contrôles d'accélération et de sauts de PK ;
+  * correction du biais de chaque boîtier.
+* **Consensus de position** : les 3 boîtiers sont sur la même voiture (0,5 m entre les deux moteurs du bogie B2, 11 m entre bogies). Un boîtier qui contredit les autres est corrigé, et ses trous de GPS sont comblés.
+* **Trajets et passages** : les récurrences se comptent en *passages* (allers ou retours), sans compter deux fois un passage qui s'arrête dans une zone.
+
+**Signal et chocs**
+
+* **Filtrage** : passe-haut de Butterworth d'ordre 4 à 2 Hz, en phase nulle. Il est justifié par les spectres : mouvements lents < 1 Hz, vibrations moteur et bogie > 5 Hz.
+* **Chocs** : a_peak ≥ médiane + 4σ robustes **et** facteur de crête ≥ 4. Un choc est « habituel » s'il touche au moins 50 % des passages d'une zone.
+
+**Jumeau numérique**
+
+* **Ce qu'il modélise** : le log(Vrms), à partir de la vitesse, de l'accélération (et de sa valeur absolue), du sens, du bogie et du moteur.
+* **Modèle retenu** : 5 modèles comparés ; le **Gradient Boosting robuste** (perte absolue, donc moins tiré par les chocs) a la meilleure MAE de validation.
+* **Aucune variable de position**, pour ne pas apprendre les défauts comme « normaux ». La **courbure GPS est exclue** : le contrôle de fuite montre qu'elle sert d'empreinte de l'endroit.
+* **Validation** :
+  * choix du modèle sur 5 blocs spatiaux ;
+  * test de référence : les **6 portions de 1,2 km retirées tour à tour** ;
+  * test temporel ;
+  * test « passage jamais vu » ;
+  * scores d'anomalie hors échantillon (10 blocs spatiaux).
+* **Preuves** :
+  * calibration des fausses alertes au seuil des agents (z ≥ 2,5), par régime de vitesse ;
+  * **fidélité test-retest** sur deux moitiés indépendantes des passages (ρ de Spearman, top 20 commun).
 * **Robustesse et physique** :
-  * sensibilité des zones de choc et du classement à la coupure du filtre et aux seuils (`outputs/sensibilite_parametres.csv`) ;
-  * effet de la vitesse mesuré à lieu égal, sans modèle ;
-  * diagramme de Campbell (`outputs/figures/11_campbell.png`) ;
-  * comparaison des zones de choc d'une journée à l'autre.
-* **Multi-agent** :
-  * un agent par capteur lève des alertes (choc, ou z ≥ 2,5 σ) ;
-  * un coordinateur les recoupe chronologiquement : 2 bogies au même PK → voie ; même capteur seul → matériel roulant ; capteur incohérent avec les autres → quarantaine ;
-  * les règles sont explicites (système expert) ; tout tourne en local ;
-  * voir `alstom_vib.sensor_agents` et `coordinator_agent`.
-* **Coordonnées** : la ligne ne correspond à aucune voie ferrée d'OpenStreetMap (coordonnées vraisemblablement déplacées par confidentialité). Les zones de choc ne peuvent donc pas être vérifiées sur carte.
+  * sensibilité au filtre et aux seuils (`outputs/sensibilite_parametres.csv`) ;
+  * effet de la vitesse à lieu égal, sans modèle ;
+  * diagramme de Campbell (`outputs/figures/11_campbell.png`).
+
+**Multi-agent**
+
+* **Agents capteurs** : un agent par capteur lève des alertes (choc, ou z ≥ 2,5).
+* **Coordinateur** : il recoupe les alertes chronologiquement :
+  * 2 bogies au même PK → voie ;
+  * même capteur seul → matériel roulant ;
+  * capteur incohérent avec les autres → quarantaine.
+* **Fonctionnement** : les règles sont explicites (système expert) et tout tourne en local (`alstom_vib.sensor_agents`, `coordinator_agent`).
 
 Les paramètres sont regroupés dans `alstom_vib.CFG`, et la portion de test dans `TEST_PK` (début du notebook).
+
+---
+
+## 8. Données et confidentialité
+
+* Les **données brutes Alstom ne sont pas dans le dépôt** (confidentielles ; `data/` est ignoré par git).
+* La **démo en ligne est chiffrée** (AES-256-GCM, clé dérivée du mot de passe par PBKDF2-SHA256, 600 000 itérations). Le dépôt public qui l'héberge ne contient que ce bloc chiffré.
+* **Coordonnées** : la ligne ne correspond à aucune voie d'OpenStreetMap (coordonnées vraisemblablement déplacées par confidentialité). Les zones ne peuvent donc pas être vérifiées sur un fond de carte.
