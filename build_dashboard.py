@@ -89,16 +89,17 @@ iframe.on{display:block}
  <nav class="tabs" role="tablist" aria-label="Vues">
   <button role="tab" data-v="carte" aria-selected="true" aria-keyshortcuts="C">Carte détaillée</button>
   <button role="tab" data-v="direct" aria-selected="false" aria-keyshortcuts="D">Tableau de bord en direct</button>
-  <a href="../NOTE_DE_SYNTHESE.md" title="Note de synthèse">Note de synthèse ↗</a>
+  __NOTETAB__
  </nav>
  <span class="sp"></span><span class="hint" id="hint"></span>
  <div class="aud"><span>Je suis</span><div class="seg" role="radiogroup" aria-label="Public">
   <button role="radio" data-a="metier" aria-checked="true" aria-keyshortcuts="M">Expert métier</button>
   <button role="radio" data-a="ia" aria-checked="false" aria-keyshortcuts="I">Expert IA</button></div></div>
 </div>
-<main><iframe id="f-carte" class="on" title="Carte détaillée"></iframe><iframe id="f-direct" title="Tableau de bord en direct"></iframe></main>
+<main><iframe id="f-carte" class="on" title="Carte détaillée"></iframe><iframe id="f-direct" title="Tableau de bord en direct"></iframe><iframe id="f-note" title="Note de synthèse"></iframe></main>
 <script>
 const PAGES = {direct: __DIRECT__, carte: __CARTE__};
+const NOTE = __NOTE__; if (NOTE) PAGES.note = NOTE;
 const loaded = {};
 const HINT = {metier: 'Vue métier : où intervenir et qui fait quoi · touches M et I', ia: 'Vue IA : le jumeau, sa validation, ses limites · touches M et I'};
 let AUD = 'metier';
@@ -125,7 +126,7 @@ function show(v){
 document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => show(b.dataset.v));
 document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => setAud(b.dataset.a));
 addEventListener('keydown', e => { if (e.target.closest && e.target.closest('input,textarea')) return;
-  if (e.key === 'c' || e.key === 'C') show('carte'); if (e.key === 'd' || e.key === 'D') show('direct');
+  if (e.key === 'c' || e.key === 'C') show('carte'); if (e.key === 'd' || e.key === 'D') show('direct'); if (NOTE && (e.key === 'n' || e.key === 'N')) show('note');
   if (e.key === 'm' || e.key === 'M') setAud('metier'); if (e.key === 'i' || e.key === 'I') setAud('ia'); });
 addEventListener('message', e => { if (e.data && e.data.metroView) show(e.data.metroView); if (e.data && e.data.metroKey) setAud(e.data.metroKey); });
 addEventListener('hashchange', () => show(location.hash.slice(1)));
@@ -136,11 +137,26 @@ show(location.hash.slice(1) || 'carte');
 """
 
 
+NOTE_EMBED = """<script>(function(){ if (window.parent === window) return;
+const go = v => parent.postMessage({metroView: v}, '*');
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (!a) return;
+  const h = a.getAttribute('href');
+  if (h.startsWith('#')){ e.preventDefault(); const t = document.getElementById(h.slice(1)); if (t) t.scrollIntoView({behavior: 'smooth', block: 'start'}); return; }
+  const m = /tableau_de_bord\.html#?(\w*)/.exec(h); if (m){ e.preventDefault(); go(m[1] || 'carte'); return; }
+  if (/NOTE_DE_SYNTHESE/.test(h)) e.preventDefault(); }, true);
+addEventListener('keydown', e => { if (e.target.closest && e.target.closest('input,textarea')) return; const k = e.key.toLowerCase();
+  if (k === 'c') go('carte'); if (k === 'd') go('direct'); if (k === 'm') parent.postMessage({metroKey: 'metier'}, '*'); if (k === 'i') parent.postMessage({metroKey: 'ia'}, '*'); });
+})();</script>"""
+
+
 def _shell(pages: dict, title: str) -> str:
     BS = chr(92)   # barre oblique inverse : echappe "</" et "<!--" dans le JSON place dans un <script>
     js = lambda h: json.dumps(h, ensure_ascii=False).replace("</", "<" + BS + "/").replace("<!--", "<" + BS + "u0021--")
     return (SHELL.replace("__TITLE__", title)
-            .replace("__DIRECT__", js(pages["direct"])).replace("__CARTE__", js(pages["carte"])))
+            .replace("__DIRECT__", js(pages["direct"])).replace("__CARTE__", js(pages["carte"]))
+            .replace("__NOTE__", js(pages.get("note")))
+            .replace("__NOTETAB__", '<button role="tab" data-v="note" aria-selected="false" aria-keyshortcuts="N">Note de synthèse</button>'
+                     if pages.get("note") else '<a href="../NOTE_DE_SYNTHESE.md" title="Note de synthèse">Note de synthèse ↗</a>'))
 
 
 def _r(x, nd: int):
@@ -324,7 +340,11 @@ def build(out_dir: str | None = None, out_html: str | None = None) -> str:
     html = html.replace("__TITLE__", TITLE).replace("/*__DATA__*/null", blob)
     # une seule page livree : tableau de bord et carte detaillee, en deux onglets
     with open(out_html, "w", encoding="utf-8") as f:
-        f.write(_shell({"direct": html, "carte": _map_page(M)}, "Métro de Pau · tableau de bord et carte"))
+        note_p = os.path.join(HERE, "NOTE_DE_SYNTHESE.html")   # produite par build_note.py ; integree comme 3e onglet
+        note = open(note_p, encoding="utf-8").read() if os.path.exists(note_p) else None
+        if note:   # dans l'onglet : ancres internes, liens vers les autres onglets et raccourcis clavier passent par la page mere
+            note = note.replace("</body>", NOTE_EMBED + "</body>", 1)
+        f.write(_shell({"direct": html, "carte": _map_page(M), "note": note}, "Métro de Pau · tableau de bord, carte et note"))
     old_map = os.path.join(out_dir, MAP_HTML)
     if os.path.exists(old_map) and os.path.exists(os.path.join(out_dir, MAP_JSON)):
         os.remove(old_map)

@@ -108,6 +108,105 @@ def load(out_dir):
     return D
 
 
+
+CRIT10 = [("score_stat_max", "Sévérité", "pire tronçon du site"),
+          ("z_pct", "Anomalie", "écart au jumeau (rang)"),
+          ("part_passages_alerte", "Répétition", "passages en alerte"),
+          ("part_2_bogies", "2 bogies", "vus par les 2 bogies")]
+
+
+def chart_top10_line(D, T):
+    """Ou sont les 10 sites sur la ligne : etendue de chaque site et pastille de rang."""
+    st, stops = D["st"], D["stops"]
+    VW, X0, X1, YL = 1000, 30, 970, 118
+    PKMAX = float(np.ceil(st["pk_end"].max() / 100.0) * 100)
+    x = lambda pk: X0 + float(pk) / PKMAX * (X1 - X0)
+    out = [svg_open(VW, 170, "Position des 10 sites sur la ligne, du PK 0 au terminus")]
+    out.append(f'<line class="axis" x1="{X0}" x2="{X1}" y1="{YL}" y2="{YL}" style="stroke-width:6;stroke-linecap:round;stroke:var(--neutral)"/>')
+    for pk in stops["pk"]:
+        out.append(f'<line class="leader" x1="{x(pk):.1f}" x2="{x(pk):.1f}" y1="{YL - 7}" y2="{YL + 7}"/>')
+    for g in range(0, int(PKMAX) + 1, 2000):
+        out.append(f'<text class="tick" x="{x(g):.1f}" y="{YL + 30}" text-anchor="middle">{num(g / 1000)} km</text>')
+    placed = []   # pastilles decalees en hauteur si deux sites sont trop proches
+    for r in T.sort_values("pk_min").itertuples():
+        insp = r.decision == "Inspecter"
+        cls = "c-p1" if insp else ""
+        sty = "" if insp else ' style="fill:var(--muted)"'
+        xm = x((r.pk_min + r.pk_max) / 2)
+        lvl = 0
+        while any(abs(xm - px) < 26 and pl == lvl for px, pl in placed):
+            lvl += 1
+        placed.append((xm, lvl))
+        yc = YL - 34 - 30 * lvl
+        tip = tipattr(f"{int(r.rang)}. {pkr(r.pk_min, r.pk_max)}", f"{r.decision} · {r.probleme} · confiance {r.confiance}", str(r.preuves))
+        out.append(f'<rect class="{cls}"{sty} x="{x(r.pk_min):.1f}" y="{YL - 5}" width="{max(3.0, x(r.pk_max) - x(r.pk_min)):.1f}" height="10" rx="3"/>')
+        out.append(f'<line class="leader" x1="{xm:.1f}" x2="{xm:.1f}" y1="{yc + 11}" y2="{YL - 6}"/>')
+        out.append(f'<g class="hit"{tip} tabindex="0"><circle class="{cls}"{sty} cx="{xm:.1f}" cy="{yc}" r="12"/>'
+                   f'<text x="{xm:.1f}" y="{yc + 4.5}" text-anchor="middle" style="fill:#fff;font-weight:700;font-size:12.5px">{int(r.rang)}</text></g>')
+    out.append(f'<text class="lab-sub" x="{X0}" y="{YL + 50}">trait = arrêt détecté · pastille rouge = inspecter, grise = surveiller · survoler une pastille pour ses preuves</text>')
+    out.append("</svg>")
+    return "".join(out)
+
+
+def chart_top10_score(D, T):
+    """Pourquoi ce rang : les 4 criteres (0 a 1, poids egaux) et le score final de chaque site."""
+    VW, LW, CW, GAP, RH, TOP = 1000, 210, 135, 14, 30, 46
+    XS = LW + 4 * (CW + GAP) + 10
+    SW = VW - XS - 70
+    H = TOP + RH * len(T) + 8
+    out = [svg_open(VW, H, "Les quatre critères et le score final de chacun des 10 sites")]
+    for j, (_, name, sub) in enumerate(CRIT10):
+        cx = LW + j * (CW + GAP)
+        out.append(f'<text class="lab-strong" x="{cx}" y="16">{E(name)}</text><text class="lab-sub" x="{cx}" y="32">{E(sub)}</text>')
+    out.append(f'<text class="lab-strong" x="{XS}" y="16">Score final</text><text class="lab-sub" x="{XS}" y="32">moyenne des 4, de 0 à 1</text>')
+    for k, r in enumerate(T.itertuples()):
+        y = TOP + RH * k
+        insp = r.decision == "Inspecter"
+        out.append(f'<text class="lab-strong" x="0" y="{y + 16}">{int(r.rang)}. {E(pkr(r.pk_min, r.pk_max))}</text>')
+        for j, (col, name, _) in enumerate(CRIT10):
+            v = float(getattr(r, col)); cx = LW + j * (CW + GAP)
+            out.append(f'<rect x="{cx}" y="{y + 5}" width="{CW - 34}" height="14" rx="3" style="fill:var(--neutral)"/>'
+                       f'<rect class="bar-model" x="{cx}" y="{y + 5}" width="{(CW - 34) * min(max(v, 0), 1):.1f}" height="14" rx="3"{tipattr(f"{name} : {num(v, 2)}", f"site {int(r.rang)}")}/>'
+                       f'<text class="tick" x="{cx + CW - 30}" y="{y + 16}">{num(100 * v)} %</text>')
+        sc = float(r.score_site)
+        cls = "c-p1" if insp else ""
+        sty = "" if insp else ' style="fill:var(--muted)"'
+        out.append(f'<rect x="{XS}" y="{y + 3}" width="{SW}" height="18" rx="4" style="fill:var(--neutral)"/>'
+                   f'<rect class="{cls}"{sty} x="{XS}" y="{y + 3}" width="{SW * sc:.1f}" height="18" rx="4"/>'
+                   f'<text class="val" x="{XS + SW + 8}" y="{y + 16}">{num(sc, 2)}</text>')
+    out.append("</svg>")
+    return "".join(out)
+
+
+def top10_reading(T):
+    """Explication en clair du classement, chiffres tires du tableau. Le rang mesure la force des preuves ;
+    la decision depend du type de probleme (choc ou vibration anormale -> inspecter, sinon surveiller)."""
+    I, S = T[T["decision"] == "Inspecter"], T[T["decision"] != "Inspecter"]
+    rk = lambda X: ", ".join(str(int(r)) for r in X["rang"])
+    li = []
+    full = I[I["part_passages_alerte"] >= 0.95]
+    txt = (f"<li><b>{len(I)} sites à inspecter</b> (rangs {rk(I)}) : on y mesure des <b>chocs</b> (sur {int(I['passages_choc'].min())} à {int(I['passages_choc'].max())} passages selon le site), "
+           f"la signature d’un point singulier de la voie (joint, appareil de voie, défaut de rail).")
+    if len(full):
+        txt += (f" Les sites {rk(full)} sont en alerte à <b>chaque passage</b> et confirmés par les deux bogies sur au moins "
+                f"{pct(full['part_2_bogies'].min())} des passages : ce sont les plus sûrs.")
+    li.append(txt + "</li>")
+    if len(S):
+        pc = S["probleme"].value_counts()
+        li.append(f"<li><b>{len(S)} sites à surveiller</b> (rangs {rk(S)}) : <b>aucun choc</b> mesuré ; "
+                  + " ; ".join(f"{E(k[0].lower() + k[1:])} ({v})" for k, v in pc.items())
+                  + ". Rien d’évident à réparer : on les remesure aux prochains passages.</li>")
+        above = [(sr, ir) for sr in S.itertuples() for ir in I.itertuples() if sr.rang < ir.rang]
+        if above:
+            a_, b_ = above[0]; sr, ir = int(a_.rang), int(b_.rang)
+            li.append(f"<li><b>Rang et décision ne disent pas la même chose</b> : le rang mesure la force des preuves, la décision le type de problème. "
+                      f"Le site {sr} est mieux classé que le site {ir} (en alerte sur {int(a_.passages_alerte)} passages sur {int(a_.passages)}), mais sans choc il est surveillé ; "
+                      f"le site {ir} a des chocs sur {int(b_.passages_choc)} passages, il est inspecté.</li>")
+    r0 = T.iloc[0]
+    li.append(f"<li><b>Le site 1</b> ({E(pkr(r0.pk_min, r0.pk_max))}) : {E(r0.preuves)}. Action : {E(r0.action)}.</li>")
+    return "<ul>" + "".join(li) + "</ul>"
+
+
 def top10_html(D):
     """Section d'ouverture : les 10 sites a inspecter, leurs preuves et la carte de chaleur."""
     T = D.get("T10")
@@ -134,6 +233,14 @@ def top10_html(D):
  <p class="sub">{n_cand} sites candidats (tronçons de 20{NB}m voisins regroupés, signalés par la statistique, le jumeau numérique, une zone de choc ou les agents).
  Classement par la moyenne, à poids égaux, de quatre critères : <b>sévérité</b> du niveau, <b>anomalie pour la vitesse</b> (écart au jumeau),
  <b>répétition</b> d’un passage à l’autre et <b>confirmation</b> par les deux bogies. <b>{n_insp} sites</b> justifient d’envoyer une équipe ; les autres sont à surveiller.</p>
+ <h3>Où sont-ils ?</h3>
+ <div class="figure">{chart_top10_line(D, T)}</div>
+ <h3>Pourquoi ce rang ?</h3>
+ <p class="sub">Chaque critère va de 0 à 1 ; le score est leur moyenne. Les premiers sites sont au maximum sur les quatre ; plus bas, c’est la répétition et la confirmation par les deux bogies qui manquent.</p>
+ <div class="figure">{chart_top10_score(D, T)}</div>
+ <h3>Ce qu’il faut retenir</h3>
+ {top10_reading(T)}
+ <h3>Le détail, site par site</h3>
  {tbl}
  {fig}
 </section>
