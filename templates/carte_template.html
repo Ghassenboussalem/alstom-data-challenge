@@ -179,6 +179,9 @@ body.light .leaflet-control-attribution a{color:#345!important}
 #basemaps button.on{background:var(--panel3);color:var(--text)}
 #legend{left:14px;bottom:14px;padding:11px 13px;min-width:230px;max-width:300px}
 #legend.up{bottom:auto;top:14px}
+#legend.min{min-width:0;padding:7px 11px;cursor:pointer}
+#legend.min > *{display:none}
+#legend.min::after{content:"Légende ▸";font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
 #legend h4{margin:0 0 7px;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
 .lg-row{display:flex;align-items:center;gap:8px;font-size:12px;margin:4px 0}
 .lg-sw{width:22px;height:6px;border-radius:3px;flex:none}
@@ -392,6 +395,10 @@ function segLabel(s, ind){ const v = segVal(s, ind); return ind.cat ? (v || '–
 
 /* ================= carte ================= */
 const map = L.map('map', {zoomControl:false, attributionControl:true, zoomSnap:0.25}).fitBounds(D.bounds, {paddingTopLeft:[40,70], paddingBottomRight:[330,60]});
+// une fiche ouverte replie la legende (sinon elle la recouvre sur petit ecran) ; clic sur « Légende » pour la rouvrir
+map.on('popupopen', () => $('legend').classList.add('min'));
+map.on('popupclose', () => $('legend').classList.remove('min'));
+document.getElementById('legend').addEventListener('click', e => { const l = e.currentTarget; if (l.classList.contains('min')) { l.classList.remove('min'); e.stopPropagation(); } });
 const home = () => { map.invalidateSize(); map.fitBounds(D.bounds, {paddingTopLeft:[40,70], paddingBottomRight:[330,60]}); };
 window.addEventListener('load', home);
 let lastW = 0; new ResizeObserver(() => { const w = $('map').clientWidth; if (Math.abs(w-lastW) > 50){ lastW = w; home(); } else map.invalidateSize(); }).observe($('map'));
