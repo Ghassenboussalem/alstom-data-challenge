@@ -338,7 +338,7 @@ def pipeline_text(D, T):
 
 
 def top10_html(D):
-    """Section d'ouverture : les 10 sites a inspecter, leurs preuves et la carte de chaleur."""
+    """Section d'ouverture : les 10 sites a inspecter, leurs preuves, le schema de la methode et le profil de la ligne."""
     T = D.get("T10")
     if T is None or not len(T):
         return "", None
@@ -349,9 +349,7 @@ def top10_html(D):
              dec(r.decision), f"<b>{E(r.probleme)}</b><br><span class='small'>{E(r.preuves)}</span>", E(r.confiance), E(r.action),
              E(getattr(r, "verdict_agents", "–"))] for r in T.itertuples()]
     tbl = table(["rang", "site", "décision", "problème et preuves", "confiance", "action proposée", "agents"], rows, scroll=False)
-    fig = ""  # carte de chaleur remplacee par le profil de la ligne (plus lisible)
-    _old = (f'<details class="data" open><summary>Carte de chaleur : une ligne par passage ; une bande rouge verticale = un choc au même endroit à chaque passage, donc la voie</summary>'
-           f'<img src="data:image/png;base64,{D["fig14"]}" alt="Carte de chaleur PK × passage avec les 10 sites encadrés" style="width:100%;border-radius:10px;background:#fff"></details>') if D.get("fig14") else ""
+    fig = ""   # la carte de chaleur est remplacee par le profil de la ligne (chart_line_profile)
     if D.get("fig15"):
         fig += (f'<details class="data" open><summary>Pourquoi ces sites ? Explication SHAP du jumeau : niveau attendu selon la vitesse, '
                 f'la traction, le sens et le capteur, comparé au niveau mesuré (tronçon le plus anormal de chaque site)</summary>'

@@ -146,46 +146,52 @@ async function icon(Comp, color, size = 256) {
     + "Deux publics : pour l’expert mécanique, on parle de sites, de causes et d’actions ; pour l’expert IA, de validation et de preuves. "
     + "La démo propose une vue pour chacun.");
 
-  // ============================================================ 5. carte de chaleur
+  // ============================================================ 5. profil de la ligne
   s = pres.addSlide({ masterName: "CONTENU", sectionTitle: "Le problème" });
   track(s, 0);
-  s.addText("La carte de chaleur de la ligne", { placeholder: "title" });
-  const X0 = 0.5, XW = 9.0, n = D.strip.length, bw = XW / n, YS = 2.05, HS = 0.62, L = n * 100;
-  const zcol = z => z === null ? "EEF1F4" : z >= 5 ? "9E1F17" : z >= 3 ? "D9443A" : z >= 2 ? "F0A53A" : z >= 1 ? "F6D49A" : "DDE3EA";
-  D.strip.forEach((z, i) => s.addShape(pres.shapes.RECTANGLE, { x: X0 + i * bw, y: YS, w: bw + 0.004, h: HS, fill: { color: zcol(z) }, line: { color: zcol(z), width: 0 }, objectName: `tranche ${i}` }));
+  s.addText("Où les chocs reviennent, le long de la ligne", { placeholder: "title" });
+  const X0 = 0.75, XW = 8.75, n = D.profile.length, bw = XW / n, YA = 2.45, HU = 0.85, HD = 0.7, L = n * 100;
   const xpk = p => X0 + (p / L) * XW;
-  // reperes PK
-  for (let p = 0; p <= 11000; p += 1000) txt(s, `${p / 1000}`, { x: xpk(p) - 0.2, y: YS + HS + 0.05, w: 0.4, h: 0.22, fontSize: 10, color: "8A94A3", align: "center", objectName: `pk ${p}` });
-  txt(s, "PK (km)", { x: X0 + XW - 0.8, y: YS + HS + 0.27, w: 0.8, h: 0.22, fontSize: 10, color: "8A94A3", align: "right", objectName: "unité pk" });
-  // zone parcourue par les deux rames
-  const p2 = 4720;
-  s.addShape(pres.shapes.LINE, { x: xpk(p2), y: YS + HS + 0.62, w: xpk(L) - xpk(p2), h: 0, line: { color: HEX.accent6, width: 1.25, beginArrowType: "oval", endArrowType: "oval" }, objectName: "deux rames" });
-  txt(s, "parcouru par les deux rames", { x: xpk(p2), y: YS + HS + 0.67, w: 3.0, h: 0.25, fontSize: 11, color: C.text2, objectName: "légende deux rames" });
-  // marqueurs des sites
+  // bandes des sites
+  D.sites.forEach(t => {
+    const col = t.decision === "Inspecter" ? HEX.accent1 : HEX.accent6;
+    s.addShape(pres.shapes.RECTANGLE, { x: xpk(t.pk0), y: YA - HU - 0.04, w: Math.max(0.03, xpk(t.pk1) - xpk(t.pk0)), h: HU + HD + 0.08,
+      fill: { color: col, transparency: 88 }, line: { color: col, width: 0, transparency: 100 }, objectName: `bande site ${t.rang}` });
+  });
+  // barres : chocs au-dessus, plus fort que prevu au-dessous
+  D.profile.forEach(([sh, hi], i) => {
+    if (sh > 0) s.addShape(pres.shapes.RECTANGLE, { x: X0 + i * bw, y: YA - HU * sh, w: bw * 0.86, h: HU * sh, fill: { color: "D0021B" }, line: { color: "D0021B", width: 0 }, objectName: `choc ${i}` });
+    if (hi > 0) s.addShape(pres.shapes.RECTANGLE, { x: X0 + i * bw, y: YA, w: bw * 0.86, h: HD * hi, fill: { color: "F5A623" }, line: { color: "F5A623", width: 0 }, objectName: `anomalie ${i}` });
+  });
+  s.addShape(pres.shapes.LINE, { x: X0, y: YA, w: XW, h: 0, line: { color: "5A6472", width: 1 }, objectName: "axe" });
+  [["100 %", YA - HU], ["100 %", YA + HD]].forEach(([l, y], k) => {
+    s.addShape(pres.shapes.LINE, { x: X0, y, w: XW, h: 0, line: { color: "DDE3EA", width: 0.75, dashType: "dash" }, objectName: "repère " + k });
+    txt(s, l, { x: 0.1, y: y - 0.11, w: 0.6, h: 0.22, fontSize: 9, color: "8A94A3", align: "right", objectName: "échelle " + k });
+  });
+  txt(s, "▲ passages avec un choc", { x: xpk(3050), y: YA - HU - 0.4, w: 2.6, h: 0.25, fontSize: 11, bold: true, color: "D0021B", objectName: "légende chocs" });
+  txt(s, "▼ passages plus forts que prévu pour la vitesse", { x: X0, y: YA + HD + 0.04, w: 4.2, h: 0.25, fontSize: 11, bold: true, color: "C67C00", objectName: "légende anomalies" });
+  for (let p = 0; p <= 11000; p += 1000) txt(s, `${p / 1000}`, { x: xpk(p) - 0.2, y: YA + HD + 0.3, w: 0.4, h: 0.2, fontSize: 9, color: "8A94A3", align: "center", objectName: `pk ${p}` });
+  txt(s, "km", { x: X0 + XW - 0.4, y: YA + HD + 0.3, w: 0.4, h: 0.2, fontSize: 9, color: "8A94A3", align: "right", objectName: "unité pk" });
+  // pastilles des sites
   const placed = [];
-  D.sites.slice().sort((a, b) => a.rang - b.rang).forEach(t => {
-    const cx = xpk((t.pk0 + t.pk1) / 2), d = 0.36;
-    let lvl = 0; while (placed.some(q => q.lvl === lvl && Math.abs(q.x - cx) < d + 0.04)) lvl++;
-    placed.push({ x: cx, lvl });
-    const y = YS - 0.5 - lvl * 0.42, col = t.decision === "Inspecter" ? HEX.accent1 : HEX.accent6;
-    s.addShape(pres.shapes.LINE, { x: cx, y: y + d, w: 0, h: YS - (y + d), line: { color: col, width: 1 }, objectName: `trait site ${t.rang}` });
-    s.addShape(pres.shapes.OVAL, { x: cx - d / 2, y, w: d, h: d, fill: { color: col }, line: { color: "FFFFFF", width: 1.5 }, objectName: `site ${t.rang}` });
-    txt(s, String(t.rang), { x: cx - d / 2, y, w: d, h: d, fontSize: 12, bold: true, color: C.background1, align: "center", valign: "middle", objectName: `numéro site ${t.rang}` });
+  D.sites.slice().sort((a, b) => (a.pk0 + a.pk1) - (b.pk0 + b.pk1)).forEach(t => {
+    let cx = xpk((t.pk0 + t.pk1) / 2); const d = 0.3;
+    while (placed.some(q => Math.abs(q - cx) < d + 0.03)) cx += d + 0.03;
+    placed.push(cx);
+    const y = YA - HU - 0.42 + 0.0, col = t.decision === "Inspecter" ? HEX.accent1 : HEX.accent6;
+    s.addShape(pres.shapes.OVAL, { x: cx - d / 2, y: y - 0.02, w: d, h: d, fill: { color: col }, line: { color: "FFFFFF", width: 1.25 }, objectName: `site ${t.rang}` });
+    txt(s, String(t.rang), { x: cx - d / 2, y: y - 0.02, w: d, h: d, fontSize: 11, bold: true, color: C.background1, align: "center", valign: "middle", objectName: `numéro site ${t.rang}` });
   });
-  // legende
-  const leg = [["DDE3EA", "normal"], ["F6D49A", "un peu fort"], ["F0A53A", "fort"], ["D9443A", "très fort"], ["9E1F17", "extrême"]];
-  txt(s, "Couleur : écart entre la vibration mesurée et celle attendue pour la vitesse", { x: 0.5, y: 3.75, w: 5.6, h: 0.3, fontSize: 12, color: C.text2, objectName: "titre légende" });
-  leg.forEach(([c, l], i) => {
-    s.addShape(pres.shapes.RECTANGLE, { x: 0.5 + i * 1.1, y: 4.12, w: 0.3, h: 0.22, fill: { color: c }, line: { color: c, width: 0 }, objectName: "pastille " + l });
-    txt(s, l, { x: 0.86 + i * 1.1, y: 4.1, w: 0.75, h: 0.26, fontSize: 11, color: C.text2, objectName: "légende " + l });
-  });
+  txt(s, [{ text: "Lecture : ", options: { bold: true } }, { text: "une barre haute des deux côtés, au même endroit = choc à chaque passage et niveau anormal pour la vitesse. C’est la voie, pas le train." }],
+      { x: 0.5, y: 3.95, w: 5.6, h: 0.75, fontSize: 13, color: C.text1, objectName: "lecture" });
   txt(s, [{ text: String(inspect.length), options: { fontSize: 40, bold: true, color: C.accent1 } },
-          { text: "  sites à inspecter", options: { fontSize: 16, color: C.text1 } }], { x: 6.3, y: 3.6, w: 3.2, h: 0.7, valign: "middle", objectName: "à inspecter" });
+          { text: "  sites à inspecter", options: { fontSize: 16, color: C.text1 } }], { x: 6.3, y: 3.75, w: 3.2, h: 0.6, valign: "middle", objectName: "à inspecter" });
   txt(s, [{ text: String(watch.length), options: { fontSize: 40, bold: true, color: C.accent6 } },
-          { text: "  à surveiller", options: { fontSize: 16, color: C.text1 } }], { x: 6.3, y: 4.3, w: 3.2, h: 0.7, valign: "middle", objectName: "à surveiller" });
-  s.addNotes("La ligne déroulée, de l’ouest à l’est. Chaque case est 100 m de voie ; plus c’est rouge, plus la vibration dépasse ce que la vitesse explique. "
-    + "Les numéros sont les sites du top 10, en rouge à inspecter, en gris à surveiller. La rame 2 n’a roulé que sur la partie est : "
-    + "les sites de l’ouest ne sont vus que par la rame 1. Le détail passage par passage (la heatmap) est dans le notebook.");
+          { text: "  à surveiller", options: { fontSize: 16, color: C.text1 } }], { x: 6.3, y: 4.35, w: 3.2, h: 0.6, valign: "middle", objectName: "à surveiller" });
+  s.addNotes("La ligne déroulée, de l’ouest à l’est. Chaque barre couvre 100 m de voie. En rouge, au-dessus : la part des passages où un choc a été mesuré. "
+    + "En orange, en dessous : la part des passages où ça vibre plus que ce que la vitesse explique, d’après le jumeau. "
+    + "Un défaut de voie revient à chaque passage au même endroit : barre haute des deux côtés. C’est le cas des sites 1 à 4. "
+    + "Les sites gris n’ont qu’une barre orange basse : vibration un peu forte, sans choc, on surveille.");
 
   // ============================================================ 6. top 10
   s = pres.addSlide({ masterName: "CONTENU", sectionTitle: "Le problème" });

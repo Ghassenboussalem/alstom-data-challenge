@@ -2821,6 +2821,59 @@ def plot_site_heatmap(W: pd.DataFrame, sites: pd.DataFrame, thr: dict | None = N
     return fig
 
 
+def site_profile(W: pd.DataFrame, z_hi: float = 2.0, bin_m: float = 100.0) -> pd.DataFrame:
+    """Profil de la ligne par tranche de bin_m metres : part des passages mesures avec un choc (sh) et avec
+    une vibration plus forte que prevu par le jumeau (hi, z median >= z_hi). Chaque tranche prend la valeur
+    de son pire troncon de 20 m, pour que les defauts courts restent visibles."""
+    g = W.groupby(["pass_id", "seg"]).agg(sh=("shock", "any"), z=("z", "median"))
+    per = g.groupby("seg").agg(sh=("sh", "mean"), hi=("z", lambda v: float((v >= z_hi).mean())))
+    k = max(1, int(round(bin_m / CFG["seg_len_m"])))
+    per = per.groupby(per.index // k).max()
+    per.index = per.index * bin_m
+    per.index.name = "pk"
+    return per
+
+
+def plot_site_profile(W: pd.DataFrame, sites: pd.DataFrame, z_hi: float = 2.0, bin_m: float = 100.0, path: str | None = None):
+    """Profil de la ligne avec les sites du top 10. Au-dessus de l'axe : part des passages avec un choc ;
+    au-dessous : part des passages plus forts que prevu pour la vitesse (jumeau). Un defaut de voie sur se lit
+    par une barre haute des deux cotes, au meme endroit."""
+    import matplotlib.pyplot as plt
+    per = site_profile(W, z_hi, bin_m)
+    km = per.index.to_numpy() / 1000.0
+    w = bin_m / 1000.0 * .9
+    fig, ax = plt.subplots(figsize=(16, 6.2))
+    for r, s in sites.iterrows():
+        col = "#d0021b" if s.get("decision", "Inspecter") == "Inspecter" else "#7a7f8a"
+        ax.axvspan(s.pk_min / 1000, s.pk_max / 1000, color=col, alpha=.08, lw=0)
+    ax.bar(km + w / 2, per["sh"] * 100, width=w, color="#d0021b", label="passages avec un choc")
+    ax.bar(km + w / 2, -per["hi"] * 100, width=w, color="#f5a623", label=f"passages plus forts que prévu pour la vitesse (jumeau, z ≥ {z_hi:g})")
+    ax.axhline(0, color="#333", lw=1)
+    ax.set_ylim(-105, 135); ax.set_yticks([-100, -50, 0, 50, 100], ["100 %", "50 %", "0", "50 %", "100 %"])
+    ax.set_xlim(0, km.max() + bin_m / 1000)
+    ax.text(.005, .97, "▲ passages avec un choc", transform=ax.transAxes, fontsize=11, fontweight="bold", va="top")
+    ax.text(.205, .02, f"▼ passages plus forts que prévu pour la vitesse (jumeau, z ≥ {z_hi:g})", transform=ax.transAxes, fontsize=11, fontweight="bold")
+    span, placed = km.max(), []
+    for r, s in sites.assign(c=(sites.pk_min + sites.pk_max) / 2000).sort_values("c").iterrows():
+        col = "#d0021b" if s.get("decision", "Inspecter") == "Inspecter" else "#7a7f8a"
+        lvl = 0
+        while any(abs(s.c - px) < .025 * span and pl == lvl for px, pl in placed):
+            lvl += 1
+        placed.append((s.c, lvl))
+        ax.annotate(f"{int(s.get('rang', r))}", (s.c + lvl * .025 * span, 112), ha="center", va="center", fontsize=11, fontweight="bold",
+                    color="white", bbox=dict(boxstyle="circle,pad=0.3", fc=col, ec="white", lw=1))
+    for k in ("top", "right"):
+        ax.spines[k].set_visible(False)
+    ax.grid(axis="y", color="#e5e5e5", lw=.8); ax.set_axisbelow(True)
+    ax.set_xlabel("position sur la ligne (km)", fontsize=11)
+    ax.set_title("Où les chocs reviennent : une barre haute des deux côtés, au même endroit, c’est la voie\n"
+                 f"barres de {bin_m:g} m · pastilles = sites du top 10 (rouge : inspecter, gris : surveiller)", fontsize=13, loc="left")
+    fig.tight_layout()
+    if path:
+        fig.savefig(path, dpi=130, bbox_inches="tight")
+    return fig
+
+
 # ================================================================================================
 # 18. Explicabilite SHAP du jumeau numerique
 # ================================================================================================

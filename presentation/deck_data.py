@@ -17,7 +17,7 @@ K = json.load(open(os.path.join(OUT, "resultats_cles.json"), encoding="utf-8"))
 st = pd.read_csv(os.path.join(OUT, "troncons_20m.csv"))
 T10 = pd.read_csv(os.path.join(OUT, "top10_sites.csv"))
 W = pd.read_csv(os.path.join(OUT, "fenetres_20m.csv.gz"),
-                usecols=["train", "bogie", "motor", "speed_kmh", "vrms", "shock", "seg", "pass_id"])
+                usecols=["train", "bogie", "motor", "speed_kmh", "vrms", "shock", "seg", "pass_id", "z"])
 
 # bande de chaleur de la ligne : pire ecart au jumeau (z median) par tranche de 100 m, deux sens confondus
 g = st.groupby("seg").agg(z=("z_med", "max"), pk=("pk_start", "first"))
@@ -25,6 +25,12 @@ g["bin"] = (g["pk"] // 100).astype(int)
 strip = g.groupby("bin")["z"].max()
 n_bins = int(np.ceil(K["longueur_km"] * 10))
 strip = [None if pd.isna(strip.get(i)) else round(float(strip.get(i)), 2) for i in range(n_bins)]
+
+# profil de la ligne par tranche de 100 m (pire troncon de 20 m) : part des passages avec un choc, et plus forts que prevu (z >= 2)
+gp = W.assign(shock=W["shock"].astype(bool)).groupby(["pass_id", "seg"]).agg(sh=("shock", "any"), z=("z", "median"))
+per = gp.groupby("seg").agg(sh=("sh", "mean"), hi=("z", lambda v: float((v >= 2).mean())))
+per = per.groupby(per.index // 5).max()
+profile = [[round(float(per["sh"].get(i, 0) or 0), 3), round(float(per["hi"].get(i, 0) or 0), 3)] for i in range(n_bins)]
 
 # courbes vitesse -> Vrms, par rame et capteur, sur les troncons parcourus par les deux rames (hors chocs)
 w = W[~W["shock"].astype(bool) & (W["vrms"] > 0)]
@@ -70,7 +76,7 @@ data = dict(
     raie=dict(v=K["raie"]["v_saut"], f=round(K["raie"]["f_saut"]), saut=round(K["raie"]["saut"])),
     rame_b2={k.split("-", 1)[1]: round(v["rapport médian"], 1) for k, v in NR["comparaison"].items()},
     transfert={k.split(" ")[0]: round(v["R2"], 2) for k, v in NR["tableau"].items()},
-    strip=strip, curves=curves, sites=sites,
+    strip=strip, profile=profile, curves=curves, sites=sites,
     comparaison={k: int(v) for k, v in K["comparaison"].items()},
     fidelite_apeak=int(K["fidelite"]["a_peak (statistique)"]["top20_commun"]),
     top20_stat_ia=int(K["top20_stat_ia"]),
