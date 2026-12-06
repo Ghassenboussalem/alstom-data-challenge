@@ -35,7 +35,7 @@ Le bouton **Je suis : Expert métier / Expert IA** (touches **M** et **I**) adap
 2. [Les livrables demandés](#2-les-livrables-demandés-règlement-section-6)
 3. [La démarche](#3-la-démarche)
 4. [Lancer le projet](#4-lancer-le-projet)
-5. [Régénérer les pages et la présentation](#5-régénérer-les-pages-et-la-présentation)
+5. [Régénérer les pages](#5-régénérer-les-pages)
 6. [Structure du dépôt](#6-structure-du-dépôt)
 7. [Choix méthodologiques](#7-choix-méthodologiques)
 8. [Données et confidentialité](#8-données-et-confidentialité)
@@ -65,8 +65,6 @@ Le bouton **Je suis : Expert métier / Expert IA** (touches **M** et **I**) adap
 | Visualisation interactive des zones vibratoires et des chocs | La **[démo en ligne](#-démo-en-ligne-pour-le-jury)**. En local : `outputs/carte_et_simulation.html`, `outputs/tableau_de_bord.html` et `outputs/carte_technique.html` (toutes les couches) |
 | Note de synthèse (cible, variables, résultats, limites, recommandations) | [`NOTE_DE_SYNTHESE.md`](NOTE_DE_SYNTHESE.md) |
 | Métriques (MAE, RMSE, R², réel contre prédit, erreurs, validation et test séparés) | Notebook, section 7, et `outputs/metriques_modeles.csv` |
-| En plus : présentation de 10 minutes | `presentation/Presentation_Alstom_Vibrations.pptx`, avec les notes orales dans chaque diapositive |
-| Pour l'équipe : le notebook en diapositives | `presentation/Presentation_Equipe_Notebook.pptx` |
 
 ---
 
@@ -135,7 +133,7 @@ jupyter notebook DataChallenge_Alstom_Vibrations.ipynb   # puis « Run All »
 
 ---
 
-## 5. Régénérer les pages et la présentation
+## 5. Régénérer les pages
 
 Tout est produit **à partir de `outputs/`**, sans chiffres recopiés à la main. La dernière cellule du notebook lance les deux premiers scripts.
 
@@ -145,8 +143,6 @@ Tout est produit **à partir de `outputs/`**, sans chiffres recopiés à la main
 | `python build_dashboard.py` | `outputs/tableau_de_bord.html` : carte détaillée, tableau de bord et note, en 3 onglets |
 | `python build_carte_simulation.py` | `outputs/carte_et_simulation.html` : la carte, avec le mode simulation expliqué, et la note |
 | `DEMO_PASSWORD=… python build_demo_locked.py` | `outputs/demo_en_ligne/index.html` : la version chiffrée, publiée comme démo en ligne |
-| `node presentation/build_deck.js` | La présentation au jury (les chiffres sont lus par `presentation/deck_data.py`) |
-| `node presentation/build_deck_equipe.js` | La présentation interne du notebook |
 
 **Mettre à jour la démo en ligne** :
 1. Régénérer `outputs/demo_en_ligne/index.html` avec le même mot de passe.
@@ -167,7 +163,6 @@ Tout est produit **à partir de `outputs/`**, sans chiffres recopiés à la main
 ├── build_demo_locked.py                    version chiffrée pour la démo en ligne
 ├── templates/                              gabarits HTML/CSS/JS (carte, tableau de bord)
 ├── modeles/                                jumeau numérique retenu + 4 modèles comparés
-├── presentation/                           présentations (.pptx) et leurs scripts
 ├── outputs/                                résultats (CSV, JSON, figures, pages HTML)
 └── requirements.txt
 ```
