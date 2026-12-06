@@ -78,6 +78,35 @@ def _site_evidence(M: dict, out_dir: str, T: pd.DataFrame) -> None:
             m_ag=[f"P{int(z.priorite)} · {z.verdict}" for z in az.itertuples()], m_ag_n=int(len(az)))
 
 
+def _zone_evidence(M: dict, out_dir: str) -> None:
+    """Ajoute a chaque zone des agents ses propres preuves, tirees des evenements du coordinateur :
+    alertes par capteur, capteurs presents mais muets, chocs, ordre des bogies, lien avec le top 10."""
+    ep = os.path.join(out_dir, "agents_evenements.csv")
+    if not os.path.exists(ep) or not M.get("zones"):
+        return
+    E = pd.read_csv(ep)
+    order = sorted(M["zones"], key=lambda z: (z.get("prio") or 9, -(z.get("n_2b") or 0), -(z.get("n_al") or 0)))
+    rank = {z["zone"]: i + 1 for i, z in enumerate(order)}
+    for z in M["zones"]:
+        e = E[E["zone"] == z["zone"]]
+        al, pres = {}, set()
+        for a, pr in zip(e["alerting"].fillna(""), e["present"].fillna("")):
+            for c in [x.strip() for x in a.split("+") if x.strip()]:
+                al[c] = al.get(c, 0) + 1
+            pres |= {x.strip() for x in pr.split("+") if x.strip()}
+        lag = e["lag_txt"].dropna().astype(str)
+        site = next((st["rank"] for st in M.get("sites", []) if st["pk0"] <= z["pk1"] + 20 and st["pk1"] >= z["pk0"] - 20), None)
+        z["ev"] = dict(
+            n_ev=int(len(e)), by_sensor=dict(sorted(al.items())), silent=sorted(pres - set(al)),
+            c_2b=int((e["classe"] == "2 bogies (voie)").sum()), c_1b=int((e["classe"] == "2 moteurs du même bogie").sum()),
+            c_iso=int((e["classe"] == "Capteur isolé").sum()),
+            n_choc=int(e["kinds"].fillna("").str.contains("choc").sum()),
+            lag_ok=int(lag.str.contains("même point").sum()), lag_bad=int(lag.str.contains("incohérent").sum()),
+            z=None if e.empty else round(float(e["z_max"].max()), 1),
+            apeak=None if e.empty else round(float(e["apeak_max"].max()), 2),
+            rank=rank[z["zone"]], n_zones=len(order), site=site)
+
+
 def _map_page(M: dict) -> str:
     """Page de la carte detaillee, regeneree a partir de ses donnees (meme gabarit que le notebook)."""
     html = open(MAP_TEMPLATE, encoding="utf-8").read()
@@ -371,6 +400,7 @@ def build(out_dir: str | None = None, out_html: str | None = None) -> str:
         if os.path.exists(t10p):
             M.setdefault("kpi", {})["n_cand"] = int(pd.read_csv(t10p)["n_sites_candidats"].iloc[0])
             _site_evidence(M, out_dir, pd.read_csv(t10p))
+        _zone_evidence(M, out_dir)
         note_p = os.path.join(HERE, "NOTE_DE_SYNTHESE.html")   # produite par build_note.py ; integree comme 3e onglet
         note = open(note_p, encoding="utf-8").read() if os.path.exists(note_p) else None
         if note:   # dans l'onglet : ancres internes, liens vers les autres onglets et raccourcis clavier passent par la page mere

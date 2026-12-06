@@ -607,29 +607,59 @@ const VRULE = {
 const VSAY = {voie: 'Un défaut de la <b>voie</b> : les deux bogies, à 11 m l’un de l’autre, le ressentent au même endroit.',
   materiel: 'Probablement le <b>capteur ou le moteur</b>, pas la voie : un seul capteur alerte, toujours le même.',
   surv: 'Alertes <b>non confirmées</b> : on garde un œil dessus, sans intervention.'};
-function showZone(z){
-  const v = VER[z.verdict];
+function showZone(z){   // fiche propre a chaque zone : ses capteurs, ses evenements, la regle verifiee avec SES chiffres
+  const v = VER[z.verdict], e = z.ev || {};
   const st = D.shock.find(q => q.pk0 <= z.pk1 + 20 && q.pk1 >= z.pk0 - 20);
+  const pc = (a, b) => b ? Math.round(a / b * 100) + ' %' : '–', rec = z.n_pass ? z.n_al / z.n_pass : 0;
+  const bs = e.by_sensor || {}, sens = Object.keys(bs), top = sens.slice().sort((a, b) => bs[b] - bs[a])[0];
+  const silent = e.silent || [];
+  // la phrase de la fiche, construite avec les chiffres de la zone
+  const SAY = {
+    'Défaut de voie habituel': `Les deux bogies ressentent cet endroit sur <b>${z.n_2b}</b> des <b>${z.n_pass}</b> passages, et il y a une alerte sur <b>${pc(z.n_al, z.n_pass)}</b> des passages : un défaut de la <b>voie</b>, qui revient presque à chaque fois.`,
+    'Défaut de voie ponctuel': `Les deux bogies l'ont ressenti ensemble <b>${z.n_2b}</b> fois : c'est bien la voie. Alerte sur <b>${z.n_al}</b> des <b>${z.n_pass}</b> passages (${pc(z.n_al, z.n_pass)}). Pas encore « habituel » : ${z.n_2b < 2 ? `il faut que les 2 bogies le ressentent sur au moins 2 passages` : `il faut une alerte sur au moins la moitié des passages`}.`,
+    'Récurrent, vu par un seul bogie': `Les alertes reviennent (<b>${z.n_al}</b> passages)${e.c_1b ? `, dont <b>${e.c_1b}</b> fois sur les 2 moteurs d'un même bogie` : ''}, mais jamais les deux bogies au même passage : à confirmer, la voie n'est pas prouvée.`,
+    'Récurrent, un seul capteur': `Seul <b>${esc(top || '?')}</b> alerte, sur <b>${z.n_al}</b> passages${silent.length ? ` ; ${esc(silent.join(', '))} passaient au même endroit et n'ont rien vu` : ''} : le problème suit le <b>capteur ou le moteur</b>, pas l'endroit.`,
+    'Alertes répétées, jamais simultanées': `${sens.length} capteur${sens.length > 1 ? 's' : ''} (${esc(sens.join(', '))}) ont alerté ici sur <b>${z.n_al}</b> passages, mais jamais deux au même passage : rien ne confirme un défaut de voie.`,
+    'Isolé, non confirmé': `Une seule alerte (${esc(sens.join(', ') || z.sensors)}), sur ${z.n_pass} passages, jamais revue : on garde un œil dessus, sans intervention.`,
+  };
+  const say = SAY[z.verdict] || VSAY[v[3]];
+  // la regle du coordinateur, verifiee point par point avec les chiffres de la zone
+  const chk = (ok, txt) => `<div class="mrow"><span class="mk ${ok ? 'on' : ''}">${ok ? '✓' : '✗'}</span><span style="grid-column:2/4">${txt}</span></div>`;
+  const checks = [
+    chk(z.n_2b >= 1, `ressenti par les 2 bogies : <b>${z.n_2b}</b> passage${z.n_2b > 1 ? 's' : ''} <span style="opacity:.7">(au moins 1 pour « voie », 2 pour « habituel »)</span>`),
+    chk(rec >= .5, `alerte sur <b>${pc(z.n_al, z.n_pass)}</b> des passages <span style="opacity:.7">(au moins 50 % pour « habituel »)</span>`),
+    chk(sens.length >= 2, `<b>${sens.length}</b> capteur${sens.length > 1 ? 's' : ''} différent${sens.length > 1 ? 's' : ''} en alerte <span style="opacity:.7">(un seul → le capteur est suspect)</span>`),
+  ].join('');
+  const mx = Math.max(1, ...Object.values(bs));
+  const sensorBars = sens.concat(silent).map(c => `<div class="nrow"><span>${esc(c)}</span><i><u style="width:${Math.round((bs[c] || 0) / mx * 100)}%;background:${bs[c] ? v[1] : 'transparent'}"></u></i><em>${bs[c] || '0'}</em></div>`).join('');
+  const where = e.site ? `Cette zone fait partie du <b>site n° ${e.site}</b> du top 10.` : `Elle n'est pas dans le top 10 des sites (classement sur les 4 notes, onglet Synthèse).`;
   let h = `<div style="display:flex;gap:12px;align-items:center;margin-bottom:8px"><div class="badge" style="background:${v[1]};width:42px;height:42px;border-radius:11px">${IC[v[3]]}</div>
-    <div><h2>${esc(z.verdict)}</h2><div class="sub" style="margin:0"><span class="prio" style="background:${v[1]}">P${v[0]}</span>PK ${fmtN(z.pk0)} – ${fmtN(z.pk1)} m → <b>${esc(z.dest)}</b></div></div></div>
-    <div class="say">${VSAY[v[3]]} À transmettre à : <b>${esc(z.dest)}</b>.</div>
+    <div><h2>${esc(z.verdict)}</h2><div class="sub" style="margin:0"><span class="prio" style="background:${v[1]}">P${v[0]}</span>PK ${fmtN(z.pk0)} – ${fmtN(z.pk1)} m → <b>${esc(z.dest)}</b>${e.rank ? ` · ${e.rank}ᵉ zone sur ${e.n_zones}` : ''}</div></div></div>
+    <div class="say">${say} À transmettre à : <b>${esc(z.dest)}</b>.</div>
     <div class="grid"><div><b>${z.n_al} / ${z.n_pass}</b><span>passages avec alerte</span></div><div><b>${z.n_2b}</b><span>passages ressentis par les 2 bogies</span></div>
-    <div><b>${fmtN(z.speed,0,' km/h')}</b><span>vitesse typique</span></div><div><b>${z.dec_pass ? z.dec_pass+'ᵉ passage' : '–'}</b><span>verdict atteint (${esc(z.dec_at)})</span></div>
-    <div class="aud-ia"><b>${esc(z.chrono)}</b><span>bogie de tête en premier</span></div><div class="aud-ia"><b>${esc(z.types)}</b><span>type d'alerte</span></div></div>
+    <div><b>${e.n_choc != null ? e.n_choc : '–'}</b><span>évènements avec un choc${e.n_ev ? ` (sur ${e.n_ev})` : ''}</span></div><div><b>${fmtN(z.speed,0,' km/h')}</b><span>vitesse typique</span></div>
+    <div class="aud-ia"><b>${e.z != null ? fmtN(e.z, 1) : '–'}</b><span>z max (écart au jumeau)</span></div><div class="aud-ia"><b>${e.apeak != null ? fmtN(e.apeak, 2) + ' g' : '–'}</b><span>a_peak max</span></div></div>
+    <h3>Qui a alerté ici</h3><div>${sensorBars || '<div class="s">–</div>'}</div>
+    ${silent.length ? `<div class="s">À 0 : passés au même endroit pendant ces passages, sans alerter.</div>` : ''}
     <h3>Comment les agents en sont arrivés là</h3>
     <ol class="wf">
       <li><b>Chaque capteur surveille seul</b> et alerte quand il ressent un choc, ou une vibration plus forte que la normale pour la vitesse.
-        <span class="here">Ici : ${esc(z.sensors.split(' ').join(', '))} ont alerté sur ${z.n_al} des ${z.n_pass} passages.</span></li>
-      <li><b>Le coordinateur rassemble</b> les alertes d’un même passage, au même endroit (à 20 m près), en un seul évènement.</li>
-      <li><b>Il regarde qui a ressenti</b> : les 2 bogies → la cause est la voie ; toujours le même capteur → capteur ou moteur.
-        <span class="here">Ici : les 2 bogies sur ${z.n_2b} passage${z.n_2b > 1 ? 's' : ''}.</span></li>
-      <li><b>Il rend un verdict</b> et une priorité. Règle appliquée : ${esc(VRULE[z.verdict] || '')}.
-        <span class="here">Ici : <span class="prio" style="background:${v[1]}">P${v[0]}</span>${esc(z.verdict)}, atteint au ${z.dec_pass || '–'}ᵉ passage → ${esc(z.dest)}.</span></li>
-    </ol>`;
+        <span class="here">Ici : ${sens.map(c => `${esc(c)} ${bs[c]} fois`).join(', ') || esc(z.sensors)}, sur ${z.n_al} des ${z.n_pass} passages.</span></li>
+      <li><b>Le coordinateur rassemble</b> les alertes d’un même passage, au même endroit (à 20 m près), en un seul évènement.
+        <span class="here">Ici : ${e.n_ev || '–'} évènement${e.n_ev > 1 ? 's' : ''}${e.n_choc ? `, dont ${e.n_choc} avec un choc` : ''}.</span></li>
+      <li><b>Il regarde qui a ressenti</b> : les 2 bogies → la voie ; 2 moteurs du même bogie → ce bogie ; un seul capteur → capteur ou moteur.
+        <span class="here">Ici : ${[e.c_2b ? `${e.c_2b} fois les 2 bogies` : '', e.c_1b ? `${e.c_1b} fois un seul bogie` : '', e.c_iso ? `${e.c_iso} fois un capteur seul` : ''].filter(Boolean).join(', ') || '–'}.${e.lag_ok ? ` Le bogie de tête alerte en premier ${e.lag_ok} fois : même point de la voie, 11 m plus loin.` : ''}${e.lag_bad ? ` <span class="aud-ia">(${e.lag_bad} fois dans le mauvais ordre)</span>` : ''}</span></li>
+      <li><b>Il vérifie la règle</b> et rend un verdict. Règle : ${esc(VRULE[z.verdict] || '')}.
+        <div style="margin:5px 0 3px">${checks}</div>
+        <span class="here">Verdict : <span class="prio" style="background:${v[1]}">P${v[0]}</span>${esc(z.verdict)}, atteint au ${z.dec_pass || '–'}ᵉ passage (${esc(z.dec_at || '–')}) → ${esc(z.dest)}.</span></li>
+    </ol>
+    <div class="s">${where}</div>`;
   if (st) h += `<div class="explain" style="border-color:${st.type==='Choc habituel'?'#ff4d4f':'#ff9f43'}"><b>L’étude statistique confirme :</b> chocs sur ${Math.round(st.rec*100)} % des passages<span class="aud-ia"> (${esc(st.type.toLowerCase())}, a_peak max ${fmtN(st.apeak,2)} g, facteur de crête ${fmtN(st.crest,1)})</span>.</div>`;
+  else if (v[0] <= 2) h += `<div class="explain" style="border-color:#5b6476">L’étude statistique ne trouve pas de zone de chocs ici : la confirmation vient des agents seuls.</div>`;
   h += `<details class="jr"><summary>Journal du coordinateur, décision par décision</summary><div class="journal">${z.journal.map(([hh,t,m]) => `<div><b>${hh}</b> · passage ${t} / ${K.n_pass} · ${esc(m)}</div>`).join('')}</div></details>`;
   openDetail(h, [z.lat, z.lon]);
 }
+
 function showShock(z){
   const c = z.type === 'Choc habituel' ? '#ff4d4f' : '#ff9f43';
   openDetail(`<div style="display:flex;gap:12px;align-items:center;margin-bottom:8px"><div class="badge" style="background:${c};width:42px;height:42px;border-radius:11px">${IC.choc}</div>
