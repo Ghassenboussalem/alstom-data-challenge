@@ -589,8 +589,42 @@ function showSeg(s, ll){
     ['Répétabilité R','R',v=>fmtN(v,2)]];
   const pills = [['Criticité','criticite',CRIT],['Statistique vs IA','comparaison',CMP]];
   const dirs = DIRS.filter(([k]) => s.d[k]);
-  let h = `<h2>Tronçon PK ${fmtN(s.pk0)} – ${fmtN(s.pk1)} m</h2><div class="sub">Tronçon de 20 m · valeurs médianes par sens de circulation</div><table class="dir"><tr><th></th>${dirs.map(([,l])=>`<th>${l}</th>`).join('')}</tr>`;
   const SHORT = {'Point chaud confirmé (stat + IA)':'Stat + IA','Anomalie masquée (IA seule)':'IA seule',"Expliqué par l'exploitation (stat seule)":'Stat seule','Accord : normal':'Normal'};
+  // --- lecture propre a ce troncon : on part du sens le plus critique et on situe ses chiffres sur toute la ligne
+  const CR = {'Faible':0,'Modérée':1,'Élevée':2,'Critique':3};
+  const w = dirs.slice().sort(([a],[b]) => (CR[s.d[b].criticite]||0) - (CR[s.d[a].criticite]||0) || (s.d[b].z_med||-9) - (s.d[a].z_med||-9))[0];
+  const g = w ? s.d[w[0]] : {}, wl = w ? w[1] : '';
+  const maxV = q => Math.max(...Object.values(q.d).map(x => x.vrms_med || 0));
+  const myV = g.vrms_med || 0, pct = Math.round(D.segs.filter(q => maxV(q) < myV).length / D.segs.length * 100);
+  const ratio = g.vrms_pred_med ? g.vrms_med / g.vrms_pred_med : null, xr = ratio ? '×' + fmtN(ratio, 1) : '–';
+  const kmh = fmtN(g.speed_med, 0, ' km/h');
+  const SAYS = {
+    'Point chaud confirmé (stat + IA)': `Ça vibre fort (plus que <b>${pct} %</b> de la ligne) <b>et</b> <b>${xr}</b> ce que le jumeau attend à ${kmh} : la vitesse n'explique pas ce niveau, c'est un vrai point chaud.`,
+    'Anomalie masquée (IA seule)': `Le niveau brut paraît ordinaire (plus que ${pct} % de la ligne seulement), mais il est <b>${xr}</b> ce que le jumeau attend à ${kmh} : une anomalie que la statistique seule ne voit pas.`,
+    "Expliqué par l'exploitation (stat seule)": `Ça vibre fort (plus que <b>${pct} %</b> de la ligne), mais à ${kmh} c'est attendu (<b>${xr}</b> le prévu) : c'est la vitesse, pas la voie.`,
+    'Accord : normal': `Rien d'anormal : ${pct < 25 ? 'un des tronçons les plus calmes de la ligne' : `niveau plus élevé que ${pct} % de la ligne`}, <b>${xr}</b> ce que le jumeau attend à ${kmh}.`,
+  };
+  const facts = [];
+  if (g.shock_trip_rate) facts.push(`chocs sur <b>${Math.round(g.shock_trip_rate * 100)} %</b> des passages`);
+  else facts.push('aucun choc mesuré');
+  if (g.R != null) facts.push(g.R >= .8 ? 'même niveau d’un passage à l’autre (mesure fiable)' : g.R >= .5 ? 'niveau assez stable d’un passage à l’autre' : 'niveau qui change beaucoup d’un passage à l’autre (prudence)');
+  if (g.n_trips) facts.push(`${g.n_trips} passages mesurés`);
+  if (dirs.length > 1) { const [a, b] = dirs.map(([d]) => s.d[d]);
+    if (a.criticite !== b.criticite) facts.push(`le sens <b>${esc(wl)}</b> est le plus touché (${esc(g.criticite.toLowerCase())})`);
+    else facts.push('les deux sens donnent le même niveau de criticité'); }
+  const ctx = [];
+  const site = (D.sites || []).find(t => t.pk0 < s.pk1 && t.pk1 > s.pk0);
+  if (site) ctx.push(`dans le <b>site n° ${site.rank}</b> du top 10 (${esc(site.decision.toLowerCase())})`);
+  const zs = (D.zones || []).filter(z => z.pk0 < s.pk1 && z.pk1 > s.pk0).sort((a, b) => (a.prio || 9) - (b.prio || 9));
+  if (zs.length) ctx.push(`zone des agents : <b>P${zs[0].prio}</b> ${esc(zs[0].verdict.toLowerCase())}${zs.length > 1 ? ` (+${zs.length - 1})` : ''}`);
+  const sk = D.shock.find(q => q.pk0 < s.pk1 && q.pk1 > s.pk0);
+  if (sk) ctx.push(`zone de chocs de l'étude statistique (${esc(sk.type.toLowerCase())})`);
+  let h = `<h2>Tronçon PK ${fmtN(s.pk0)} – ${fmtN(s.pk1)} m</h2>
+    <div class="sub"><span class="pill" style="background:${CRIT[g.criticite]||'#4a5a73'}">${esc(g.criticite||'–')}</span> ${esc(SHORT[g.comparaison]||g.comparaison||'')} · tronçon de 20 m${dirs.length > 1 ? ` · pire sens : ${esc(wl)}` : ''}</div>
+    <div class="say">${SAYS[g.comparaison] || esc(g.classe || '')}</div>
+    <h3>Ce qu'on a mesuré ici</h3><div class="s">${facts.join(' · ')}.</div>
+    <h3>Autour de ce tronçon</h3><div class="s">${ctx.length ? ctx.join(' · ') + '.' : 'Aucun site du top 10, aucune zone des agents, aucune zone de chocs ici.'}</div>
+    <h3>Le détail par sens</h3><table class="dir"><tr><th></th>${dirs.map(([,l])=>`<th>${l}</th>`).join('')}</tr>`;
   pills.forEach(([l,k,cat]) => h += `<tr><td>${l}</td>${dirs.map(([d])=>{const v=s.d[d][k];return `<td><span class="pill" title="${esc(v)}" style="background:${cat[v]||'#4a5a73'}">${esc(SHORT[v]||v||'–')}</span></td>`;}).join('')}</tr>`);
   h += `<tr><td>Classe statistique</td>${dirs.map(([d])=>`<td>${esc(s.d[d].classe)}</td>`).join('')}</tr><tr><td>Avis du jumeau</td>${dirs.map(([d])=>`<td>${esc(s.d[d].classe_ia||'–')}</td>`).join('')}</tr>`;
   rows.forEach(([l,k,f]) => h += `<tr${SEG_IA.has(k) ? ' class="aud-ia"' : ''}><td>${l}</td>${dirs.map(([d])=>`<td>${f(s.d[d][k])}</td>`).join('')}</tr>`);
