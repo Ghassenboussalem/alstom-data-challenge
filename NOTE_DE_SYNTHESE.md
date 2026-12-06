@@ -76,6 +76,8 @@
 
 ## 6. Recommandations de maintenance
 
+*Zones courtes signalées par les agents. Le top 10 (en tête de note) les regroupe en sites : c’est lui qui dit où envoyer une équipe.*
+
 * **P1 – PK 20–160** (Défaut de voie habituel) → Maintenance voie : Inspection de la voie sur place : appareil de voie s’il y en a un (plan de voie), joints, soudures, état du rail ; relevé de géométrie. Remesurer après intervention.
 * **P1 – PK 440–620** (Défaut de voie habituel) → Maintenance voie : Inspection de la voie sur place : appareil de voie s’il y en a un (plan de voie), joints, soudures, état du rail ; relevé de géométrie. Remesurer après intervention.
 * **P1 – PK 700–960** (Défaut de voie habituel) → Maintenance voie : Inspection de la voie sur place : appareil de voie s’il y en a un (plan de voie), joints, soudures, état du rail ; relevé de géométrie. Remesurer après intervention.

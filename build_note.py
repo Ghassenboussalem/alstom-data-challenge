@@ -1010,6 +1010,8 @@ def build(out_dir: str = "outputs", dest: str = "NOTE_DE_SYNTHESE.html") -> str:
                   (num(K["n_echantillons"] / 1e6, 1, "M"), f"mesures à 200 Hz sur {n_cap} capteurs moteur"),
                   (num(K["n_fenetres"]), "fenêtres de 20 m analysées (capteur × passage × tronçon)")]
     top10_sec, n_insp10 = top10_html(D)
+    T10 = D.get("T10")
+    p1_in10 = sum(1 for f in p1 if T10 is not None and ((T10["pk_min"] < f["zone"].pk_max) & (T10["pk_max"] > f["zone"].pk_min)).any())
     toc_top10 = '<a href="#top10">Top 10</a>' if top10_sec else ""
     hero_tiles_html = "".join(f'<div class="ht"><b>{v}</b><span>{E(t)}</span></div>' for v, t in hero_tiles)
     fig08 = (f'<details class="data"><summary>Graphiques imposés par le sujet (notebook) : réel contre prédit, distribution des erreurs, MAE et RMSE validation / test</summary>'
@@ -1023,7 +1025,9 @@ def build(out_dir: str = "outputs", dest: str = "NOTE_DE_SYNTHESE.html") -> str:
  Nous avons cherché les zones qui sollicitent le plus les moteurs, avec <b>deux méthodes comparées</b> (une étude statistique et un jumeau numérique)
  et <b>des agents embarqués</b> qui recoupent leurs alertes.</p>
  <div class="hero-grid">
-  <div class="hero-fig"><div class="n">{len(p1)}</div><div class="l">zones de voie à inspecter en priorité, dont {len(p1_new)} que l’étude statistique seule ne classait pas en défaut récurrent</div></div>
+  {(f'<div class="hero-fig"><div class="n">{n_insp10}{NB}/{NB}{len(T10)}</div><div class="l">sites du top 10 à inspecter (classement final, les autres sont à surveiller). '
+    f'Les agents, eux, signalent {len(p1)} zones courtes de priorité 1 : {p1_in10} tombent dans un site du top 10.</div></div>') if n_insp10 is not None else
+   f'<div class="hero-fig"><div class="n">{len(p1)}</div><div class="l">zones de voie à inspecter en priorité, dont {len(p1_new)} que l’étude statistique seule ne classait pas en défaut récurrent</div></div>'}
   <div class="hero-tiles">{hero_tiles_html}</div>
  </div>
  <p class="meta">{" · ".join(E(c["label"]) for c in CF)} · bogies B1 et B2 · données confidentielles Alstom</p>
@@ -1216,7 +1220,8 @@ def build(out_dir: str = "outputs", dest: str = "NOTE_DE_SYNTHESE.html") -> str:
 
 <section id="recommandations">
  <h2>Recommandations de maintenance</h2>
- <p class="sub">Par ordre de priorité. Chaque zone est recoupée par au moins deux sources : statistique, jumeau numérique, agents.</p>
+ <p class="sub">Par ordre de priorité. Chaque zone est recoupée par au moins deux sources : statistique, jumeau numérique, agents.
+ {"Ce sont les zones courtes signalées par les agents ; le <a href='#top10'>top 10</a> les regroupe en sites, et c’est lui qui dit où envoyer une équipe." if n_insp10 is not None else ""}</p>
  {tbl_reco}
  <ul class="clean" style="margin-top:14px">{p3_txt}
   <li><b>Matériel roulant</b> : au-delà de ≈{NB}{num(raie['v_saut'])} km/h, la raie de rotation (≈{NB}{num(raie['hz_per_kmh'], 2)} Hz par km/h) traverse une résonance vers {num(raie['f_saut'])} Hz et son énergie est multipliée par {num(raie['saut'])}.
@@ -1331,7 +1336,9 @@ def write_markdown(D, facts, path):
            f"* Fausses alertes plus fréquentes sous 60 km/h ({pct(c25.get('fausses alertes < 40 km/h', np.nan), 1)} sous 40 km/h).",
            "* Repliement spectral au-delà de 100 Hz, GPS ±5 m, axes d'orientation inconnue, B2 muets sous ≈ 15 km/h ; règles des agents écrites à la main ; Drel relatif.",
            ("* Nomenclature : rame 2 / M1 et rame 1 / DM2 dans les fichiers, l'inverse dans le tableau 2 du sujet." if multi else "* Nomenclature : rame 2 / M1 dans les fichiers, rame 2 / DM2 dans le sujet."),
-           "", "## 6. Recommandations de maintenance", ""]
+           "", "## 6. Recommandations de maintenance", "",
+           *(["*Zones courtes signalées par les agents. Le top 10 (en tête de note) les regroupe en sites : c’est lui qui dit où envoyer une équipe.*", ""]
+             if D.get("T10") is not None else [])]
     for f in facts:
         z = f["zone"]
         if z.priorite <= 2:
