@@ -210,7 +210,7 @@ const fr = (x, d = 0) => Number(x).toLocaleString("fr-FR", { minimumFractionDigi
     showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.00", dataLabelFontSize: 10, dataLabelFontFace: "+mn-lt",
     catAxisLabelFontSize: 10, catAxisLabelFontFace: "+mn-lt", catAxisLabelColor: HEX.dk2, valAxisHidden: true, valAxisMinVal: 0, valAxisMaxVal: 1,
     valGridLine: { style: "none" }, catGridLine: { style: "none" }, showLegend: false,
-    showTitle: true, title: "R² sur des portions de ligne jamais vues", titleFontSize: 12, titleFontFace: "+mn-lt", titleColor: HEX.dk1,
+    showTitle: true, title: "R² en test spatial (tronçons jamais vus)", titleFontSize: 12, titleFontFace: "+mn-lt", titleColor: HEX.dk1,
   });
   bullets(s, [
     "Le modèle apprend la vibration normale à partir de la vitesse, de l'accélération, du sens et de la position du capteur (bogie, moteur).",

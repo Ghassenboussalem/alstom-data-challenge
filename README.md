@@ -9,7 +9,8 @@
 | Les modèles entraînés et les artefacts de reproduction | `modeles/` : le jumeau numérique retenu et les 4 autres modèles comparés (voir `modeles/README.md`) ; `outputs/parametres.json` (seuils, réglages) |
 | Une visualisation interactive des zones vibratoires et des chocs | `outputs/tableau_de_bord.html` : tableau de bord en direct et carte détaillée, avec le bouton **Expert métier / Expert IA** ; `outputs/carte_technique.html` (toutes les couches) |
 | Une courte note de synthèse (cible, variables, résultats, limites, recommandations) | `NOTE_DE_SYNTHESE.md` |
-| En plus : la présentation de 10 minutes | `presentation/Presentation_Alstom_Vibrations.pptx`, générée à partir des résultats par `presentation/build_deck.js` |
+| En plus : la présentation de 10 minutes | `presentation/Presentation_Alstom_Vibrations.pptx`, générée à partir des résultats par `presentation/build_deck.js` (notes orales dans chaque diapositive) |
+| Pour l'équipe : le notebook en diapositives | `presentation/Presentation_Equipe_Notebook.pptx`, générée par `presentation/build_deck_equipe.js` |
 
 Les métriques demandées en section 5 (MAE, RMSE, R² ; réel contre prédit ; distribution des erreurs ; validation et test final séparés) sont dans la section 7 du notebook et dans `outputs/metriques_modeles.csv`.
 
@@ -46,7 +47,7 @@ Pipeline complet et reproductible :
 | `outputs/fenetres_20m.csv.gz` | Une ligne par (capteur × passage × tronçon), avec les résidus du jumeau numérique |
 | `modeles/jumeau_numerique.joblib` | Jumeau numérique retenu : modèle entraîné, liste des variables, paramètres des résidus |
 | `modeles/comparaison/` | Les 4 autres modèles comparés, réentraînés sur toutes les fenêtres |
-| `presentation/` | Présentation de 10 minutes (`.pptx`) et ses scripts (`deck_data.py` lit `outputs/`, `build_deck.js` construit les diapositives) |
+| `presentation/` | Présentation au jury de 10 minutes et présentation interne du notebook (`.pptx`), et leurs scripts (`deck_data.py` lit `outputs/`, `build_deck.js` et `build_deck_equipe.js` construisent les diapositives) |
 | `outputs/metriques_modeles.csv` | MAE / RMSE / R² : validation, exemple, test temporel, passages jamais vus |
 | `outputs/test_portions_1200m.csv`, `outputs/controle_fuite_courbure.csv` | Test sur les 6 portions de 1,2 km ; contrôle de fuite (avec ou sans courbure GPS) |
 | `outputs/calibration_alertes.csv`, `outputs/fidelite_test_retest.csv` | Fausses alertes par seuil et régime de vitesse ; fidélité test-retest des indicateurs |
