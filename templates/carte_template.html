@@ -432,8 +432,45 @@ for (let pk = 0; pk <= D.line.length*D.line_step; pk += 1000){
   L.marker(p, {interactive:false, icon:L.divIcon({className:'', html:`<div class="pk">PK ${pk/1000} km</div>`, iconSize:[60,14], iconAnchor:[-10,18]})}).addTo(pkLayer);
 }
 const stopLayer = L.layerGroup().addTo(map);
+const STOPS = D.stops.slice().sort((a, b) => a.pk - b.pk);
+function stopPop(s){   // fiche propre a chaque arret : sa place sur la ligne, ses arrets, et l'etat de la voie autour
+  const i = STOPS.indexOf(s), N = STOPS.length, prev = STOPS[i - 1], next = STOPS[i + 1];
+  const byDwell = STOPS.slice().sort((a, b) => b.dwell - a.dwell), rD = byDwell.indexOf(s) + 1;
+  const byN = STOPS.slice().sort((a, b) => b.n - a.n), rN = byN.indexOf(s) + 1;
+  const end = i === 0 || i === N - 1;
+  const role = s.turn ? 'le <b>demi-tour</b> des navettes' : end ? `un <b>terminus</b> (${i === 0 ? 'début' : 'fin'} de ligne)` : `le <b>${i + 1}ᵉ arrêt</b> sur ${N}, en partant du PK 0`;
+  const dwellTxt = rD === 1 ? 'l’arrêt le plus long de la ligne' : rD === N ? 'l’arrêt le plus court de la ligne' : `${rD}ᵉ plus long sur ${N}`;
+  // la voie autour : les troncons a moins de 60 m, de part et d'autre
+  const CR = {'Faible':0,'Modérée':1,'Élevée':2,'Critique':3}, CRN = ['faible','modérée','élevée','critique'];
+  const near = D.segs.filter(q => q.pk1 > s.pk - 60 && q.pk0 < s.pk + 60);
+  let worst = -1, wSeg = null, shockMax = 0;
+  near.forEach(q => Object.values(q.d).forEach(x => { const c = CR[x.criticite] ?? -1; if (c > worst) { worst = c; wSeg = q; } shockMax = Math.max(shockMax, x.shock_trip_rate || 0); }));
+  const dist = t => Math.max(0, t.pk0 - s.pk, s.pk - t.pk1), at = t => dist(t) ? ` à ${fmtN(dist(t))} m` : ' sur place';
+  const site = (D.sites || []).filter(t => dist(t) <= 200).sort((a, b) => dist(a) - dist(b))[0];
+  const zs = (D.zones || []).filter(z => (z.prio || 9) <= 2 && dist(z) <= 200).sort((a, b) => (a.prio || 9) - (b.prio || 9) || dist(a) - dist(b));
+  const sk = D.shock.filter(q => dist(q) <= 200).sort((a, b) => dist(a) - dist(b))[0];
+  const around = [];
+  if (worst >= 0) around.push(`tronçons à moins de 60 m : criticité au pire <b>${CRN[worst]}</b>${wSeg ? ` (PK ${fmtN(wSeg.pk0)})` : ''}`);
+  around.push(shockMax ? `chocs sur jusqu’à <b>${Math.round(shockMax * 100)} %</b> des passages` : 'aucun choc mesuré autour');
+  const further = [];
+  if (site) further.push(`<b>site n° ${site.rank}</b> du top 10${at(site)} (${esc(site.decision.toLowerCase())})`);
+  if (zs.length) further.push(`zone des agents <b>P${zs[0].prio}</b>${at(zs[0])} (${esc(zs[0].verdict.toLowerCase())})${zs.length > 1 ? `, et ${zs.length - 1} autre${zs.length > 2 ? 's' : ''} P1/P2` : ''}`);
+  if (sk) further.push(`zone de chocs${at(sk)} (${esc(sk.type.toLowerCase())})`);
+  const hot = worst >= 2 || shockMax >= .5;
+  const say = hot ? `La voie juste à côté de cet arrêt est signalée (criticité ${CRN[worst]}${shockMax ? `, chocs sur ${Math.round(shockMax * 100)} % des passages` : ''}) : à regarder en même temps que la station.`
+    : further.length ? `Les tronçons à moins de 60 m de l’arrêt ont une criticité ${CRN[Math.max(worst, 0)]}, ${(d0 => d0 ? `mais un point signalé commence à ${fmtN(d0)} m : la station est en bordure d’une zone à surveiller` : `mais l’arrêt se trouve dans l’étendue d’une zone signalée`)(Math.min(...[site, zs[0], sk].filter(Boolean).map(dist)))} (détail ci-dessous).`
+    : `Rien de notable sur la voie autour de cet arrêt.`;
+  return `<div class="site-pop"><h2>Arrêt · PK ${fmtN(s.pk)} m</h2>
+    <div class="sub">C’est ${role}${prev ? ` · ${fmtN(s.pk - prev.pk)} m depuis le précédent` : ''}${next ? ` · ${fmtN(next.pk - s.pk)} m jusqu’au suivant` : ''}</div>
+    <div class="say">${say}</div>
+    <h3>Ce qu’on a mesuré ici</h3><div class="s"><b>${s.n}</b> arrêts détectés (${rN === 1 ? 'le plus fréquent' : `${rN}ᵉ sur ${N}`}) · <b>${fmtN(s.dwell)} s</b> d’arrêt en médiane (${dwellTxt}).</div>
+    <h3>La voie juste à côté (± 60 m)</h3><div class="s">${around.join(' · ')}.</div>
+    ${further.length ? `<h3>Points signalés à moins de 200 m</h3><div class="s">${further.join(' · ')}.</div>` : ''}
+    <div class="s aud-ia" style="margin-top:6px">Arrêt détecté par l’accéléromètre (activité sous le seuil pendant au moins 15 s), car le GPS dérive à l’arrêt. Position = dernier PK GPS valide dans les 15 s avant l’arrêt ; arrêts à moins de 100 m regroupés ; durée = médiane.</div></div>`;
+}
 D.stops.forEach(s => L.marker([s.lat, s.lon], {icon:L.divIcon({className:'', html:'<div class="station"></div>', iconSize:[12,12], iconAnchor:[6,6]})})
-  .bindTooltip(`<b>Arrêt détecté</b> · PK ${fmtN(s.pk)} m<br>${s.n} arrêt(s), ${fmtN(s.dwell)} s en médiane`, {className:'tt', direction:'top', offset:[0,-6]}).addTo(stopLayer));
+  .bindTooltip(`<b>Arrêt détecté</b> · PK ${fmtN(s.pk)} m<br>${s.n} arrêt(s), ${fmtN(s.dwell)} s en médiane · cliquez pour la fiche`, {className:'tt', direction:'top', offset:[0,-6]})
+  .on('click', () => openDetail(stopPop(s), [s.lat, s.lon])).addTo(stopLayer));
 
 function mkIcon(color, icon, size, opts={}){
   const html = `<div class="mk ${opts.sq?'sq':''} ${opts.pulse?'pulse':''} ${opts.old?'old':''}" style="--c:${color};--sz:${size}px">${icon||''}${opts.tag?`<span class="tag">${opts.tag}</span>`:''}</div>`;
