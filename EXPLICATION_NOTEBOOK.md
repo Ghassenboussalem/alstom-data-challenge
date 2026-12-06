@@ -1,6 +1,6 @@
 # Le notebook expliqué, section par section
 
-Fichier : `DataChallenge_Alstom_Vibrations.ipynb` (115 cellules, dont 59 de code).
+Fichier : `DataChallenge_Alstom_Vibrations_v2.ipynb` (128 cellules, dont 64 de code).
 Tout le code lourd est dans `alstom_vib.py`, la « boîte à outils » : le notebook l'importe (`import alstom_vib as av`) et se lit comme un raisonnement.
 
 > **En une phrase pour le jury :** le notebook va du signal brut à la liste d'interventions ; chaque étape est justifiée, et chaque chiffre est validé sur des données jamais vues.

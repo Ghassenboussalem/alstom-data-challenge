@@ -62,7 +62,7 @@ Le bouton **Je suis : Expert métier / Expert IA** (touches **M** et **I**) adap
 
 | Demandé | Où le trouver |
 |---|---|
-| Notebook Jupyter exécutable, avec mode d'emploi | [`DataChallenge_Alstom_Vibrations.ipynb`](DataChallenge_Alstom_Vibrations.ipynb), mode d'emploi en section 0, exécuté sur tout le dataset. **Version 2** : [`DataChallenge_Alstom_Vibrations_v2.ipynb`](DataChallenge_Alstom_Vibrations_v2.ipynb), avec figures lisibles, F1, alternatives, arbre de conséquences, impacts sociaux, suite du projet et utilisation de l'IA. Lecture guidée : [`EXPLICATION_NOTEBOOK.md`](EXPLICATION_NOTEBOOK.md) |
+| Notebook Jupyter exécutable, avec mode d'emploi | [`DataChallenge_Alstom_Vibrations_v2.ipynb`](DataChallenge_Alstom_Vibrations_v2.ipynb), mode d'emploi en section 0, exécuté sur tout le dataset ; figures lisibles, F1, alternatives, arbre de conséquences, impacts sociaux, suite du projet et utilisation de l'IA. Lecture guidée : [`EXPLICATION_NOTEBOOK.md`](EXPLICATION_NOTEBOOK.md) |
 | Code source et dépendances | [`alstom_vib.py`](alstom_vib.py) (le pipeline), `build_*.py`, `templates/`, [`requirements.txt`](requirements.txt) |
 | Modèles entraînés, artefacts de reproduction | [`modeles/`](modeles/) : le jumeau retenu et les 4 autres modèles comparés ; `outputs/parametres.json` (seuils, réglages) |
 | Visualisation interactive des zones vibratoires et des chocs | La **[démo en ligne](#-démo-en-ligne-pour-le-jury)**. En local : `outputs/carte_et_simulation.html`, `outputs/tableau_de_bord.html` et `outputs/carte_technique.html` (toutes les couches) |
@@ -112,7 +112,7 @@ Comparaison des méthodes  →  Top 10 des sites, avec preuves  →  Carte, simu
 pip install -r requirements.txt
 mkdir -p data
 # copier dans data/ les archives telles que reçues (ex. "Dataset Vendredi.zip") ; les zips imbriqués sont acceptés
-jupyter notebook DataChallenge_Alstom_Vibrations.ipynb   # puis « Run All »
+jupyter notebook DataChallenge_Alstom_Vibrations_v2.ipynb   # puis « Run All »
 ```
 
 ### Sur Google Colab
@@ -157,7 +157,7 @@ Tout est produit **à partir de `outputs/`**, sans chiffres recopiés à la main
 ## 6. Structure du dépôt
 
 ```
-├── DataChallenge_Alstom_Vibrations.ipynb   notebook principal, exécutable de bout en bout
+├── DataChallenge_Alstom_Vibrations_v2.ipynb  notebook principal, exécutable de bout en bout
 ├── EXPLICATION_NOTEBOOK.md                 le notebook expliqué section par section
 ├── alstom_vib.py                           toutes les fonctions du pipeline
 ├── NOTE_DE_SYNTHESE.md                     note de synthèse (lisible sur GitHub)

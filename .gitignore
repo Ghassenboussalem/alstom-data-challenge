@@ -21,3 +21,6 @@ outputs/demo_en_ligne/
 
 # Presentation : livree a part (avant 15h), gardee en local
 presentation/
+
+# Premiere version du notebook, remplacee par la v2 (gardee en local)
+/DataChallenge_Alstom_Vibrations.ipynb
